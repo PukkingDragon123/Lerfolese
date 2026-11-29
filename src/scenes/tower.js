@@ -1,10 +1,12 @@
 // THE TOWER-TOP MENU. Sir Isaac stands on the prow of the SPIRAL OBSERVATORY (models/tower.js) on the RIGHT of the
 // frame at sunset, the hill TOWN (models/town.js) lamplit far below round the tower's foot, the river and the wild
 // land (models/vista.js) running out to the mountains. No title, very little text: the menu is the sky itself.
-//   - On the LEFT the menu words float in the air: Alagard rendered high-res as bevelled cast gold (ui3d/menuword.js,
-//     ui3d/cinetext.js): "Resume" and "New Game" (or "New Adventure" when there is no run). They float and sway; on
-//     hover they lift and tilt to the pointer and a shimmer sweeps the face with a few glints; a press squashes them
-//     with a bright sweep and a chime. Resume goes straight into the run.
+//   - On the LEFT a left-aligned list floats in the air (Hades-like): Alagard rendered high-res as bevelled cast gold
+//     (ui3d/menuword.js, ui3d/cinetext.js): "Continue" (large, the primary) and "New Game", or "New Adventure" alone when
+//     there is no run; in the desktop app a small bronze "Quit" (a wax-sealed parchment asks "Leave the tower?").
+//     They float and sway; the focused one lifts, tilts to the pointer and a shimmer sweeps its face, and a small GOLDEN
+//     APPLE springs to it (ui3d/menuicons.js FocusApple). One focus for pointer and keys: arrows / WASD walk the words
+//     and then the instruments, Enter / Space act, Esc asks to quit (desktop). Continue goes straight into the run.
 //   - New: the camera tilts up into the sky, the stars smear into TRAILS, night falls and the sky becomes the
 //     PIXEL-ART ASTRAL SELECT (scenes/astral.js): the constellations draw themselves in one by one (a chime each); hover
 //     one for its STAR CHART (a detailed 2D card: name, what it gives with its artifact or card, how hard it is);
@@ -16,14 +18,16 @@
 //                                           flask, steam billows over the view (cloud transition)
 //       STARS    (a constellation crystal) -> the STARS (scenes/stars.js): the camera tilts up into the night, star
 //                                           trails, and the galaxy transition into the achievements' sky
-//       JOURNAL  (a leather book)          -> the journal codex (cards, foes, Laws met), a 2D folio over the view
-//       SETTINGS (a brass gear train)      -> volumes, picture quality, voices
-//     The alembic boils gold when a study is complete and the crystal pulses gold when an achievement waits.
+//       JOURNAL  (a strapped leather book) -> the journal (ui2d/menupanels.js): the book's cover swings open on its spine
+//       SETTINGS (a brass gear train)      -> the settings: a walnut instrument case whose lid swings up
+//     The alembic boils gold when a study is complete and the star chart glows gold when an achievement waits.
+//     Every menu page has the same Back plaque top left (Scholar.back); Esc, right-click and the browser's Back work too.
 //     You can no longer enter the tower (the old swipe into the Hall of Memories is gone).
 //   - Click Isaac for a word from him and the credits.
-// The first visit after loading opens on an establishing shot that rises from the town up the spiral to the hero shot
-// (click to skip). Lighting is natural: the low sun (off the left of the frame) is the key, side-lighting the tower
-// and catching the gold lettering; the sunset sky is the image-based fill; everything else is dusk.
+// The first visit after loading opens on an establishing shot: from low over the roofs on the far side, a rising arc
+// round the spiral tower past Isaac to the hero frame, then the words drop in (any click or key skips). Lighting is
+// natural: the low sun (just off the left of the frame) is the warm key, side-lighting the tower and catching the gold
+// lettering; the sunset sky is the cool image-based fill; the town's lamps come on one group at a time as dusk deepens.
 //   game.toMenu({ from: 'loading' | 'studies' | 'stars' | 'prologue' | null })  ->  new MenuScene(game).enter(opts)
 import * as THREE from 'three';
 import { UIScreen } from '../ui3d/widgets.js';
@@ -85,6 +89,8 @@ export class MenuScene extends UIScreen {
     this.engine.setWorld(sc, this.camera);
     this.engine.setFx({ bloom: [0.42, 0.5, 0.9], ao: 0.85, exposure: 1.0, rays: { pos: VZ.sunPos, strength: 0.32, tint: 0xffb46a, thresh: 0.82, decay: 0.958 }, // (visuals) painterly sunset: warm key, cool coloured shadows, gentle bloom only on the hottest lights
       grade: { sat: 1.14, vib: 0.34, sel: [0.1, 0.14, 0.18], contrast: 1.09, vignette: 0.36, warmth: 0.12, lift: [0.004, 0.002, 0.022], gain: [1.03, 0.99, 0.95], rolloff: 0.2, toe: 0.01 }, atmo: { haze: '#f2c49a', hazeK: 0.16, start: 40, density: 0.004, sky: '#a8b4f0', shade: '#6a62e8', fogTop: -20, fogK: 0.0, micro: 0.5 }, ink: { fade: [25, 160], strength: 0.75 } });
+    // AMBIENT LIFE: the town's lamps and windows come on group by group as the dusk deepens (shared glow materials: restored on dispose)
+    this.lamps = []; this.lifeT = from === 'studies' || from === 'stars' || from === 'hall' ? 99 : 0; TW.group.traverse((o) => { const m = o.material; if (o.isMesh && m?.isMeshBasicMaterial && m.toneMapped === false && !this.lamps.some((l) => l.m === m)) this.lamps.push({ m, c: m.color.clone(), at: 1.2 + this.lamps.length * 1.3 }); });
     this.engine.add(this); this.pushInput(); audio.setAmbSet(['wind']); audio.playMusic('menu');
     this.mode = 'hero'; this.skyT = 0; this.skyDir = 0;
     this.intro = from === 'loading' ? { t: 0, dur: 7.5 } : null;
@@ -124,15 +130,15 @@ export class MenuScene extends UIScreen {
   async buildMenu(sc) {
     this.words = []; const D = 11; const tanY = Math.tan((HERO.fov * Math.PI) / 360); const maxW = 2 * D * tanY * Math.min(this.engine.aspect, 2.0) * 0.36;
     const defs = this.hasRun ? [['Continue', 'continue', 0.82, 'gold'], ['New Game', 'new', 0.5, 'gold']] : [['New Adventure', 'new', 0.72, 'gold']];
-    if (typeof window !== 'undefined' && typeof window.desktop?.quit === 'function') defs.push(['Quit', 'quit', 0.4, 'bronze']); // the desktop app only
+    if (typeof window !== 'undefined' && typeof window.desktop?.quit === 'function') defs.push(['Quit', 'quit', 0.36, 'bronze']); // the desktop app only
     const q = this.heroQuat();
-    defs.forEach(([label, act, h, style], i) => { const W = menuWord(label, { height: h, seed: 3 + i * 5, maxW, style }); W.act = act; W.primary = i === 0; W.h = h; W.group.quaternion.copy(q); sc.add(W.group); W.hit.userData.word = W; this.words.push(W); });
+    defs.forEach(([label, act, h, style], i) => { const W = menuWord(label, { height: h, seed: 3 + i * 5, maxW, style }); W.act = act; W.primary = i === 0; W.h = h; { const bb = new THREE.Box3().setFromObject(W.group.children[0]); W.left = bb.min.x; W.width = bb.max.x - bb.min.x; } W.group.quaternion.copy(q); sc.add(W.group); W.hit.userData.word = W; this.words.push(W); });
     this.placeWords();
   }
   /** a LEFT-ALIGNED column on the open sky (Hades-like): every word's left edge on one line, the primary one largest */
   placeWords() {
     const D = 11, tanY = Math.tan((HERO.fov * Math.PI) / 360), asp = this.engine.aspect; const q = this.heroQuat(); const right = V(1, 0, 0).applyQuaternion(q); const nx = asp < 1.4 ? -0.88 : -0.8;
-    let ny = 0.42; this.words.forEach((W, i) => { if (i) ny -= ((this.words[i - 1].h * 0.5 + W.h * 0.5) * 1.25 + (i === 1 ? 0.28 : 0.12)) / (D * tanY); W.base = this.camPt(nx, ny, D).addScaledVector(right, W.width / 2); W.group.position.copy(W.base); W.group.quaternion.copy(q); W.ny = ny; });
+    let ny = 0.42; this.words.forEach((W, i) => { if (i) ny -= ((this.words[i - 1].h * 0.5 + W.h * 0.5) * 1.25 + (i === 1 ? 0.28 : 0.12)) / (D * tanY); W.base = this.camPt(nx, ny, D).addScaledVector(right, -W.left); W.group.position.copy(W.base); W.group.quaternion.copy(q); W.ny = ny; });
   }
   heroQuat() { const c = new THREE.PerspectiveCamera(); c.position.copy(HERO.pos); c.lookAt(HERO.look); return c.quaternion.clone(); }
   buildIcons() { // the four instruments, bottom-left, as small physical 3D objects in the UI layer (ui3d/menuicons.js)
@@ -154,9 +160,9 @@ export class MenuScene extends UIScreen {
     if (it.locked) { this.lockedPress(it); return; } if (it.key === 'studies') this.toStudies(it); else if (it.key === 'stars') this.toStars(it); else this.openPanel(it.key, it); }
   /** QUIT (the desktop app): a torn parchment scrap with a wax seal asks; Yes closes the window */
   askQuit(W) { if (this.mode !== 'hero' || typeof window.desktop?.quit !== 'function') return; W?.press?.(); this.mode = 'quit'; this.engine.renderer.domElement.style.cursor = '';
-    const rel = pushBack(() => this.quit?.choose(1)); this.quit = new QuitScrap(this.engine, { onYes: () => { try { window.desktop.quit(); } catch (e) { /* */ } }, onNo: () => { rel(); this.mode = 'hero'; this.quit = null; } }); }
+    const rel = pushBack(() => this.quit?.choose(1)); this.quit = new QuitScrap(this.engine, { onYes: () => { try { window.desktop.quit(); } catch (e) { /* */ } }, onNo: () => { rel(); this.mode = 'hero'; this.quitOld = this.quit; this.quit = null; } }); }
   /** a locked instrument: the chains rattle, the padlock clanks, Isaac shrugs */
-  lockedPress(S) { this.shelf.press(S); audio.play('metal_clang', { vol: 0.3, rate: 1.35 }); audio.play('ui_error', { vol: 0.25 }); if (!this._lockSaid || performance.now() - this._lockSaid > 4000) { this._lockSaid = performance.now(); this.say?.('Sealed. Win a run and the tower opens it.'); } }
+  lockedPress(S) { this.shelf.press(S); this.shelf.hover(S, true); /* the pinned note says how to open it (touch has no hover) */ audio.play('metal_clang', { vol: 0.3, rate: 1.35 }); audio.play('ui_error', { vol: 0.25 }); if (!this._lockSaid || performance.now() - this._lockSaid > 4000) { this._lockSaid = performance.now(); this.say?.('Sealed. Win a run and the tower opens it.'); } }
   /** the world point behind a pixel icon (the camera dives at it) */
   iconWorld(S) { const E = this.engine; const x = (S.base[0] - E.uiOX) / (E.uiFullW || E.uiW), y = (S.base[1] - E.uiOY) / (E.uiFullH || E.uiH); return this.camPt(x, y, 7.6, { pos: this.camera.position, look: this.look, fov: this.camera.fov }); }
   // ---------------------------------------------------------------- actions
@@ -168,10 +174,11 @@ export class MenuScene extends UIScreen {
   hideMenu() { for (const w of this.words) w.vis.target = 0; this.shelf.show(false); this.hover = null; this.hoverKey = null; this.engine.renderer.domElement.style.cursor = ''; }
   toAstral(W) { if (this.mode !== 'hero') return; this.mode = 'astral'; this.skyDir = 1; this.astral.showFigures = true; this.astral.revealT = 0; this.chimed = new Set(); if (W) { W.press(); this.glints(W, 24); }
     audio.play('ui_click'); audio.play('chime_soft', { vol: 0.5 }); audio.play('whoosh_soft', { vol: 0.7 }); audio.play('magic_shimmer', { vol: 0.4, delay: 0.7 }); audio.playMusic(audio.manifest?.music?.hall ? 'hall' : 'menu', { fade: 2.4 }); audio.setAmbSet?.(['cosmos', 'wind']); // night falls: the sky's own music
-    this.hideMenu(); this.prof.lookAt(-0.2, 0.9); }
-  fromAstral() { if (this.mode !== 'astral' || this.skyT < 0.85 || this.chosen) return; this.skyDir = -1; this.astral.hover = -1; this.showChart(-1); audio.play('whoosh_soft', { vol: 0.5 }); audio.playMusic('menu', { fade: 2.0 }); audio.setAmbSet?.(['wind']); }
+    this.hideMenu(); this.prof.lookAt(-0.2, 0.9); this.skyBack(); }
+  skyBack() { this.relSky?.(); this.relSky = pushBack(() => { this.relSky = null; this.stepBack(); if (this.mode === 'astral' && this.skyDir >= 0 && !this.chosen) this.skyBack(); }); } // the browser / Android Back steps back through the select
+  fromAstral() { if (this.mode !== 'astral' || this.skyT < 0.85 || this.chosen) return; this.relSky?.(); this.relSky = null; this.skyDir = -1; this.astral.hover = -1; this.showChart(-1); audio.play('whoosh_soft', { vol: 0.5 }); audio.playMusic('menu', { fade: 2.0 }); audio.setAmbSet?.(['wind']); }
   choose(i) {
-    if (this.mode !== 'astral' || this.chosen) return; const c = this.astral.cons[i]; this.chosen = { t: 0, i, id: c.id, dir: this.astral.centerDir(i), warp: 0, from: this.camDir() }; this.astral.burst(i); this.astral.pickIdx = i; this.astral.pickT = 0; this.astral.hover = -1; this.engine.renderer.domElement.style.cursor = ''; this.showChart(i, true);
+    if (this.mode !== 'astral' || this.chosen) return; this.relSky?.(); this.relSky = null; const c = this.astral.cons[i]; this.chosen = { t: 0, i, id: c.id, dir: this.astral.centerDir(i), warp: 0, from: this.camDir() }; this.astral.burst(i); this.astral.pickIdx = i; this.astral.pickT = 0; this.astral.hover = -1; this.engine.renderer.domElement.style.cursor = ''; this.showChart(i, true);
     const n = c.fig.stars.length; audio.play('magic_sparkle', { vol: 0.7 }); audio.duckMusic?.(0.25, 3);
     for (let k = 0; k < n; k++) audio.play('chime_soft', { vol: 0.35 + k * 0.03, delay: 0.05 + (k / n) * 0.9, rate: 0.9 + k * 0.07, variance: 0, minGap: 0 }); // the stars ignite one by one, rising
     audio.play('whoosh_heavy', { vol: 0.55, delay: 1.0 }); audio.play('magic_shimmer', { vol: 0.6, delay: 1.1 }); audio.play('transition_whoosh', { vol: 0.6, delay: 1.75, minGap: 0 }); }
@@ -238,7 +245,7 @@ export class MenuScene extends UIScreen {
   // ---------------------------------------------------------------- the astral STAR CHART: a detailed 2D card for the hovered constellation
   showChart(i, chosen = false) {
     if (i === this.chartI && !chosen) return; this.chartI = i; const UI = this.UI; if (this.chart) { const old = this.chart; UI.show(old, false); setTimeout(() => UI.remove(old), 400); this.chart = null; } if (i < 0) return;
-    const c = this.astral.cons[i]; const S = c.start || {}; const low = this.astral.screenOf(i, this.camera).y < -0.05; const P = (this.chart = UI.panel({ w: 300, h: 92, theme: 'night', anchor: low ? 'top' : 'bottom', my: 8, seed: 7 + i, pad: 9 })); /* the chart sits on the other side of the sky from its figure */ P.el.style.pointerEvents = 'none'; UI.show(P, false); requestAnimationFrame(() => UI.show(P, true));
+    const c = this.astral.cons[i]; const S = c.start || {}; const low = this.astral.screenOf(i, this.camera).y < -0.05; const P = (this.chart = UI.panel({ w: 344, h: 92, theme: 'night', anchor: low ? 'top' : 'bottom', my: 8, seed: 7 + i, pad: 9 })); /* the chart sits on the other side of the sky from its figure */ P.el.style.pointerEvents = 'none'; UI.show(P, false); requestAnimationFrame(() => UI.show(P, true));
     const row = UI.el('div', '', null, P.inner); Object.assign(row.style, { display: 'flex', gap: UI.px(8), height: '100%' });
     const pic = UI.el('div', '', null, row); Object.assign(pic.style, { flex: `0 0 ${UI.px(74)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(120,140,255,.08)', border: 'var(--k-px) solid rgba(200,210,255,.25)' });
     const things = [...(S.items || []).map((id) => ['item', id]), ...(S.add || []).map((id) => ['card', id]), ...(S.cards ? [['move', S.cards]] : [])];
@@ -269,7 +276,7 @@ export class MenuScene extends UIScreen {
     if (key === this.hoverKey) return; this.hoverKey = key; this.hover = p;
     if (this.mode === 'quit') { if (p) this.quit.hover(p.quit); this.engine.renderer.domElement.style.cursor = p ? 'pointer' : ''; return; }
     if (this.mode === 'astral' && (this.step || 1) === 1) { this.astral.hover = p ? p.star : -1; if (p) { this.showChart(p.star); audio.play('magic_sparkle', { vol: 0.3 }); } }
-    if (p?.word) this.setNav(p.word); else if (p?.icon) this.setNav(p.icon);
+    if (p?.word) this.setNav(p.word); else if (p?.icon) { this.setNav(p.icon); this.shelf.hover(p.icon, true); } else if (this.icons.includes(this.navCur)) this.shelf.hover(this.navCur, false); // the sealed note is a tooltip: it goes when the pointer leaves
     if (p?.crown) { audio.play('gravity_hum', { vol: 0.35 }); audio.play('magic_shimmer', { vol: 0.25 }); } else if (p?.isaac) audio.play('ui_hover', { vol: 0.3 });
     this.engine.renderer.domElement.style.cursor = p ? 'pointer' : ''; }
   onClick(e) {
@@ -309,7 +316,8 @@ export class MenuScene extends UIScreen {
     if (code === 'KeyJ') { const J = this.icons[2]; this.setNav(J, true); this.activate(J); return true; } }
   // ---------------------------------------------------------------- frame
   update(dt, t) {
-    const T = this.tower, prof = this.prof, cam = this.camera; T.update(dt, t); this.vista.update(dt, t); this.town.update(dt, t); prof.update(dt);
+    const T = this.tower, prof = this.prof, cam = this.camera; T.update(dt, t);
+    if (this.lifeT < 60) { this.lifeT += dt; for (const L of this.lamps) { const u = Math.max(0, Math.min(1, (this.lifeT - L.at) / 1.6)); const fl = u > 0 && u < 1 ? 0.75 + 0.25 * Math.sin(this.lifeT * 40 + L.at) : 1; L.m.color.copy(L.c).multiplyScalar((0.12 + 0.88 * u * u) * fl); } } this.vista.update(dt, t); this.town.update(dt, t); prof.update(dt);
     const nd = this.input.ndc;
     // the sky: night falls and the astral cosmos reveals as we look up (and lifts again on the way back)
     if (this.skyDir) { this.skyT = Math.max(0, Math.min(1, this.skyT + this.skyDir * dt / (this.mode === 'skyback' ? 2.6 : 2.1))); if (this.skyT <= 0 && this.skyDir < 0) { if (this.mode === 'skyback') { audio.playMusic('menu', { fade: 2.0 }); audio.setAmbSet?.(['wind']); } this.skyDir = 0; this.mode = 'hero'; this.astral.showFigures = true; this.revealMenu(); } }
@@ -342,13 +350,13 @@ export class MenuScene extends UIScreen {
     cam.lookAt(this.look);
     this.astral.pointer.copy(nd); this.astral.update(dt, t, cam, this.engine.renderer);
     // the words and the four instruments
-    const hov = this.hover; const fc = this.mode === 'hero' && !this.back ? this.navCur : null; for (const w of this.words) { w.update(dt, t, fc === w, cam, this.vista.sunDir, nd); if (w._delay > 0) { w._delay -= dt; if (w._delay <= 0) { w.vis.target = 1; w.press(); } } w.group.position.set(w.base.x + Math.sin(t * 0.21 + w.base.y) * 0.08, w.base.y + Math.sin(t * 0.37 + w.base.x) * 0.06, w.base.z); }
+    const hov = this.hover; const fc = this.mode === 'hero' && !this.back ? this.navCur : null; for (const w of this.words) { w.update(dt, t, fc === w, cam, this.vista.sunDir, nd); { const b = w.group.children[0]; b.position.x = -w.left * (b.scale.x - 1); } /* a focused word grows from its left edge: the column stays aligned */ if (w._delay > 0) { w._delay -= dt; if (w._delay <= 0) { w.vis.target = 1; w.press(); } } w.group.position.set(w.base.x + Math.sin(t * 0.21 + w.base.y) * 0.08, w.base.y + Math.sin(t * 0.37 + w.base.x) * 0.06, w.base.z); }
     { const want = this.hover?.crown ? 1 : 0; this.crownK = Math.max(want, this.crownK - dt * 1.5); this.tower.group.userData.crownBoost = Math.min(1.5, this.crownK); // the crown's arcane motes and runes of light
       if (Math.random() < dt * (3 + this.crownK * 14)) { const r = this.rnd; const a = r() * 6.28, R = 0.6 + r() * 1.6; const c = this.tower.crown; this.motes.spawn({ pos: [c.x + Math.cos(a) * R, c.y + (r() - 0.5) * 1.2, c.z + Math.sin(a) * R], vel: [-Math.sin(a) * 0.25, 0.12 + r() * 0.15, Math.cos(a) * 0.25], drag: 0.4, life: 1.6 + r() * 1.2, seq: r() < 0.5 ? 'twinkle' : 'glint', fps: 6, color: r() < 0.5 ? '#ffe2a0' : r() < 0.5 ? '#c8b0ff' : '#9ae0ff', bright: 1.5, fadeIn: 0.2 }); } }
     this.shelf.update(dt, t, fc && this.icons.includes(fc) ? fc : null, { ptr: this.ptr(4), studies: this.ready > 0, stars: this.fresh > 0, open: this.panelKind });
     // the golden apple points at the focus: left of a word, above an instrument
-    if (fc && this.mode === 'hero' && !this.back) { if (this.words.includes(fc)) { const p = fc.group.localToWorld(V(-fc.width / 2 - fc.h * 0.62, fc.h * 0.04, 0)).project(cam); const u = this.engine.ndcToUI(p, V()); this.mark.to(fc.vis.value > 0.5 ? [u.x, u.y] : null); } else this.mark.to([fc.base[0], fc.base[1] + 1.7 * this.shelf.k]); } else this.mark.to(null);
-    this.mark.update(dt, t); if (this.quit) this.quit.update(dt);
+    if (fc && this.mode === 'hero' && !this.back) { if (this.words.includes(fc)) { const p = fc.group.children[0].localToWorld(V(fc.left - fc.h * 0.5, fc.h * 0.04, 0)).project(cam); const u = this.engine.ndcToUI(p, V()); this.mark.to(fc.vis.value > 0.5 ? [u.x, u.y] : null); } else this.mark.to([fc.base[0], fc.base[1] + 1.7 * this.shelf.k]); } else this.mark.to(null);
+    this.mark.update(dt, t);
     // the astral select's Back plaque (top left, as on every menu page)
     { const want = this.mode === 'astral' && this.skyT > 0.9 && !this.chosen && this.skyDir >= 0; if (want && !this.astralBack) this.astralBack = this.UI.back(() => this.stepBack(), { night: true }); else if (!want && this.astralBack) { this.astralBack.hide(); this.astralBack = null; } }
     // Isaac: gazes over the land, glances at what you point at, looks up with you into the stars
@@ -359,5 +367,5 @@ export class MenuScene extends UIScreen {
     this.motes.px = Math.max(2, Math.round(this.engine.renderer.getDrawingBufferSize(this._bs || (this._bs = new THREE.Vector2())).y / 320)); this.motes.update(dt, t, this.engine.renderer);
     this.updateUI(dt);
   }
-  dispose() { this.engine.renderer.domElement.style.cursor = ''; try { fstop(); } catch (e) { /* */ } this.codex?.isOpen && this.codex.close(); this.settingsP?.isOpen && this.settingsP.close(); this.UI?.dispose(); this.shelf?.dispose(); this.mark?.dispose(); this.quit?.dispose(); this._env?.dispose(); this.motes?.dispose(); for (const w of this.words || []) w.dispose(); this.astral?.dispose(); super.dispose(); }
+  dispose() { for (const L of this.lamps || []) L.m.color.copy(L.c); this.relSky?.(); this.relSky = null; this.engine.renderer.domElement.style.cursor = ''; try { fstop(); } catch (e) { /* */ } this.codex?.isOpen && this.codex.close(); this.settingsP?.isOpen && this.settingsP.close(); this.UI?.dispose(); this.shelf?.dispose(); this.mark?.dispose(); this.quit?.dispose(); this.quitOld?.dispose(); this._env?.dispose(); this.motes?.dispose(); for (const w of this.words || []) w.dispose(); this.astral?.dispose(); super.dispose(); }
 }

@@ -6,7 +6,7 @@
 //     the entry. Closing swings the cover shut and the book drops away.
 //   SettingsPanel: a walnut INSTRUMENT CASE; its brass-bound lid swings up off the hinge to show the fittings: SOUND
 //     (brass levers: all, music, effects, ambience, voices), PICTURE (quality Auto / High / Medium / Low, motion blur),
-//     VOICES (voices, subtitles) and, in the desktop app (window.desktop), WINDOW (fullscreen).
+//     SPEECH (voices, subtitles) and, in the desktop app (window.desktop), WINDOW (fullscreen).
 // Both share the same Back plaque top left (Scholar.back), Esc / Backspace / right-click / browser Back close them, and
 // the keyboard walks every control (arrows or WASD, Enter / Space; left / right turn levers and pick options; Tab / Q / E
 // turn the journal's tabs).
@@ -36,7 +36,8 @@ class Modal {
   constructor(game, UI) { this.game = game; this.UI = UI; this.isOpen = false; this.nav = null; this.shutT = 0; }
   /** a centred stage W x H art px; its body drops in on a spring and tips up from the table */
   stage(W, H) {
-    const UI = this.UI; const st = UI.el('div', 'lf-stage lf-alg', null, UI.root);
+    const UI = this.UI; const dim = (this.dim = UI.el('div', 'lf-veil', null, UI.root)); dim.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.close(); }); dim.addEventListener('contextmenu', (e) => { e.preventDefault(); this.close(); }); requestAnimationFrame(() => dim.classList.add('lf-on')); // the room darkens round the thing you hold; a click on it puts it away
+    const st = UI.el('div', 'lf-stage lf-alg', null, UI.root);
     Object.assign(st.style, { left: `calc(50% - var(--k) * ${W / 2}px)`, top: `calc(50% - var(--k) * ${H / 2 - 8}px)`, width: px(W), height: px(H) });
     const body = UI.el('div', '', null, st); Object.assign(body.style, { position: 'absolute', inset: 0, perspective: 'calc(var(--k) * 1100px)', transition: 'transform .6s cubic-bezier(.2,1.45,.4,1), opacity .22s', transform: 'translateY(calc(var(--k) * 70px)) rotateX(24deg) scale(.82)', opacity: 0 });
     requestAnimationFrame(() => requestAnimationFrame(() => { body.style.transform = ''; body.style.opacity = 1; }));
@@ -49,7 +50,7 @@ class Modal {
     if (!this.isOpen) return; this.isOpen = false; if (!fromHistory) this.rel?.(); this.rel = null; this.backB?.hide(); this.backB = null; this.nav?.dispose(); this.nav = null;
     const st = this.st, body = this.body; try { this.shut?.(); } catch (e) { /* */ }
     setTimeout(() => { body.style.transition = 'transform .4s cubic-bezier(.5,0,.8,.4), opacity .3s .1s'; body.style.transform = 'translateY(calc(var(--k) * 90px)) rotateX(-12deg) scale(.9)'; body.style.opacity = 0; st.style.pointerEvents = 'none'; }, this.shutT);
-    setTimeout(() => st.remove(), this.shutT + 480); this.onClose?.();
+    const dim = this.dim; setTimeout(() => dim?.classList.remove('lf-on'), this.shutT); setTimeout(() => { st.remove(); dim?.remove(); }, this.shutT + 480); this.onClose?.();
   }
   key(e) { const code = e?.code || e?.key || e; if (code === 'Escape' || code === 'Backspace') { this.close(); return true; } return this.nav?.key(code) || false; }
 }
@@ -166,7 +167,7 @@ export class SettingsPanel extends Modal {
     const items = [];
     const sect = (t, par) => UI.el('div', 'lf-sect', t, par);
     const lever = (label, get, set, par) => { // a brass lever in an engraved groove: drag it, click along it, or left / right
-      const row = UI.el('div', 'lf-ctl', null, par); UI.el('div', 'lf-lab', label, row).style.width = px(50); const W = 70; const wrap = UI.el('div', '', null, row); Object.assign(wrap.style, { position: 'relative', width: px(W), height: px(11), cursor: 'ew-resize', touchAction: 'none' });
+      const row = UI.el('div', 'lf-ctl', null, par); UI.el('div', 'lf-lab', label, row).style.width = px(60); const W = 62; const wrap = UI.el('div', '', null, row); Object.assign(wrap.style, { position: 'relative', width: px(W), height: px(11), cursor: 'ew-resize', touchAction: 'none' });
       let cv = UI.fit(slider(W, get())); wrap.appendChild(cv); const val = UI.el('div', 'lf-num lf-soft', '', row); Object.assign(val.style, { width: px(16), textAlign: 'right' });
       const draw = () => { const nc = UI.fit(slider(W, get())); wrap.replaceChild(nc, cv); cv = nc; val.textContent = Math.round(get() * 10); }; draw();
       const setV = (v) => { v = Math.round(Math.max(0, Math.min(1, v)) * 20) / 20; if (Math.abs(v - get()) < 1e-3) return; set(v); draw(); audio.play('lever', { vol: 0.22, rate: 0.75 + v * 0.6, minGap: 70 }); };
@@ -178,14 +179,14 @@ export class SettingsPanel extends Modal {
       const row = UI.el('div', 'lf-ctl', null, par); if (label) UI.el('div', 'lf-lab', label, row).style.width = px(70); const r = UI.el('div', 'lf-seg', null, row);
       const paint = () => bs.forEach((b, i) => b.classList.toggle('lf-on', opts[i][0] === get()));
       const pick = (k) => { if (k === get()) return; set(k); paint(); save.saveSettings(); audio.play('lever', { vol: 0.35 }); };
-      const bs = opts.map(([k, l]) => UI.button(l, () => pick(k), { parent: r, w, sound: 'ui_click' })); paint();
+      const bs = opts.map(([k, l]) => UI.button(l, () => pick(k), { parent: r, w, plain: true, sound: 'ui_click' })); paint();
       const step = (d) => { const i = opts.findIndex((o) => o[0] === get()); pick(opts[(i + d + opts.length) % opts.length][0]); };
       items.push({ el: row, left: () => step(-1), right: () => step(1), go: () => step(1) }); return row; };
     const onoff = (label, get, set, par) => seg(label, [[true, 'On'], [false, 'Off']], get, set, par, 30);
     // SOUND
     sect('Sound', colL); const A = (k) => () => s[k] ?? 0.8; const SA = (k) => (v) => { s[k] = v; audio.vol[k] = v; audio.applyVolumes?.(); };
     lever('All', A('master'), SA('master'), colL); lever('Music', A('music'), SA('music'), colL); lever('Effects', A('sfx'), SA('sfx'), colL); lever('Ambience', A('amb'), SA('amb'), colL); lever('Voices', () => voiceSettings.vol, (v) => voiceSettings.set('vol', v), colL);
-    sect('Voices', colL); onoff('Voices', () => !!voiceSettings.voice, (on) => voiceSettings.set('voice', on), colL); onoff('Subtitles', () => !!voiceSettings.subtitles, (on) => voiceSettings.set('subtitles', on), colL);
+    sect('Speech', colL); onoff('Voices', () => !!voiceSettings.voice, (on) => voiceSettings.set('voice', on), colL); onoff('Subtitles', () => !!voiceSettings.subtitles, (on) => voiceSettings.set('subtitles', on), colL);
     // PICTURE
     sect('Picture', colR); UI.el('div', 'lf-lab', 'Quality', colR).style.margin = `${UI.px(1)} 0 ${UI.px(1)} 0`;
     seg(null, QUAL, () => s.quality || 'auto', (k) => { s.quality = k; E.setQuality?.(k); }, colR, 34);

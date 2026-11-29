@@ -3,13 +3,14 @@
 //   STUDIES  a brass-and-glass ALEMBIC on a walnut stand: a spirit burner flickers under a round-bottomed flask of
 //            glowing liquor, a swan neck runs to a receiving vial. Hover: the flame climbs, the liquor boils (bubbles
 //            rise) and brightens. A completed study waiting to be claimed turns the liquor to molten gold.
-//   STARS    a CONSTELLATION CRYSTAL: a long lapis crystal held in a turning brass gimbal, a figure of tiny stars sealed
-//            inside. Hover: the gimbal spins up, the stars ignite and their lines draw in. An earned achievement waiting
-//            to be claimed makes it pulse with gold light.
-//   JOURNAL  a stitched leather book with brass corners, a gilt apple and a red ribbon. Hover: the cover lifts and the
-//            pages riffle; open: it opens wide.
+//   STARS    a brass TELESCOPE on a walnut tripod over an unrolled lapis STAR CHART (a gold-inked constellation). Hover:
+//            the telescope swings, its lens and the chart's stars ignite. An earned achievement waiting to be claimed
+//            makes the chart glow gold.
+//   JOURNAL  a stitched leather book with brass corners, a gilt apple, a red ribbon and a buckled strap. Hover: the
+//            strap swings free, the cover lifts and the pages riffle; open: it opens wide.
 //   SETTINGS two meshing brass GEARS around an engraved dial. Hover: the train turns; press: a quick wind.
 //   const I = makeIcon('studies'); group.add(I.group); I.update(dt, t, hover 0..1, { ready, open })
+// Every solid part gets a thin black ink hull (the UI layer has no ink pass). MenuShelf, FocusApple and QuitScrap below.
 import * as THREE from 'three';
 import { tex, lathe, tube, cbox, extrude, shape, facet } from '../models/lowprops.js';
 import { gearGeo } from '../models/tower.js';
@@ -191,7 +192,7 @@ export class MenuShelf {
     return it;
   }
   /** bottom left, in a row, inside the safe frame (phones get them a little larger, for the thumb) */
-  layout() { const E = this.E; const k = E.isTouch || matchMedia?.('(pointer: coarse)').matches ? 1.15 : 1; this.k = k; for (const it of this.items) { it.g.scale.setScalar(k); it.base = [-E.uiW + 2.05 * k + it.i * GAP * k, -E.uiH + 2.75 * k]; } }
+  layout() { const E = this.E; const k = E.isTouch || matchMedia?.('(pointer: coarse)').matches ? 1.45 : 1; this.k = k; for (const it of this.items) { it.g.scale.setScalar(k); it.base = [-E.uiW + 2.05 * k + it.i * GAP * k, -E.uiH + 2.75 * k]; } }
   pick(rc) { if (!this.on) return null; const h = rc.intersectObjects(this.items.map((it) => it.hit), false)[0]; return h ? h.object.userData.shelf : null; }
   show(on) { this.on = on; this.vis.target = on ? 1 : 0; for (const it of this.items) { if (on) it.tag.enter(0.1 + it.i * 0.07); else it.tag.leave(); } if (!on && this.noteFor) { this.noteFor = null; this.note.leave(); } }
   press(it) { it.sq.kick(-10); it.rz.kick(4 * (Math.random() < 0.5 ? -1 : 1)); it.tag.hit(1.2); it.I.kick?.(); if (it.locked) it.shake = 1; }
@@ -210,7 +211,7 @@ export class MenuShelf {
       it.I.update(dt, t, it.locked ? k * 0.25 : k, { ready: !it.locked && o[it.key], open: o.open === it.key });
       if (it.lock) { it.shake = Math.max(0, it.shake - dt * 1.6); const sh = it.shake; it.lock.rotation.z = Math.sin(t * 38) * 0.05 * sh; it.lock.position.x = Math.sin(t * 31) * 0.05 * sh; it.chains.forEach((c, j) => { c.position.y = Math.sin(t * 27 + j * 2) * 0.03 * sh; }); }
     }
-    { const N = this.note, f = this.noteFor; if (f) { const x = Math.min(f.base[0] + 1.6 * this.k, this.E.uiW - 3.4); uiPosV(N.group, Math.max(-this.E.uiW + 3.4, x), f.base[1] + 3.5 * this.k, 9); } N.update(dt); }
+    { const N = this.note, f = this.noteFor; if (f) { const x = Math.min(f.base[0] + 1.6 * this.k, this.E.uiW - 4.4); uiPosV(N.group, Math.max(-this.E.uiW + 4.4, x), f.base[1] + 3.5 * this.k, 9); } N.update(dt); }
   }
   dispose() { this.note.dispose(); for (const it of this.items) it.tag.dispose(); this.root.parent?.remove(this.root); }
 }
@@ -235,16 +236,16 @@ export class QuitScrap {
   constructor(E, { onYes, onNo } = {}) {
     this.E = E; this.onYes = onYes; this.onNo = onNo; this.g = new THREE.Group(); this.g.name = 'quit-scrap'; E.ui.scene.add(this.g); this.dim = new Backdrop({ dim: 0.55 }); this.dim.group.position.z = 8; this.g.add(this.dim.group); this.sel = 1; this.on = true; this.t = 0;
     const P = (this.P = new Tag({ w: 7.6, h: 3.9, kind: 'scrap', depth: 0.05, seed: 23 })); P.group.position.set(0, 0.6, 10); this.g.add(P.group);
-    P.paint((S) => { waxSeal(S, (S.w / 2) | 0, 9, 7, { seed: 9 }); }, (T) => { T.letter('Leave the tower?', 0, 0.25, 0.46); T.letter('Your run is kept.', 0, -0.45, 0.22, { color: '#5a3a22' }); }); P.enter(0.02);
+    P.paint((S) => { waxSeal(S, (S.w / 2) | 0, 9, 7, { seed: 9 }); }, (T) => { T.letter('Leave the tower?', 0, 0.25, 0.46); T.letter('Everything is saved.', 0, -0.45, 0.22, { color: '#5a3a22' }); }); P.enter(0.02);
     this.btn = ['Yes', 'No'].map((l, i) => { const B = new Tag({ w: 2.2, h: 0.86, kind: 'brass', depth: 0.14, shape: 'notch', seed: 40 + i }); B.paint(null, (T) => T.letter(l, 0, 0, 0.36)); B.group.position.set(i ? 1.45 : -1.45, -1.05, 10.2); B.enter(0.12 + i * 0.06); B.mesh.userData.qbtn = i; this.g.add(B.group); return B; });
-    lift(this.g, 80); audio.play('paper_rustle', { vol: 0.4 }); audio.play('stamp', { vol: 0.35, delay: 0.15 });
+    lift(this.g, 80); audio.play('paper_rustle', { vol: 0.4 }); audio.play('stamp', { vol: 0.35, delay: 0.15 }); E.add(this); // it animates itself (also while it drops away after the answer)
   }
   pick(rc) { const h = rc.intersectObjects(this.btn.map((b) => b.mesh), false)[0]; return h ? h.object.userData.qbtn : null; }
   hover(i) { if (i != null && i !== this.sel) { this.sel = i; audio.play('ui_hover', { vol: 0.3 }); } }
   choose(i = this.sel) { if (!this.on) return; this.on = false; this.btn[i].hit(1.4); audio.play(i === 0 ? 'stamp' : 'ui_back', { vol: 0.5 }); setTimeout(() => this.close(), 180); setTimeout(() => (i === 0 ? this.onYes : this.onNo)?.(), i === 0 ? 420 : 0); }
   key(code) { if (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD' || code === 'Tab') { this.hover(1 - this.sel); return true; } if (code === 'KeyY') { this.choose(0); return true; } if (code === 'KeyN' || code === 'Escape' || code === 'Backspace') { this.choose(1); return true; } if (code === 'Enter' || code === 'Space' || code === 'NumpadEnter') { this.choose(); return true; } return true; }
   close() { this.P.leave(); for (const b of this.btn) b.leave(); this.dim.leave(); this.closing = true; }
-  update(dt) { this.t += dt; this.P.update(dt); this.dim.update(dt); this.btn.forEach((b, i) => { b.hover = i === this.sel && this.on; b.update(dt); }); if (this.closing && this.dim.gone) this.dispose(); }
+  update(dt) { this.t += dt; this.P.update(dt); this.dim.update(dt); this.btn.forEach((b, i) => { const on = i === this.sel && this.on; b.hover = on; b.update(dt); const k = 1 - Math.exp(-dt * 14); const s = b.group.scale.x + ((on ? 1.14 : 0.9) - b.group.scale.x) * k; b.group.scale.setScalar(s); b.faceM.color.setScalar(on ? 1 : 0.62); }); if (this.closing && this.dim.gone) this.dispose(); }
   get gone() { return !!this.disposed; }
-  dispose() { if (this.disposed) return; this.disposed = true; this.P.dispose(); for (const b of this.btn) b.dispose(); this.dim.dispose(); this.g.parent?.remove(this.g); }
+  dispose() { if (this.disposed) return; this.disposed = true; this.E.remove(this); this.P.dispose(); for (const b of this.btn) b.dispose(); this.dim.dispose(); this.g.parent?.remove(this.g); }
 }

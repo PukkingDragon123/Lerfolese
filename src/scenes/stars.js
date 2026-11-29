@@ -89,7 +89,7 @@ export class StarsScene extends UIScreen {
   // ---------------------------------------------------------------- the 2D star chart: header, and the reading card of the hovered / chosen figure
   buildUI() {
     const UI = this.UI; const m = save.meta; const all = this.sky.cons; const lit = all.filter((c) => c.state === 2).length, wait = all.filter((c) => c.state === 1).length;
-    const H = (this.headP = UI.panel({ w: 206, h: 58, theme: 'night', anchor: 'top-left', mx: 8, my: 34, seed: 3, pad: 9 })); UI.show(H, false); this.relBack = pushBack(() => this.leave(true)); setTimeout(() => { if (!this.leaving) this.backB = UI.back(() => this.leave(), { night: true }); }, 500); const row = UI.el('div', '', null, H.inner); Object.assign(row.style, { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' });
+    const H = (this.headP = UI.panel({ w: 150, h: 58, theme: 'night', anchor: 'top-left', mx: 8, my: 34, seed: 3, pad: 9 })); UI.show(H, false); this.relBack = pushBack(() => this.leave(true)); setTimeout(() => { if (!this.leaving) this.backB = UI.back(() => this.leave(), { night: true }); }, 500); const row = UI.el('div', '', null, H.inner); Object.assign(row.style, { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' });
     const tl = UI.el('div', '', null, row); UI.el('div', 'lf-title lf-big', 'Stars', tl); UI.el('div', 'lf-body lf-soft', `${lit} of ${all.length} lit${wait ? `  -  ${wait} waiting` : ''}`, tl).style.whiteSpace = 'nowrap'; void m;
     this.cardP = null; setTimeout(() => { UI.show(H, true); }, 900);
   }

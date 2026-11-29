@@ -24,6 +24,7 @@ function css() {
   s.textContent = `
 .lf-ui { position: fixed; inset: 0; pointer-events: none; z-index: 5; --k: 2; font-family: 'Alagard', serif; color: ${INK.parch}; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; } /* Alagard, crisp at device resolution */
 .lf-ui * { box-sizing: border-box; }
+.lf-ui *:focus { outline: none; } /* the keyboard focus is drawn by .lf-focus (ui2d/scholar.js Nav), never the browser ring */
 .lf-panel { position: absolute; pointer-events: auto; background-repeat: no-repeat; background-size: 100% 100%; image-rendering: pixelated; transition: opacity .35s, transform .45s cubic-bezier(.2,1.4,.4,1); }
 .lf-panel.lf-hide { opacity: 0; transform: translateY(calc(var(--k) * 10px)) scale(.98); pointer-events: none; }
 .lf-title { font-family: 'Alagard'; font-size: calc(var(--k) * 16px); line-height: calc(var(--k) * 16px); letter-spacing: 0; color: ${INK.parch}; text-shadow: 0 var(--k-px) 0 rgba(255,240,200,.55); white-space: nowrap; }
@@ -66,8 +67,11 @@ function css() {
 .lf-back:active, .lf-back.lf-press { transform: translateX(calc(var(--k) * -4px)) scale(.96); filter: brightness(.9); }
 .lf-back.lf-gone { opacity: 0; pointer-events: none; transform: translateX(calc(var(--k) * -12px)); }
 .lf-back.lf-night { color: #0e1020; text-shadow: 0 var(--k-px) 0 rgba(230,236,255,.6); }
-.lf-focus { outline: none !important; box-shadow: 0 0 0 var(--k-px) #140a06, 0 0 0 calc(var(--k) * 2px) #f2c868, 0 0 calc(var(--k) * 7px) calc(var(--k) * 1px) rgba(255,214,120,.65) !important; }
-.lf-alg .lf-body, .lf-alg.lf-body { font-family: 'Alagard'; font-size: calc(var(--k) * 12px); line-height: calc(var(--k) * 14px); }
+.lf-focus { outline: calc(var(--k) * 2px) solid #f2c868 !important; outline-offset: var(--k-px); box-shadow: 0 0 0 var(--k-px) #140a06, 0 0 calc(var(--k) * 8px) calc(var(--k) * 2px) rgba(255,200,90,.6) !important; position: relative; z-index: 2; }
+.lf-alg .lf-body, .lf-alg.lf-body { font-family: 'Alagard'; font-size: calc(var(--k) * 11px); line-height: calc(var(--k) * 13px); }
+.lf-veil { position: absolute; inset: 0; pointer-events: auto; background: radial-gradient(ellipse at 50% 50%, rgba(12,7,10,.3), rgba(12,7,10,.72)); opacity: 0; transition: opacity .35s; }
+.lf-veil.lf-on { opacity: 1; }
+.lf-lab { font-family: 'Alagard'; font-size: calc(var(--k) * 13px); line-height: calc(var(--k) * 14px); white-space: nowrap; }
 .lf-list { scroll-behavior: smooth; }
 .lf-stage { position: absolute; pointer-events: auto; perspective: calc(var(--k) * 900px); transition: opacity .3s; }
 .lf-stage.lf-out { opacity: 0; pointer-events: none; }
@@ -85,8 +89,8 @@ function css() {
 .lf-ctl:hover { background: rgba(255,214,140,.22); }
 .lf-ctl .lf-lab { font-family: 'Alagard'; font-size: calc(var(--k) * 13px); line-height: calc(var(--k) * 14px); white-space: nowrap; }
 .lf-seg { display: flex; gap: var(--k-px); }
-.lf-seg .lf-btn { height: calc(var(--k) * 16px); font-size: calc(var(--k) * 13px); padding: 0 calc(var(--k) * 3px); filter: brightness(.72) saturate(.6); }
-.lf-seg .lf-btn.lf-on { filter: brightness(1.18) saturate(1.25); transform: translateY(var(--k-px)); }
+.lf-seg .lf-btn { height: calc(var(--k) * 20px); font-size: calc(var(--k) * 14px); padding: 0 calc(var(--k) * 3px); text-shadow: none; color: #3a2414; filter: brightness(.66) saturate(.5); }
+.lf-seg .lf-btn.lf-on { filter: none; color: #1a0c04; transform: translateY(var(--k-px)); box-shadow: 0 0 calc(var(--k) * 5px) rgba(255,210,110,.55); }
 `;
   document.head.appendChild(s);
 }
@@ -171,11 +175,11 @@ export function folio(w, h, { theme = 'parch', seed = 1, frame = 'full' } = {}) 
   return P.done();
 }
 /** a cast brass (or silver, or red-enamel) push plaque, w x 20 art px: bevelled edge, an engraved inner line, two rivets */
-export function plaque(w, { night = false, red = false } = {}) {
+export function plaque(w, { night = false, red = false, plain = false } = {}) {
   const M = red ? ['#1c040e', '#480a1a', '#821424', '#bc2a2c', '#e25a40', '#fca07a', '#ffd0b8'] : night ? SILVER : BRASS; const P = new Pix(w, 20);
   const sdf = (x, y) => sdBox(x, y, w / 2, 10, w / 2 - 1, 9, 4);
-  brassShape(P, 0, 0, w, 20, sdf, M, { face: (x, y) => { const e = sdBox(x + 0.5, y + 0.5, w / 2, 10, w / 2 - 4.5, 5.5, 2); if (Math.abs(e) < 0.5) return y < 10 && x < w - 6 ? 1 : 1; if (e > 0.4 && e < 1.5 && (y >= 15 || x >= w - 5)) return 6; return y < 6 ? 6 : y < 9 ? 5 : y < 14 ? 4 : 3; } });
-  rivet(P, 6, 10, M); rivet(P, w - 7, 10, M);
+  brassShape(P, 0, 0, w, 20, sdf, M, { face: (x, y) => { const e = plain ? 9 : sdBox(x + 0.5, y + 0.5, w / 2, 10, w / 2 - 4.5, 5.5, 2); if (Math.abs(e) < 0.5) return y < 10 && x < w - 6 ? 1 : 1; if (e > 0.4 && e < 1.5 && (y >= 15 || x >= w - 5)) return 6; return y < 6 ? 6 : y < 9 ? 5 : y < 14 ? 4 : 3; } });
+  if (!plain) { rivet(P, 6, 10, M); rivet(P, w - 7, 10, M); }
   return P.done();
 }
 const ICONS = { // 11 x 11 hand-pixelled glyphs. k: outline; a..e: ramp dark -> light (e = highlight); x/y/z: accent mid/dark/light; g/h: leaf
@@ -304,8 +308,8 @@ export class Scholar {
     if (P.at) { x = P.at[0] - w / 2; y = P.at[1] - h; x = Math.max(4, Math.min(W - w - 4, x)); y = Math.max(4, Math.min(Hh - h - 4, y)); }
     Object.assign(P.el.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: w + 'px', height: h + 'px' }); const pd = P.pad * k; Object.assign(P.inner.style, { left: pd + 'px', top: pd + 'px', right: pd + 'px', bottom: pd + 'px' }); }
   /** a brass push plaque that clicks, glints and runs fn */
-  button(label, fn, { parent, w = 70, night = false, red = false, sound = 'ui_click' } = {}) {
-    const b = this.el('div', 'lf-btn', label, parent); b.style.backgroundImage = `url(${plaque(w, { night, red }).toDataURL()})`; b.style.width = `calc(var(--k) * ${w}px)`;
+  button(label, fn, { parent, w = 70, night = false, red = false, plain = false, sound = 'ui_click' } = {}) {
+    const b = this.el('div', 'lf-btn', label, parent); b.style.backgroundImage = `url(${plaque(w, { night, red, plain }).toDataURL()})`; b.style.width = `calc(var(--k) * ${w}px)`;
     if (night && !red) b.style.color = '#0e1020';
     b.addEventListener('pointerenter', () => { if (!b.classList.contains('lf-off')) audio.play('ui_hover', { vol: 0.3 }); });
     b.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (b.classList.contains('lf-off')) { audio.play('ui_error', { vol: 0.35 }); return; } b.classList.add('lf-press'); audio.play(sound, { vol: 0.6 }); setTimeout(() => b.classList.remove('lf-press'), 120); fn?.(b); });
