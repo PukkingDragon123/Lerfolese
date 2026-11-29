@@ -7,7 +7,7 @@
 //   const L = new FloatLabel({ title: 'Star Gallery', hint: 'the museum & the frog' }, { at: V3, dist: 9 });
 //   scene.add(L.mesh); L.update(dt, t, camera); L.show = true|false; L.hot = hovered
 import * as THREE from 'three';
-import { FONT, measure, drawPixelText, wrapText, uiPos, hiCanvas, hiK } from './craft.js';
+import { FONT, measure, drawPixelText, wrapText, uiPos, hiCanvas, hiK, Surf, RAMP, parchment, brass, leather, rivet } from './craft.js';
 import { audio } from '../core/audio.js';
 import { Spring } from '../core/tween.js';
 
@@ -72,27 +72,28 @@ export function lightInk(c) {
   if (hsl.l >= 0.62) return '#' + col.getHexString();
   col.setHSL(hsl.h, Math.min(0.78, hsl.s * 1.1 + (hsl.s > 0.15 ? 0.1 : 0)), hsl.s < 0.18 ? 0.88 : 0.74); return '#' + col.getHexString();
 }
-// REMAKE (Persona motion, smaller text): screen px per font px. Text is vector Alagard at device resolution, so the scale is
+// REMAKE (smaller, crisper text): screen px per font px. Text is vector Alagard at device resolution, so the scale is
 // continuous; ~30% smaller than the old whole-pixel steps, with a floor that keeps 'tiny' legible on a 390 px tall phone
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-export function pxPerTexel() { return Math.max(COARSE ? 1.4 : 1.25, (window.innerHeight || 720) / 700); }
+export function pxPerTexel() { return Math.max(COARSE ? 1.45 : 1.35, (window.innerHeight || 720) / 680); }
 /** UI units per font pixel on the z = 0 UI plane */
 export function uiTexel(engine) { const E = engine || window.__game?.engine; const sp = (window.innerHeight || 720) / (2 * (E?.uiH || 10)); return pxPerTexel() / sp; }
 const normLines = (lines) => { const arr = Array.isArray(lines) && (typeof lines[0] === 'string' || Array.isArray(lines[0]?.[0]) || lines[0] == null || (Array.isArray(lines[0]) && typeof lines[0][0] !== 'string')) ? lines : [lines]; return arr.map((l) => (typeof l === 'string' ? [[l, null]] : Array.isArray(l) && typeof l[0] === 'string' ? [l] : l || [['', null]])); };
 function ftPaint(lines, { font = 'body', color = '#f2ead8', align = 'left', fonts = null, maxW = 0, lighten = true, chars = Infinity, plate = null, onPlate = null, italic = 0, lineGap = 3 }) {
   const L = normLines(lines); const metrics = L.map((runs, i) => { const f = FONT[(fonts && fonts[i]) || font]; const w = runs.reduce((k, [t]) => k + measure(String(t ?? ''), f), 0); return { f, w, lh: f.lineH + lineGap }; });
-  const H0 = metrics.reduce((k, m) => k + m.lh, 0); const skew = plate ? Math.min(14, (H0 + 8) * 0.3) : 0; const pad = plate ? 4 : 4, padX = plate ? 7 + skew * 0.75 : 4;
+  const H0 = metrics.reduce((k, m) => k + m.lh, 0); const skew = 0; const pad = plate ? 5 : 4, padX = plate ? 9 : 4;
   const W = Math.max(8, ...metrics.map((m) => m.w)) + padX * 2 + 3, H = H0 + pad * 2 + 2;
   const HK = hiK(); const face = hiCanvas(W, H, HK); const side = hiCanvas(W, H, HK); // vector Alagard at device resolution
   const g = face.getContext('2d'), gs = side.getContext('2d'); let y = pad, shown = 0; const multi = L.length > 1;
-  L.forEach((runs, i) => { const { f, w, lh } = metrics[i]; const sx = plate ? (skew * (1 - (y + lh * 0.5) / H)) - skew * 0.5 : 0; let x = (align === 'center' ? Math.round(W / 2 - w / 2) : align === 'right' ? W - padX - 3 - w : padX) + sx; const base = y + (f.base ?? 9) + 1;
+  L.forEach((runs, i) => { const { f, w, lh } = metrics[i]; const sx = 0; let x = (align === 'center' ? Math.round(W / 2 - w / 2) : align === 'right' ? W - padX - 3 - w : padX) + sx; const base = y + (f.base ?? 9) + 1;
     const head = multi && i === 0 && (f === FONT.head || f === FONT.title);
     for (const [t0, c] of runs) { let t = String(t0 ?? ''); if (shown + t.length > chars) t = t.slice(0, Math.max(0, chars - shown)); shown += String(t0 ?? '').length; if (!t) { x += measure(String(t0 ?? ''), f); continue; }
       const col = plate || onPlate ? plateInk(c, plate || onPlate, head) : c ? (lighten ? lightInk(c) : c) : color;
       const draw = (ctx, o) => { if (italic) { ctx.save(); ctx.translate(x, base); ctx.transform(1, 0, -italic, 1, 0, 0); ctx.translate(-x, -base); } drawPixelText(ctx, t, x, base, f, o); if (italic) ctx.restore(); };
-      draw(gs, { color: FT_STY.side, outline: FT_STY.side }); draw(g, { color: col, outline: FT_STY.ink });
+      const inked = plate && LIGHT.has(plateKind(plate)); if (!inked) draw(gs, { color: FT_STY.side, outline: FT_STY.side }); else { g.save(); g.globalAlpha = 0.35; draw(g, { color: plateKind(plate) === 'brass' ? '#fff0b8' : '#f0d6a0' }); g.restore(); } // engraved / inked: a faint lit lip under the letters
+      if (inked) { g.save(); g.translate(0, -0.6); draw(g, { color: col }); g.restore(); } else draw(g, { color: col, outline: FT_STY.ink });
       // a lit top row on every glyph (thick metal catching the key light)
-      g.save(); g.beginPath(); g.rect(0, base - (f.cap ?? 8) - 1, W, 1); g.clip(); draw(g, { color: '#fffbe8' }); g.restore();
+      if (!inked) { g.save(); g.beginPath(); g.rect(0, base - (f.cap ?? 8) - 1, W, 1); g.clip(); draw(g, { color: '#fffbe8' }); g.restore(); }
       x += measure(String(t0 ?? ''), f); }
     y += lh; });
   return { face, side, W, H, skew };
@@ -107,40 +108,30 @@ export const crispK = (pxPerFontPx = pxPerTexel()) => Math.max(2, Math.min(8, Ma
 export function crispCanvas(c, K) { if (K <= 1 || c.userData?.hiK) return c; const o = document.createElement('canvas'); o.width = c.width * K; o.height = c.height * K; const g = o.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.width, o.height); return o; }
 export function crispTex(c, K = crispK()) { const t = new THREE.CanvasTexture(crispCanvas(c, K)); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; return t; }
 const ftTex = (c) => crispTex(c);
-// ================================================================ PERSONA PLATES (UI remake): slanted panels behind text
-// Our palette (ink / gold / ivory / blood / steel), Persona motion: a sharp parallelogram face (engraved hatching, a lit gold
-// top rule, an inset gold hairline, a bold stripe at the leading edge) and a separate ACCENT slab behind it, offset, that
-// lags the face on entry (the layered cut-in look). Painted as vector at device resolution, never a flat rectangle.
-export const PLATE = {
-  ink: { top: '#211a27', bot: '#09070c', hatch: 'rgba(230,190,110,0.07)', rule: '#c9a04a', lit: '#ffe3a0', stripe: '#e2b553', acc: '#b88a34', text: null },
-  blood: { top: '#9a2228', bot: '#4c0c12', hatch: 'rgba(255,200,170,0.09)', rule: '#f0c060', lit: '#ffd6a8', stripe: '#ffe3a0', acc: '#140a0e', text: null },
-  gold: { top: '#f8de96', bot: '#c08a32', hatch: 'rgba(90,50,10,0.10)', rule: '#6a3e12', lit: '#fff6d8', stripe: '#1a1018', acc: '#140a0e', text: 'dark' },
-  ivory: { top: '#f6efde', bot: '#d8c9a8', hatch: 'rgba(90,60,30,0.08)', rule: '#9a7434', lit: '#ffffff', stripe: '#a3262a', acc: '#120c12', text: 'dark' },
-  steel: { top: '#2a4a62', bot: '#0e1e2c', hatch: 'rgba(180,220,255,0.08)', rule: '#9fd6ff', lit: '#e8f6ff', stripe: '#cfeaff', acc: '#0a0c12', text: null },
-  violet: { top: '#45285e', bot: '#170c22', hatch: 'rgba(220,190,255,0.08)', rule: '#d6a8ff', lit: '#f2e2ff', stripe: '#e2b553', acc: '#0a0810', text: null },
-};
-/** paint a slanted plate into a hi-res canvas context (layout px). skew: horizontal shift of the top edge, px */
-export function paintSlant(g, W, H, kind = 'ink', { skew = null, seed = 1, stripe = true, accent = false, ox = 0, oy = 0 } = {}) {
-  const P = PLATE[kind] || PLATE.ink; const s = skew ?? Math.min(H * 0.32, 14); const path = (i) => { g.beginPath(); g.moveTo(ox + s + i, oy + i); g.lineTo(ox + W - i, oy + i); g.lineTo(ox + W - s - i, oy + H - i); g.lineTo(ox + i, oy + H - i); g.closePath(); };
-  g.save();
-  if (accent) { path(0); g.fillStyle = P.acc; g.fill(); g.restore(); return; }
-  path(0); const gr = g.createLinearGradient(0, oy, 0, oy + H); gr.addColorStop(0, P.top); gr.addColorStop(1, P.bot); g.fillStyle = gr; g.fill();
-  g.save(); path(0); g.clip(); g.strokeStyle = P.hatch; g.lineWidth = 0.6; for (let x = -H; x < W + H; x += 3.2) { g.beginPath(); g.moveTo(ox + x, oy + H); g.lineTo(ox + x + H * 0.62, oy); g.stroke(); }
-  // a soft sheen band across the upper third (lacquer catching the key light), never a round glow
-  const sh = g.createLinearGradient(0, oy, 0, oy + H * 0.5); sh.addColorStop(0, 'rgba(255,240,200,0.10)'); sh.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = sh; g.fillRect(ox, oy, W, H * 0.5);
-  if (stripe) { g.fillStyle = P.stripe; g.beginPath(); g.moveTo(ox + s, oy); g.lineTo(ox + s + 3.2, oy); g.lineTo(ox + 3.2, oy + H); g.lineTo(ox, oy + H); g.closePath(); g.fill(); }
-  g.restore();
-  path(1.6); g.strokeStyle = P.rule; g.globalAlpha = 0.75; g.lineWidth = 0.55; g.stroke(); g.globalAlpha = 1;
-  g.beginPath(); g.moveTo(ox + s, oy + 0.5); g.lineTo(ox + W, oy + 0.5); g.strokeStyle = P.lit; g.lineWidth = 0.9; g.stroke(); // the lit top edge
-  path(0); g.strokeStyle = '#07050a'; g.lineWidth = 0.8; g.stroke(); // thin ink outline
-  g.restore(); void seed;
+// ================================================================ PHYSICAL BACKINGS (UI remake): text sits ON a thing of Isaac's world
+// opts.plate: 'scrap' (a torn scrap of aged parchment: inked text), 'brass' (an engraved brass plate with rivets), 'wax'
+// (a red wax tablet: gilded text), 'iron' (a riveted iron plate), 'leather' (a stitched leather tag). The backing is real
+// pixel art (the craft.js painters at ~13 texels per unit, nearest-scaled), the letters are crisp vector Alagard over it.
+// A soft contact shadow sits under it; it swings in on its pin like a hung tag (a damped pendulum), never slides.
+const OLD_KIND = { ink: 'scrap', ivory: 'scrap', gold: 'brass', blood: 'wax', steel: 'iron', violet: 'leather' };
+export const plateKind = (k) => OLD_KIND[k] || k;
+const LIGHT = new Set(['scrap', 'brass']);
+/** paint the pixel-art backing of a text plate into a hi-res context (layout px W x H) */
+export function paintBacking(g, W, H, kind = 'scrap', { seed = 7, shadow = false } = {}) {
+  kind = plateKind(kind); const aw = Math.max(6, Math.round(W / 2)), ah = Math.max(5, Math.round(H / 2)); const S = new Surf(aw, ah);
+  if (kind === 'brass') { brass(S, 0, 0, aw, ah, { seed, patina: 0.3 }); S.bevel(null, { lit: 2, dark: -2 }); if (aw > 14) for (const [x, y] of [[1, 1], [aw - 4, 1], [1, ah - 4], [aw - 4, ah - 4]]) if (ah > 8) rivet(S, x, y); }
+  else if (kind === 'wax') { S.rect(0, 0, aw, ah, RAMP.wax, (x, y) => 2 + (((x * 7 + y * 13 + seed) % 11) === 0 ? 1 : 0) - (((x * 5 + y * 3 + seed) % 17) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -1 }); }
+  else if (kind === 'iron') { S.rect(0, 0, aw, ah, RAMP.iron, (x, y) => 2 + (((x + y * 3 + seed) % 13) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -2 }); if (ah > 8) for (const [x, y] of [[1, 1], [aw - 4, 1], [1, ah - 4], [aw - 4, ah - 4]]) rivet(S, x, y, RAMP.iron); }
+  else if (kind === 'leather') { leather(S, 0, 0, aw, ah, { seed, ramp: RAMP.amethyst, base: 2, stitch: ah > 7 ? 1 : 0 }); }
+  else { parchment(S, 0, 0, aw, ah, { seed, torn: Math.min(2, Math.floor(ah / 5)), tone: 3, age: 1 }); }
+  S.inkEdge('#1a0e0a'); const c = S.toCanvas();
+  g.save(); g.imageSmoothingEnabled = false; if (shadow) { g.globalAlpha = 0.42; g.filter = 'brightness(0)'; } g.drawImage(c, 0, 0, W, H); g.restore();
 }
-/** text colour on a plate: dark parchment inks lifted (gold for headings, ivory for body), kept dark on gold / ivory plates */
-export function plateInk(c, kind = 'ink', head = false) {
-  if ((PLATE[kind] || PLATE.ink).text === 'dark') return c || '#1a1018';
-  if (!c) return head ? '#f0cf7a' : '#efe6d2'; const col = new THREE.Color(c); const hsl = {}; col.getHSL(hsl);
-  if (hsl.l < 0.35 && hsl.s < 0.75 && hsl.h > 0.02 && hsl.h < 0.14) return head ? '#f0cf7a' : hsl.l < 0.22 ? '#efe6d2' : '#c8b896'; // browns: gold heading / ivory body / muted note
-  return lightInk(c);
+/** text colour on a backing: inked dark on parchment / brass (light inks darkened, hue kept), lifted light on wax / iron / leather */
+export function plateInk(c, kind = 'scrap', head = false) {
+  kind = plateKind(kind); const col = new THREE.Color(c || (LIGHT.has(kind) ? '#24160c' : '#f3e6c8')); const hsl = {}; col.getHSL(hsl);
+  if (LIGHT.has(kind)) { if (hsl.l <= 0.32) return '#' + col.getHexString(); if (hsl.s < 0.25 || (hsl.h > 0.08 && hsl.h < 0.16)) return head ? '#5a1210' : '#24160c'; col.setHSL(hsl.h, Math.min(0.85, hsl.s), 0.24); return '#' + col.getHexString(); }
+  return lightInk(c || '#f3e6c8');
 }
 export class FloatText {
   constructor(lines = '', opts = {}) {
@@ -158,12 +149,11 @@ export class FloatText {
     this.sideM = new THREE.Mesh(geo(), ftMat(ftTex(P.side), this.U, 1)); this.sideM.position.set(k * 1.5, -k * 1.5, -this.opts.depth); this.faceM = new THREE.Mesh(geo(), ftMat(ftTex(P.face), this.U));
     for (const m of [this.sideM, this.faceM]) { m.castShadow = false; m.receiveShadow = false; m.renderOrder = 20; this.pivot.add(m); }
     for (const m of [this.plateM, this.accM]) if (m) { this.pivot.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } this.plateM = this.accM = null;
-    if (this.opts.plate) { // PERSONA PLATE: the slanted face behind the letters and its offset accent slab (layered, lagging on entry)
-      const HK = hiK(); const pc = hiCanvas(P.W, P.H, HK); paintSlant(pc.getContext('2d'), P.W, P.H, this.opts.plate, { skew: P.skew }); const ac = hiCanvas(P.W, P.H, HK); paintSlant(ac.getContext('2d'), P.W, P.H, this.opts.plate, { skew: P.skew, accent: true });
-      if (this.opts.accent) { const g = ac.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = this.opts.accent; g.fillRect(0, 0, P.W, P.H); }
-      this.plateM = new THREE.Mesh(geo(), ftMat(ftTex(pc), this.U, 0)); this.plateM.material.emissiveIntensity = 0.5; this.plateM.position.z = -this.opts.depth * 2.2; this.plateM.renderOrder = 19;
-      this.accM = new THREE.Mesh(geo(), ftMat(ftTex(ac), this.U, 0)); this.accM.material.emissiveIntensity = 0.55; this.accOff = [k * 4.5, -k * 3.5]; this.accM.position.set(this.accOff[0], this.accOff[1], -this.opts.depth * 3.6); this.accM.renderOrder = 18;
-      for (const m of [this.plateM, this.accM]) { m.castShadow = false; m.receiveShadow = false; this.pivot.add(m); } this.acc ||= new Spring(0, 11, 0.6);
+    if (this.opts.plate) { // the physical backing (pixel art) and its soft contact shadow, offset below it
+      const HK = hiK(); const seed = (this.opts.seed ?? (lines ? JSON.stringify(lines).length : 7)) % 97; const pc = hiCanvas(P.W, P.H, HK); paintBacking(pc.getContext('2d'), P.W, P.H, this.opts.plate, { seed }); const ac = hiCanvas(P.W, P.H, HK); paintBacking(ac.getContext('2d'), P.W, P.H, this.opts.plate, { seed, shadow: true });
+      this.plateM = new THREE.Mesh(geo(), ftMat(ftTex(pc), this.U, 0)); this.plateM.material.emissiveIntensity = 0.42; this.plateM.position.z = -this.opts.depth * 1.5; this.plateM.renderOrder = 19;
+      this.accM = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: ftTex(ac), transparent: true, depthWrite: false, toneMapped: false })); this.accOff = [k * 3, -k * 4]; this.accM.position.set(this.accOff[0], this.accOff[1], -this.opts.depth * 3.5); this.accM.renderOrder = 18;
+      for (const m of [this.plateM, this.accM]) { m.castShadow = false; m.receiveShadow = false; this.pivot.add(m); } this.acc ||= new Spring(0, 7, 0.22);
     }
     // legibility over a busy scene: a dark 50% ordered-dither plate with ragged pixel corners (pixel art, no soft glow)
     if (this.opts.shade) { const c = document.createElement('canvas'); c.width = P.W + 8; c.height = P.H + 6; const g = c.getContext('2d'); g.fillStyle = '#08060c';
@@ -172,17 +162,17 @@ export class FloatText {
     this.w = P.W * k; this.h = P.H * k; return this;
   }
   place(x, y, z = 6) { uiPos(this.group, x, y, z); this.group.scale.setScalar((40 - z) / 40); return this; }
-  show() { if (!this.on) { this.on = true; this.unf.value = Math.min(this.unf.value, 0.05); this.unf.target = 1; this.pop.kick(2); if (this.acc) this.acc.value = Math.min(this.acc.value, 0.02); } return this; }
+  show() { if (!this.on) { this.on = true; this.unf.value = Math.min(this.unf.value, 0.05); this.unf.target = 1; this.pop.kick(2); if (this.acc) { this.acc.value = 0; this.acc.vel = (Math.random() < 0.5 ? -1 : 1) * (2.2 + Math.random() * 1.2); } } return this; }
   hide() { this.on = false; this.unf.target = 0; return this; }
   update(dt, ptr = null) {
     this.fade.target = this.on ? 1 : 0; for (const s of [this.fade, this.unf, this.tx, this.ty, this.pop]) s.update(dt);
     const f = Math.max(0, Math.min(1, this.fade.value)); this.U.uFade.value = f; this.group.visible = f > 0.02; if (this.shadeM) this.shadeM.material.opacity = 0.62 * f; if (this.faceM) { this.faceM.material.opacity = f; this.sideM.material.opacity = f; }
     if (this.hover && ptr) { this.group.getWorldPosition(_ftw); this.tx.target = Math.max(-0.4, Math.min(0.4, -(ptr.y - _ftw.y) * 0.08)); this.ty.target = Math.max(-0.5, Math.min(0.5, (ptr.x - _ftw.x) * 0.08)); } else { this.tx.target = 0; this.ty.target = 0; }
     const u = Math.max(0.02, this.unf.value);
-    if (this.plateM) { // Persona entry: the plate shears in from the leading side with an overshoot, the accent slab lags then snaps under it
-      this.acc.target = this.on ? 1 : 0; this.acc.update(dt); const a = Math.max(0, this.acc.value), p = Math.max(0.02, this.pop.value); this.plateM.material.opacity = f; this.accM.material.opacity = f;
-      this.pivot.scale.set(p * Math.max(0.02, u), p * (0.82 + 0.18 * Math.min(1.1, u)), 1); this.pivot.position.x = -(1 - Math.min(1, u)) * this.w * 0.35; this.pivot.rotation.set(this.tx.value, this.ty.value, (1 - Math.min(1, u)) * 0.12);
-      this.accM.position.x = this.accOff[0] - (1 - Math.min(1, a)) * this.w * 0.45; this.accM.position.y = this.accOff[1] * Math.min(1.3, a); const tf = Math.max(0, Math.min(1, (u - 0.35) / 0.5)) * f; this.faceM.material.opacity = tf; this.sideM.material.opacity = tf; return;
+    if (this.plateM) { // hung on a pin: it drops in and swings on a damped pendulum (the swing spring is kicked on show)
+      this.acc.target = 0; this.acc.update(dt); const p = Math.max(0.02, this.pop.value), uc = Math.min(1, u); this.plateM.material.opacity = f; this.accM.material.opacity = f;
+      this.pivot.scale.set(p, p * (0.9 + 0.1 * uc), 1); this.pivot.position.set(0, (1 - uc) * 0.35, 0); this.pivot.rotation.set(this.tx.value, this.ty.value, this.acc.value * 0.5);
+      this.accM.position.set(this.accOff[0] - this.acc.value * 0.05, this.accOff[1], this.accM.position.z); return;
     }
     this.pivot.scale.set(Math.max(0.02, this.pop.value) * (0.96 + 0.04 * u), Math.max(0.02, this.pop.value) * u, 1); this.pivot.rotation.set(this.tx.value + (1 - u) * 0.9, this.ty.value, 0);
   }
@@ -192,7 +182,7 @@ const _ftw = new THREE.Vector3();
 
 /** tooltip in floating text (the HudTip API: show(lines, x, y, z, { maxW }) / hide() / update() / dispose()); wraps long runs */
 export class FloatTip {
-  constructor(opts = {}) { const E = window.__game?.engine; this.E = E; this.opts = opts; this.T = new FloatText(null, { font: 'body', plate: 'ink', ...opts }); this.T.group.visible = false; E?.ui.scene.add(this.T.group); this.on = false; E?.add(this); this.x = 0; this.y = 0; this.z = 9; this.cur = null; }
+  constructor(opts = {}) { const E = window.__game?.engine; this.E = E; this.opts = opts; this.T = new FloatText(null, { font: 'body', plate: 'scrap', ...opts }); this.T.group.visible = false; E?.ui.scene.add(this.T.group); this.on = false; E?.add(this); this.x = 0; this.y = 0; this.z = 9; this.cur = null; }
   get group() { return this.T.group; }
   show(lines, x, y, z = 9, o = {}) {
     const maxW = Math.round((o.maxW || this.opts.maxW || 15) * 22); const out = [];
@@ -210,31 +200,31 @@ export class FloatTip {
 export class FloatNumbers {
   constructor(scene) { this.scene = scene; this.list = []; }
   spawn(text, x, y, o = {}) {
-    // PERSONA numbers: slanted bold digits that STAMP in oversized, snap to size with an overshoot, drift up, then shear away
-    const big = (o.size || 1.3) >= 1.6; const T = new FloatText([[String(text), o.color || '#fff6cf']], { font: big ? 'big' : 'num2', align: 'center', lighten: false, depth: 0.12, italic: 0.2 }); this.scene.add(T.group);
-    const z = 9 + this.list.length * 0.02; T.place(x, y, z); T.show(); T.pop.value = 2.1; T.pop.kick(-6);
-    const n = { T, x, y, z, vx: (Math.random() - 0.5) * 1.2, vy: o.vy ?? 3.2 + Math.random() * 0.8, life: o.life ?? 1.1, t: 0, rz: (Math.random() < 0.5 ? -1 : 1) * 0.06, s: ((o.size || 1.3) / 1.3) * 0.82 };
+    // gilt numerals with weight: they pop out of the blow, arc up, fall under gravity and tumble as they go
+    const big = (o.size || 1.3) >= 1.6; const T = new FloatText([[String(text), o.color || '#fff6cf']], { font: big ? 'big' : 'num2', align: 'center', lighten: false, depth: 0.12 }); this.scene.add(T.group);
+    const z = 9 + this.list.length * 0.02; T.place(x, y, z); T.show(); T.pop.value = 0.2; T.pop.kick(14 * (o.size || 1.3));
+    const n = { T, x, y, z, vx: (Math.random() - 0.5) * 2.4, vy: o.vy ?? 6.5 + Math.random() * 1.5, life: o.life ?? 1.25, t: 0, rz: (Math.random() - 0.5) * 2.2, s: ((o.size || 1.3) / 1.3) * 0.85 };
     this.list.push(n); return n;
   }
   update(dt) {
-    for (const n of this.list) { n.t += dt; n.vy = Math.max(0.4, n.vy - 7 * dt); n.x += n.vx * dt; n.y += n.vy * dt * (n.t < 0.1 ? 0.15 : 1); const out = Math.max(0, n.t - n.life); n.T.place(n.x + out * 9, n.y, n.z); n.T.group.scale.multiplyScalar(n.s); n.T.group.scale.x *= 1 - Math.min(0.9, out * 3); n.T.group.rotation.z = n.rz + out * 0.4; if (n.t > n.life + 0.12) n.T.hide(); n.T.update(dt); }
+    for (const n of this.list) { n.t += dt; n.vy -= 15 * dt; n.x += n.vx * dt; n.y += n.vy * dt * (n.t < 0.12 ? 0.3 : 1); n.T.place(n.x, n.y, n.z); n.T.group.scale.multiplyScalar(n.s); n.T.group.rotation.z = Math.sin(n.t * 3) * 0.05 + n.rz * Math.max(0, n.t - 0.6) * 0.5; if (n.t > n.life) n.T.hide(); n.T.update(dt); }
     this.list = this.list.filter((n) => { if (n.t > n.life + 0.4) { n.T.dispose(); return false; } return true; });
   }
   clear() { for (const n of this.list) n.T.dispose(); this.list = []; }
 }
 
-/** a spoken line over a speaker's head, as a PERSONA CUT-IN: the speaker's name on a small gold tag that snaps in first,
- *  the line on a slanted ink plate (accent slab in the speaker's colour) shearing in under it. at(x, y) each frame. */
+/** a spoken line over a speaker's head: inked on a torn scrap of parchment (the speaker's name in oxblood small caps
+ *  above the words), hung on a pin: it drops in and swings, then falls away. at(x, y) each frame. */
 export class FloatSpeech {
   constructor(scene, text, { who = '', color = '#ffe6a8', life = 2.4 } = {}) {
     this.scene = scene; this.text = String(text); this.who = who; this.color = color; this.t = 0; this.life = life; this.dropped = false;
-    const ws = wrapText(this.text, 'body', 190); this.T = new FloatText(ws.map((w) => [[w, '#f3ead6']]), { font: 'body', align: 'left', plate: 'ink', accent: color, anchorY: 'bottom', lineGap: 2 }); scene.add(this.T.group);
-    this.N = who ? new FloatText([[who.toUpperCase(), '#1a1018']], { font: 'tiny', plate: 'gold', anchor: 'left', anchorY: 'bottom', accent: '#120c12' }) : null; if (this.N) scene.add(this.N.group);
-    this.T.show(); setTimeout(() => { if (!this.dropped) this.N?.show(); }, 60); audio.play('card_snap', { vol: 0.12, minGap: 120, rate: 1.4 });
+    const ws = wrapText(this.text, 'body', 170); const lines = [...(who ? [[[who.toUpperCase(), '#6e1410']]] : []), ...ws.map((w) => [[w, '#24160c']])];
+    this.T = new FloatText(lines, { font: 'body', fonts: lines.map((_, i) => (i === 0 && who ? 'tiny' : 'body')), align: 'left', plate: 'scrap', anchorY: 'bottom', lineGap: 2 }); scene.add(this.T.group);
+    this.T.show(); audio.play('paper_rustle', { vol: 0.18, minGap: 150 });
   }
-  at(x, y) { const z = 8.5; const E = window.__game?.engine; const W = E?.uiW ?? 20, H = E?.uiH ?? 11; const hw = this.T.w / 2 + 0.3; const cx = Math.max(-W + hw, Math.min(W - hw, x)), cy = Math.min(H - this.T.h - 0.9, y); this.T.place(cx, cy, z); if (this.N) this.N.place(cx - this.T.w / 2 + 0.2, cy + this.T.h - 0.14, z + 0.3); } // kept on screen
-  drop() { this.dropped = true; this.T.hide(); this.N?.hide(); }
-  update(dt) { this.t += dt; if (this.t > this.life && !this.dropped) this.drop(); this.T.update(dt); this.N?.update(dt); }
+  at(x, y) { const z = 8.5; const E = window.__game?.engine; const W = E?.uiW ?? 20, H = E?.uiH ?? 11; const hw = this.T.w / 2 + 0.3; this.T.place(Math.max(-W + hw, Math.min(W - hw, x)), Math.min(H - this.T.h - 0.3, y), z); } // kept on screen
+  drop() { this.dropped = true; this.T.hide(); }
+  update(dt) { this.t += dt; if (this.t > this.life && !this.dropped) this.drop(); this.T.update(dt); }
   get dead() { return this.dropped && this.T.fade.value < 0.03; }
-  dispose() { this.T.dispose(); this.N?.dispose(); }
+  dispose() { this.T.dispose(); }
 }

@@ -4,9 +4,8 @@
 // by one with a clink, slosh and settle, fly out when spent, and rattle when you shake it. Both are faceted low-poly
 // (8 - 12 sided turnings), pixel-art textured (nearest), lit by the UI rig, tilt toward the pointer, squash when pressed.
 import * as THREE from 'three';
-import { Surf, SurfTex, RAMP, pxTex, wood, brass, leather, inscribe, measure, Body, inkHull, uiPos, PX, slab, frontMat, sideMat, plainMat, TACK, rivet, groove, vecText } from './craft.js';
-import { SlantPlate, PTip, slantGeo } from './persona.js';
-import { paintSlant } from './floatlabel.js';
+import { Surf, SurfTex, RAMP, pxTex, wood, brass, leather, parchment, inscribe, measure, Body, inkHull, uiPos, PX, slab, frontMat, sideMat, plainMat, TACK, rivet, groove, vecText } from './craft.js';
+import { Tag, ScrapTip } from './worldkit.js';
 import { hiCanvas } from './craft.js';
 import { hash2 } from '../gfx/art/core.js';
 import { WardShield } from './hudparts.js';
@@ -65,7 +64,7 @@ export class Hourglass extends Body {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(this.sp, 3)); this.grains = new THREE.Points(sg, m.grain); this.grains.frustumCulled = false; p.add(this.grains);
     this.SP = new Float32Array(30 * 3); this.spv = Array.from({ length: 30 }, () => ({ t: 9, a: 0, y0: 0 })); const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.BufferAttribute(this.SP, 3)); this.sparks = new THREE.Points(kg, m.spark); this.sparks.frustumCulled = false; p.add(this.sparks);
     // the reading: an engraved brass plate on the base
-    this.lab = new SlantPlate({ w: 2.5, h: 0.66, kind: 'ink', accent: '#8e1f24', depth: 0.08, accOff: [0.1, -0.09] }); this.lab.group.position.set(0, -GH - 0.62, 1.05); p.add(this.lab.group); // the count on a slanted Persona plate
+    this.lab = new Tag({ w: 2.6, h: 0.72, kind: 'brass', depth: 0.1 }); this.lab.group.position.set(0, -GH - 0.62, 1.05); p.add(this.lab.group); // the count, engraved on a brass plate
     // Block: the heater shield hangs on the front-right pillar
     this.shield = new WardShield(); this.shield.group.position.set(1.35, 0.55, 0.5); this.shield.group.scale.setScalar(0.62); p.add(this.shield.group);
     this.hp = null; this.max = 1; this.shown = 1; this.target = 1; this.lastBuild = -1; this.shake = new Spring(0, 30, 0.2); this.spin = new Spring(0, 7, 0.35); this.flow = 0; this.low = false; this.hit = this.glass;
@@ -81,7 +80,7 @@ export class Hourglass extends Body {
     for (const s of [this.topS, this.botS]) s.material = this.low ? m.sandLow : m.sand;
   }
   paint(hp, max) {
-    const low = hp <= max * 0.3; if (this.lab.kind !== (low ? 'blood' : 'ink')) this.lab.kind = low ? 'blood' : 'ink'; this.lab.paint((g, W, H) => vecText(g, `${Math.max(0, hp)}/${max}`, W / 2, H / 2 + 4.5, 'num', { color: low ? '#ffe2cc' : '#f3ead6', outline: '#07050a', align: 'center' })); this.lab.hit(0.3);
+    const low = hp <= max * 0.3; this.lab.paint(null, (T) => T.letter(`${Math.max(0, hp)}/${max}`, 0, 0, 0.36, { color: low ? '#7a0c0c' : null })); this.lab.hit(0.3);
   }
   set(hp, max, block = 0) {
     if (hp !== this.hp || max !== this.max) {
@@ -134,7 +133,7 @@ export class CoinJar extends Body {
     this.coins = new THREE.InstancedMesh(this.coinGeo, m.gold, this.CMAX); this.coins.castShadow = true; this.coins.frustumCulled = false; this.body.add(this.coins);
     this.cs = Array.from({ length: this.CMAX }, (_, i) => this.rest(i)); this.n = 0; this.want = 0;
     // the label: a leather tag tied to the neck, the count burnt in
-    this.lab = new SlantPlate({ w: 1.5, h: 0.6, kind: 'gold', accent: '#120c12', depth: 0.07, accOff: [0.09, -0.08] }); this.tag = this.lab.group; this.tag.position.set(1.3, -0.3, 0.6); this.tag.rotation.z = -0.1; p.add(this.tag); // the count on a slanted gold tag
+    this.lab = new Tag({ w: 1.7, h: 0.8, kind: 'leather', depth: 0.06, shape: 'notch' }); this.tag = this.lab.group; this.tag.position.set(1.35, -0.25, 0.6); this.tag.rotation.z = -0.1; p.add(this.tag); // a leather tag tied to the neck, the count gilded on it
     this.gold = -1; this.slosh = new Spring(0, 9, 0.18); this.sloshX = new Spring(0, 9, 0.2); this.hit = this.glass; this.clinkT = 0; this._d = new THREE.Object3D();
   }
   rest(i) { const layer = Math.floor(i / 7), k = i % 7; const a = k / 7 * TAU + layer * 0.9, r = k === 6 ? 0.05 : 0.48 + (layer % 2) * 0.06; return { x: Math.cos(a) * r * (k === 6 ? 0 : 1), z: Math.sin(a) * r * (k === 6 ? 0 : 1), y: 0.06 + layer * 0.075 + (k % 2) * 0.02, rx: (Math.sin(i * 3.7) * 0.35), rz: Math.cos(i * 2.3) * 0.3, cy: 0, vy: 0, on: false, out: 0, ox: 0, oz: 0, ovx: 0, ovz: 0 }; }
@@ -143,7 +142,7 @@ export class CoinJar extends Body {
     this.want = Math.min(this.CMAX, Math.max(gold > 0 ? 1 : 0, Math.round(Math.sqrt(Math.max(0, gold)) * 2.4)));
     if (up) { this.slosh.kick(4); this.kick(0.4); } if (down) { this.slosh.kick(-5); this.squash(0.5); audio.play('coins_handful', { vol: 0.5 }); }
     if (this.n === 0 && this.gold >= 0 && !up && !down) { for (let i = 0; i < this.want; i++) { const c = this.cs[i]; c.on = true; c.cy = c.y; c.vy = 0; } this.n = this.want; }
-    this.lab.paint((g, W, H) => vecText(g, String(gold), W / 2, H / 2 + 4.5, 'num', { color: '#1a1018', align: 'center' })); this.lab.hit(0.25);
+    this.lab.paint(null, (T) => T.letter(String(gold), 0.06, 0, 0.38)); this.lab.hit(0.25);
   }
   shakeIt() { this.slosh.kick(9); this.sloshX.kick(-7); this.squash(0.8); for (let i = 0; i < this.n; i++) this.cs[i].vy += 1.2 + Math.random() * 1.6; audio.play('coins_handful', { vol: 0.55 }); audio.play('coin_single', { vol: 0.4, delay: 0.12 }); }
   update(dt, ptr, t = performance.now() / 1000) {
@@ -244,67 +243,79 @@ export class CloudPanelSoft {
 // pointer, lift and catch a warm glint along the brass on hover, squash with a wooden knock when pressed, and tooltips
 // swing down into view like a hinged sign. Text stays crisp floating 3D text, short.
 const PL_TEX = new Map();
+function plateTex(kind, W, H, seed) {
+  const key = `${kind}|${W}|${H}|${seed & 3}`; if (PL_TEX.has(key)) { const t = PL_TEX.get(key); PL_TEX.delete(key); PL_TEX.set(key, t); return t; }
+  const S = new Surf(W, H);
+  if (kind === 'back') { wood(S, 0, 0, W, H, RAMP.walnut, { seed, base: 2, knots: 1 }); S.bevel(null, { lit: 2, dark: -2 }); }
+  else if (kind === 'bezel' || kind === 'verd') { brass(S, 0, 0, W, H, { seed, patina: kind === 'verd' ? 0.6 : 0.25 }); S.bevel(null, { lit: 2, dark: -2 }); groove(S, 0, 0, W, H, 1, { cut: 1, deep: 0, lip: 4 }); }
+  else if (kind === 'slate') { S.rect(0, 0, W, H, RAMP.slate, (x, y) => 2 + (hash2(x >> 1, y, seed) > 0.9 ? 1 : 0) - (hash2(x, y >> 1, seed + 3) > 0.95 ? 1 : 0)); for (let i = 0; i < W; i += 9) S.line(i, 0, i + 5, H - 1, (x, y) => { if (hash2(x, y, 4) > 0.75) S.shift(x, y, 1); }); S.bevel(null, { lit: 1, dark: -1 }); }
+  else if (kind === 'parch') { parchment(S, 0, 0, W, H, { seed, torn: 0, tone: 3, age: 1 }); S.bevel(null, { lit: 1, dark: -1 }); } // (remake: never white) aged mid-tone parchment
+  else { // ivory (unused)
+    S.rect(0, 0, W, H, RAMP.ivory, (x, y) => 4 + (((y + Math.round(Math.sin(x * 0.21 + seed) * 1.5)) % 7 === 0 && hash2(x >> 2, y, seed) > 0.4) ? -1 : 0) + (hash2(x, y, seed + 9) > 0.985 ? -1 : 0) + (hash2(x >> 3, y >> 2, seed) > 0.93 ? 1 : 0));
+    S.bevel(null, { lit: 1, dark: -1 }); }
+  const t = pxTex(S.toCanvas()); PL_TEX.set(key, t);
+  if (PL_TEX.size > 96) { const k0 = PL_TEX.keys().next().value; PL_TEX.get(k0)?.dispose(); PL_TEX.delete(k0); }
+  return t;
+}
 const q16 = (v) => Math.max(0.5, Math.round(v * 16) / 16);
-// PERSONA PLATE (UI remake): a slanted, bevelled slab with an ink face (engraved hatching, a lit gold top rule, a gold
-// stripe on its leading edge), gold metal sides and an offset accent slab behind (crimson; teal / violet variants) that
-// shifts out on hover. Same api as the old pinned brass plate: w, h, resize(w, h), faceZ, face / back / bezel meshes,
-// faceM / backM / bezelM, glow, update(dt, ptr).
+let pinGeo = null;
 export class Plate3D extends Body {
-  constructor(w = 4, h = 1.4, { seed = (Math.random() * 97) | 0, face = 'ivory', bezel = 'bezel', accent = null } = {}) {
-    super(); this.tiltK = 0.05; this.hoverLift = 0.3; this.seed = seed; this.kind = face === 'gold' ? 'gold' : 'ink'; this.w = 0; this.h = 0; this.pins = [];
-    const ac = accent || (bezel === 'verd' ? '#1e6a6a' : bezel === 'violet' ? '#4a2a6e' : '#a3262a');
+  constructor(w = 4, h = 1.4, { seed = (Math.random() * 97) | 0, face = 'parch', bezel = 'bezel' } = {}) {
+    super(); this.tiltK = 0.06; this.hoverLift = 0.35; this.seed = seed; this.faceKind = face; this.bezelKind = bezel; this.w = 0; this.h = 0;
     this.body = new THREE.Group(); this.pivot.add(this.body);
-    this.faceM = new THREE.MeshLambertMaterial({ emissive: 0xffffff, emissiveIntensity: 0.45, toneMapped: false });
-    this.bezelM = new THREE.MeshStandardMaterial({ color: 0xc8963c, metalness: 0.55, roughness: 0.32, flatShading: true, toneMapped: false, emissive: 0xffa040, emissiveIntensity: 0 });
-    this.backM = new THREE.MeshLambertMaterial({ color: ac, emissive: ac, emissiveIntensity: 0.38, toneMapped: false });
+    this.backM = frontMat(null); this.bezelM = frontMat(null, { metal: 0.5 }); this.faceM = frontMat(null);
     for (const m of [this.backM, this.bezelM, this.faceM]) m.userData.own = true;
-    this.face = new THREE.Mesh(undefined, [this.faceM, this.bezelM]); this.back = new THREE.Mesh(undefined, this.backM); this.bezel = this.face; this.face.castShadow = true;
-    this.body.add(this.back, this.face); this.mesh = this.face; inkHull(this.face, 0.03);
+    this.bezelM.emissive = new THREE.Color(0xffa040); this.bezelM.emissiveIntensity = 0;
+    this.back = new THREE.Mesh(undefined, [this.backM, sideMat('walnut')]); this.bezel = new THREE.Mesh(undefined, [this.bezelM, sideMat('brass')]); this.face = new THREE.Mesh(undefined, [this.faceM, sideMat(face === 'slate' ? 'walnut' : 'ivory')]);
+    this.body.add(this.back, this.bezel, this.face); this.mesh = this.back; this.pins = [];
+    pinGeo ||= TACK(); const pm = plainMat('brass'); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(pinGeo, pm); p.rotation.x = Math.PI / 2; p.scale.setScalar(0.55); this.body.add(p); this.pins.push(p); p.raycast = () => {}; }
+    inkHull(this.back, 0.035);
     this.glow = new Spring(0, 10, 0.6); this.glint = 0; this.resize(w, h);
   }
-  get faceZ() { return 0.06; }
+  get faceZ() { return 0.215; }
   resize(w, h) {
-    w = q16(w); h = q16(h); if (w === this.w && h === this.h) return; this.w = w; this.h = h; const sk = (this.skew = Math.min(h * 0.36, 0.5));
-    this.face.geometry = slantGeo(w, h, 0.16, sk, 0.035); this.back.geometry = slantGeo(w, h, 0.1, sk, 0); this.back.position.set(0.17, -0.14, -0.16);
-    const px = 1 / Math.max(0.005, (this._uiT ||= uiTexelOf())); const W = Math.max(8, Math.round((w + sk) * px)), H = Math.max(6, Math.round(h * px)); const key = `${this.kind}|${W}|${H}`;
-    let t = PL_TEX.get(key); if (!t) { const c = hiCanvas(W, H, 3); paintSlant(c.getContext('2d'), W, H, this.kind, { skew: sk * px }); t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; PL_TEX.set(key, t); if (PL_TEX.size > 64) { const k0 = PL_TEX.keys().next().value; PL_TEX.delete(k0); } }
-    this.faceM.map = t; this.faceM.emissiveMap = t; this.faceM.needsUpdate = true;
+    w = q16(w); h = q16(h); if (w === this.w && h === this.h) return; this.w = w; this.h = h; const b = 0.13, bz = 0.08;
+    this.back.geometry = slab(w, h, 0.2, { shape: 'rect', cut: 0.12, bevel: 0.06 });
+    this.bezel.geometry = slab(w - 2 * b, h - 2 * b, 0.08, { shape: 'rect', cut: 0.06, bevel: 0.03 }); this.bezel.position.z = 0.13;
+    this.face.geometry = slab(w - 2 * (b + bz), h - 2 * (b + bz), 0.05, { shape: 'rect', cut: 0.04, bevel: 0.02 }); this.face.position.z = 0.175;
+    const T = (kind, ww, hh) => plateTex(kind, Math.max(8, Math.round(ww * PX)), Math.max(8, Math.round(hh * PX)), this.seed);
+    this.backM.map = T('back', w, h); this.bezelM.map = T(this.bezelKind, w - 2 * b, h - 2 * b); this.faceM.map = T(this.faceKind, w - 2 * (b + bz), h - 2 * (b + bz));
+    for (const m of [this.backM, this.bezelM, this.faceM]) m.needsUpdate = true;
+    const px = w / 2 - b / 2, py = h / 2 - b / 2; this.pins.forEach((p, i) => p.position.set(i & 1 ? px : -px, i & 2 ? py : -py, 0.1));
   }
   update(dt, p) {
-    this.updateBody(dt, p); this.glow.target = this.hover ? 1 : 0; this.glow.update(dt); const g = Math.max(0, this.glow.value);
-    // hover: the accent slab slides out from under the face, warm light runs along the gold sides
-    this.glint = this.hover ? this.glint + dt : 0; this.bezelM.emissiveIntensity = g * (0.25 + 0.12 * Math.sin(this.glint * 6)); this.back.position.x = 0.17 + g * 0.14; this.back.position.y = -0.14 - g * 0.06; this.faceM.emissiveIntensity = 0.45 + g * 0.12;
+    this.updateBody(dt, p); this.glow.target = this.hover ? 1 : 0; this.glow.update(dt);
+    // the hover glint: warm light runs along the brass (emissive pulse) and the pins catch it
+    this.glint = this.hover ? this.glint + dt : 0; this.bezelM.emissiveIntensity = Math.max(0, this.glow.value) * (0.22 + 0.12 * Math.sin(this.glint * 5));
   }
 }
-const uiTexelOf = () => { const E = window.__game?.engine; const sp = (window.innerHeight || 720) / (2 * (E?.uiH || 10)); return Math.max(COARSE_I ? 1.4 : 1.25, (window.innerHeight || 720) / 700) / sp; };
-const COARSE_I = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 /** a plate button with the Plaque / Button3D api (label, onClick, { w, h, sub, disabled, color }) */
 export class PlateButton extends Plate3D {
   constructor(label, onClick, { w = 5, h = 1.3, sub = null, disabled = false, color = 'wood' } = {}) {
-    super(w, h, { bezel: color === 'teal' ? 'verd' : color === 'purple' ? 'violet' : 'bezel' }); this.onClick = onClick; this.label = label; this.sub = sub; this.accent = color === 'red' ? '#ffb8a0' : '#f0cf7a';
-    this.text = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.03, italic: 0.1 }); this.pivot.add(this.text.group); this.paint();
-    this.face.userData.button = this; this.back.userData.button = this; this.text.faceM.userData.button = this; this.hit = this.face; this.hitFace = this.text.faceM; this.disabled = false; this.setDisabled(disabled);
+    super(w, h, { face: 'bezel', bezel: color === 'teal' ? 'verd' : 'bezel' }); this.onClick = onClick; /* an engraved brass button on walnut, held by brass pins */ this.label = label; this.sub = sub; this.accent = color === 'purple' ? '#3a1050' : color === 'teal' ? '#0e3a3a' : color === 'red' ? '#5a0e0e' : '#2a1406';
+    this.text = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.03, onPlate: 'brass' }); this.pivot.add(this.text.group); this.paint();
+    this.back.userData.button = this; this.face.userData.button = this; this.text.faceM.userData.button = this; this.hit = this.back; this.hitFace = this.text.faceM; this.disabled = false; this.setDisabled(disabled);
   }
-  paint() { const subs = this.sub ? wrapSub(this.sub) : []; this.text.set([[[this.label, this.accent]], ...subs.map((l) => [[l, '#cbbd9c']])], { fonts: ['head', ...subs.map(() => 'tiny')] }); this.text.show(); this.text.place(0, 0, 0); this.text.group.scale.setScalar(1);
-    const need = this.text.w + 0.6 + this.skew; if (need > this.w || this.text.h + 0.36 > this.h) this.resize(Math.max(this.w, need), Math.max(this.h, this.text.h + 0.36)); this.text.group.position.set(0, 0, this.faceZ + 0.04); if (this.text.faceM) { this.text.faceM.userData.button = this; this.hitFace = this.text.faceM; } }
+  paint() { const subs = this.sub ? wrapSub(this.sub) : []; this.text.set([[[this.label, this.accent]], ...subs.map((l) => [[l, '#4a3a30']])], { fonts: ['head', ...subs.map(() => 'tiny')] }); this.text.show(); this.text.place(0, 0, 0); this.text.group.scale.setScalar(1);
+    const need = this.text.w + 0.75; if (need > this.w || this.text.h + 0.46 > this.h) this.resize(Math.max(this.w, need), Math.max(this.h, this.text.h + 0.46)); this.text.group.position.set(0, 0, this.faceZ + 0.04); if (this.text.faceM) { this.text.faceM.userData.button = this; this.hitFace = this.text.faceM; } }
   setLabel(label, sub = this.sub) { if (label === this.label && sub === this.sub) return; this.label = label; this.sub = sub; this.paint(); }
-  setDisabled(d) { d = !!d; this.disabled = d; this.faceM.color.setScalar(d ? 0.5 : 1); this.backM.color.set(d ? '#3a3036' : this.backM.emissive.getStyle()); this.restRz = d ? 0.12 : 0; }
+  setDisabled(d) { d = !!d; this.disabled = d; this.faceM.color.setScalar(d ? 0.5 : 0.8); this.backM.color.setScalar(d ? 0.6 : 0.8); this.restRz = d ? 0.25 : 0; }
   update(dt, p) { super.update(dt, this.disabled ? null : p); this.text.update(dt); }
-  press() { if (this.disabled) { audio.play('ui_error'); this.rz.kick(5); return; } this.squash(1.2); this.glow.kick(6); this.pop.kick(-3); audio.play('ui_click'); audio.play('card_snap', { vol: 0.3, rate: 1.2 }); this.onClick?.(); }
+  press() { if (this.disabled) { audio.play('ui_error'); this.rz.kick(5); return; } this.squash(1.2); this.glow.kick(6); audio.play('ui_click'); audio.play('wood_knock', { vol: 0.35, rate: 1.3 }); this.onClick?.(); }
 }
-/** tooltip (the HudTip api: show(lines, x, y, z, { maxW }) / hide() / update() / dispose()): compact slanted Persona panels */
-export class PlateTip extends PTip {}
+/** tooltip (the HudTip api: show(lines, x, y, z, { maxW, panels }) / hide() / update() / dispose()): torn parchment scraps, pinned, inked */
+export class PlateTip extends ScrapTip {}
 /** a reading panel on a plate (the Panel api: set(title, lines, titleColor), update(dt, p), group, scroll.h / scroll.open / scroll.kick) */
 export class PlatePanel {
   constructor(title, lines, { w = 12, h = 6, titleColor = '#3a2410' } = {}) {
-    this.w = w; this.C = new Plate3D(w, h); this.C.hoverLift = 0.15; this.group = this.C.group; this.T = new FloatText(null, { font: 'body', align: 'left', depth: 0.03, onPlate: 'ink' }); this.C.pivot.add(this.T.group);
+    this.w = w; this.C = new Plate3D(w, h); this.C.hoverLift = 0.15; this.group = this.C.group; this.T = new FloatText(null, { font: 'body', align: 'left', lighten: false, depth: 0.03, onPlate: 'scrap' }); this.C.pivot.add(this.T.group);
     this.scroll = { h, open: new Spring(1, 9, 0.6), kick: (k) => this.C.kick(k) }; this.set(title, lines, titleColor);
   }
   set(title, lines, titleColor = '#5a1a22') {
     const maxW = Math.round((this.w - 1.6) / Math.max(0.02, this.T.k || 0.06) * 0.98) || 220; const out = [[[title, titleColor]]];
     for (const l of lines) { const runs = typeof l === 'string' ? [[l, '#2a160c']] : l; const txt = runs.map((r) => r[0]).join(''); for (const w of wrapLines(txt, Math.min(maxW, 260))) out.push([[w, runs[0][1] || '#2a160c']]); }
     this.T.set(out, { fonts: out.map((_, i) => (i ? 'body' : 'head')) }); this.T.show(); this.T.group.scale.setScalar(1);
-    this.C.resize(Math.max(this.w * 0.6, this.T.w + 1.6), this.T.h + 1.0); this.scroll.h = this.C.h; this.T.group.position.set(0, 0, this.C.faceZ + 0.04);
+    this.C.resize(Math.max(this.w * 0.6, this.T.w + 1.6), this.T.h + 1.2); this.scroll.h = this.C.h; this.T.group.position.set(0, 0, this.C.faceZ + 0.04);
   }
   update(dt, p) { this.scroll.open.update(dt); this.C.update(dt, p); this.T.update(dt); }
 }

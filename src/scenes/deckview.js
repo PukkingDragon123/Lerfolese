@@ -1,7 +1,8 @@
 // Deck overlay: a fan of physical cards you can browse (wheel to scroll). Pick mode for shop/lab/events.
 import * as THREE from 'three';
 import { FloatText } from '../ui3d/floatlabel.js';
-import { Backdrop, pushBack } from '../ui3d/persona.js';
+import { Backdrop, pushBack } from '../ui3d/worldkit.js';
+import { cineText } from '../ui3d/cinetext.js';
 import { Card3D } from '../ui3d/cards3d.js';
 import { inspectCard } from '../ui3d/cardinspect.js';
 import { PlateButton as Button3D } from '../ui3d/instruments.js';
@@ -16,18 +17,19 @@ export class DeckView {
     this.game = game; this.parent = parent; this.cards = cards; this.pick = pick; this.selected = [];
     this.group = new THREE.Group(); this.group.position.z = 10; this.group.scale.setScalar(28 / 40); this.views = []; this.scroll = new Spring(0, 10, 0.8); this.isOpen = false;
     const E = game.engine; this.W = E.uiW; this.H = E.uiH;
-    // (UI remake) a Persona overlay: slanted ink / gold / blood bands slam across, the title on a slanted ink plate top-left,
-    // a gold tag with the count; the cards cascade in from the right
-    this.bd = new Backdrop({ dim: 0.86 }); this.bd.group.position.z = -1; this.group.add(this.bd.group);
-    this.title = new FloatText([[pick ? pick.title : 'Your Deck', '#f0cf7a']], { font: 'title', plate: 'ink', italic: 0.14, accent: '#a3262a', anchor: 'left' }); if (this.title.w > this.W * 1.25) this.title.set([[pick ? pick.title : 'Your Deck', '#f0cf7a']], { font: 'head' }); this.title.group.position.set(-this.W + 0.7, this.H - 1.25, 1); this.group.add(this.title.group);
-    this.count = new FloatText([[`${cards.length} CARD${cards.length === 1 ? '' : 'S'}${pick ? '' : ' · CLICK ONE TO HOLD IT'}`, '#1a1018']], { font: 'tiny', plate: 'gold', anchor: 'left' }); this.count.group.position.set(-this.W + 1.3, this.H - 2.3, 1.2); this.group.add(this.count.group);
+    // (UI remake) the room darkens and the cards are dealt onto a tooled leather mat; the title in cast-gold letters drops in,
+    // the count inked on a parchment scrap
+    this.bd = new Backdrop({ dim: 0.82, mat: true }); this.bd.group.position.z = -1; this.group.add(this.bd.group);
+    const tt = pick ? pick.title : 'Your Deck'; this.titleG = cineText(tt, { height: tt.length > 18 ? 0.62 : 0.9, depth: 1.8, bevel: 0.22, style: 'gold', maxW: this.W * 1.3 }); this.group.add(this.titleG); this.titleS = new Spring(this.H + 4, 9, 0.32); this.titleS.target = this.H - 1.2; this.titleG.position.set(0, this.H + 4, 1);
+    this.title = { show() {}, update() {}, dispose() {} };
+    this.count = new FloatText([[`${cards.length} card${cards.length === 1 ? '' : 's'}${pick ? '' : ' - click one to hold it'}`, '#24160c']], { font: 'body', plate: 'scrap', anchor: 'left' }); this.count.group.position.set(-this.W + 1.0, this.H - 1.3, 1.2); this.group.add(this.count.group);
     this.btns = [];
     const close = new Button3D(pick ? 'Cancel' : 'Close', () => this.close(true), { w: 3.0, h: 0.95, color: 'red' }); close.group.position.set(this.W - 2.6, -this.H + 1.4, 2); this.group.add(close.group); this.btns.push(close);
     if (pick && (pick.max || 1) > 1) { this.confirm = new Button3D('Confirm', () => this.done(), { w: 3.2, h: 0.95, color: 'teal', disabled: true }); this.confirm.group.position.set(this.W - 6.6, -this.H + 1.4, 2); this.group.add(this.confirm.group); this.btns.push(this.confirm); }
     const cols = Math.max(4, Math.floor((this.W * 2 - 4) / 3.2)); this.cols = cols;
     cards.forEach((c, i) => {
       const v = new Card3D(c, { live: false }); const r = Math.floor(i / cols), k = i % cols; const x = (k - (cols - 1) / 2) * 3.1, y = this.H - 5.0 - r * 4.2;
-      v.home = { x, y }; v.pos.snap(x + this.W * 1.3 + i * 0.9, y - 1.5, 1); v.target = { x, y, z: 1, rz: 0, s: 0.72 }; v.ok = !pick || !pick.filter || pick.filter(c);
+      v.home = { x, y }; v.pos.snap(x * 0.2, -this.H - 4 - i * 0.6, 1); /* dealt from below, each card arriving a beat after the last (springs) */ v.target = { x, y, z: 1, rz: 0, s: 0.72 }; v.ok = !pick || !pick.filter || pick.filter(c);
       if (!v.ok) v.front.color.setScalar(0.35);
       this.group.add(v.group); this.views.push(v);
     });
@@ -62,7 +64,7 @@ export class DeckView {
     if (!this.isOpen) return; this.scroll.update(dt);
     for (const v of this.views) { const sel = this.selected.includes(v); v.target = { x: v.home.x, y: v.home.y + this.scroll.value, z: v.hover || sel ? 3 : 1, rz: sel ? 0.05 : 0, s: v.hover ? 0.95 : sel ? 0.82 : 0.72 }; v.tilt.x = sel ? -0.15 : 0; v.update(dt, t); }
     const cam = this.game.engine.ui.camera; const v = new THREE.Vector3(this.game.input.ndc.x, this.game.input.ndc.y, 0.5).unproject(cam).sub(cam.position).normalize(); const p = cam.position.clone().addScaledVector(v, (12 - cam.position.z) / v.z);
-    for (const b of this.btns) b.update(dt, p); this.title.update(dt); this.count.update(dt); this.bd.update(dt);
+    for (const b of this.btns) b.update(dt, p); this.count.update(dt); this.bd.update(dt); this.titleS.update(dt); this.titleG.position.y = this.titleS.value; this.titleG.rotation.z = (this.titleS.value - this.H + 1.2) * 0.015;
   }
 }
 export { cardTip };

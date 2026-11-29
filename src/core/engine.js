@@ -164,9 +164,9 @@ const RaysShader = {
 //                    On the way out it unfurls from the centre outward.
 // uT: 0 = clear .. 1 = fully covered; uPhase: 0 closing, 1 opening (the motion differs, the coverage is symmetric).
 const WipeShader = {
-  uniforms: { tFreeze: { value: null }, uFreeze: { value: 0 }, uT: { value: 0 }, uPhase: { value: 0 }, uStyle: { value: 0 }, uCenter: { value: new THREE.Vector2(0.5, 0.5) }, uAspect: { value: 1.7 }, uRes: { value: new THREE.Vector2(1280, 720) }, uColor: { value: new THREE.Color(0x120d1c) }, uTime: { value: 0 }, uMode: { value: 0 } },
+  uniforms: { uT: { value: 0 }, uPhase: { value: 0 }, uStyle: { value: 0 }, uCenter: { value: new THREE.Vector2(0.5, 0.5) }, uAspect: { value: 1.7 }, uRes: { value: new THREE.Vector2(1280, 720) }, uColor: { value: new THREE.Color(0x120d1c) }, uTime: { value: 0 }, uMode: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-  fragmentShader: `uniform sampler2D tFreeze; uniform float uFreeze; uniform float uT, uPhase, uStyle, uAspect, uTime, uMode; uniform vec2 uCenter, uRes; uniform vec3 uColor; varying vec2 vUv;
+  fragmentShader: `uniform float uT, uPhase, uStyle, uAspect, uTime, uMode; uniform vec2 uCenter, uRes; uniform vec3 uColor; varying vec2 vUv;
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
   float fbm5(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + vec2(1.7, 9.2); a *= 0.5; } return s; }
@@ -184,27 +184,7 @@ const WipeShader = {
     return D; }
   void main(){
     vec2 uv = vUv; float T = clamp(uT, 0.0, 1.0); vec2 q = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5);
-    if (uStyle > 1.5) {
-      // ================= PERSONA (the default): the outgoing frame FREEZES and is sliced into slanted strips that get
-      // shoved aside while ink / gold / ivory bands slam across from alternating sides (staggered, sharp leading edges,
-      // a gold rule on each edge, engraved hatching); the bands then shear off the other way over the new scene.
-      float sl = uv.y + (uv.x - 0.5) * 0.3; float nb = 7.0; float bi = floor(sl * nb + 1.0); float bf = fract(sl * nb + 1.0);
-      float hb = h21(vec2(bi, 3.7)); float dir = mod(bi, 2.0) < 0.5 ? 1.0 : -1.0; float d0 = hb * 0.32;
-      float xe = (dir > 0.0 ? uv.x : 1.0 - uv.x) - (bf - 0.5) * 0.09;
-      float pr = uPhase < 0.5 ? clamp((T - d0) / 0.62, 0.0, 1.0) : clamp(((1.0 - T) - d0) / 0.62, 0.0, 1.0); pr = 1.0 - pow(1.0 - pr, 3.0);
-      float edge = uPhase < 0.5 ? pr * 1.32 - 0.16 - xe : xe - (pr * 1.32 - 0.16); // > 0: covered
-      float kind = h21(vec2(bi, 9.1)); vec3 ink = vec3(0.05, 0.04, 0.07), gold = vec3(0.89, 0.71, 0.33), ivory = vec3(0.95, 0.92, 0.84), blood = vec3(0.5, 0.09, 0.11);
-      vec3 bc = kind > 0.86 ? gold : kind > 0.74 ? ivory : kind > 0.66 ? blood : ink;
-      bc *= 0.92 + 0.08 * step(0.5, fract((uv.x * uAspect + uv.y * 0.62) * 90.0)); // engraved hatching
-      bc = mix(bc, gold * 1.1, (1.0 - smoothstep(0.0, 0.012, abs(bf - 0.03))) * (kind > 0.66 ? 0.0 : 0.9)); // a gold hairline along each band
-      float lead = 1.0 - smoothstep(0.0, 0.014, abs(edge)); bc = mix(bc, gold * 1.25, lead * step(0.0, edge)); // the bright leading edge
-      vec4 o = vec4(0.0);
-      if (uFreeze > 0.5 && uPhase < 0.5) { vec2 fu = uv + vec2(-dir * pr * 0.06, 0.0); vec3 fr = texture2D(tFreeze, clamp(fu, 0.001, 0.999)).rgb; fr = mix(fr, fr * vec3(0.8, 0.84, 0.95), T); o = vec4(fr, 1.0); }
-      if (edge > 0.0) o = vec4(bc, 1.0);
-      if (uPhase < 0.5 && T > 0.985) o = vec4(ink, 1.0);
-      if (o.a <= 0.0) discard;
-      gl_FragColor = o;
-    } else if (uStyle < 0.5) {
+    if (uStyle < 0.5) {
       // ================= CLOUDS: three parallax decks of real cumulus. Each deck's density is domain-warped billow noise
       // at six octaves (fractal cauliflower edges at every scale, so no round lobes or circles), and coverage is a bias
       // that sweeps across from the deck's entering side, so the leading edge follows the clouds' own contours (never a
@@ -488,17 +468,14 @@ export class Engine {
 
   // scene-change transition: covers the screen (clouds or galaxy), runs fn, uncovers. center in 0..1 screen coords
   // (the galaxy's vortex). style: 'cloud' (default) | 'galaxy'; color / mode are kept for old callers (ignored).
-  async wipe(fn, { center = [0.5, 0.5], color = 0x120d1c, dur = null, mode = 0, style = 'persona' } = {}) {
-    if (style === 'cloud') style = 'persona'; // (UI remake) the default scene change is the angular Persona wipe; the galaxy stays where it is used
-    const u = this.wipeMat.uniforms; u.uCenter.value.set(center[0], 1 - center[1]); u.uColor.value.set(color); u.uMode.value = mode; u.uStyle.value = style === 'galaxy' ? 1 : style === 'persona' ? 2 : 0;
-    const d = dur ?? (style === 'galaxy' ? 0.85 : style === 'persona' ? 0.5 : 0.72); this.wipeActive = true; this.wipeStyle = style; const P = style === 'persona';
-    if (P) { this._wantFreeze = true; u.uFreeze.value = 0; window.__game && import('./audio.js').then(({ audio }) => { audio.play('transition_whoosh', { vol: 0.45, rate: 1.25 }); audio.play('card_snap', { vol: 0.35, delay: 0.16, rate: 0.8 }); }).catch(() => {}); }
-    u.uPhase.value = 0; await tweens.to(u.uT, { value: 1 }, P ? d : Math.max(0.6, d), { ease: P ? 'linear' : 'inOutQuad' });
+  async wipe(fn, { center = [0.5, 0.5], color = 0x120d1c, dur = null, mode = 0, style = 'cloud' } = {}) {
+    const u = this.wipeMat.uniforms; u.uCenter.value.set(center[0], 1 - center[1]); u.uColor.value.set(color); u.uMode.value = mode; u.uStyle.value = style === 'galaxy' ? 1 : 0;
+    const d = dur ?? (style === 'galaxy' ? 0.85 : 0.72); this.wipeActive = true; this.wipeStyle = style;
+    u.uPhase.value = 0; await tweens.to(u.uT, { value: 1 }, Math.max(0.6, d), { ease: 'inOutQuad' });
     if (fn) await fn();
     await this.warmup(); // never a loading frame: the transition stays closed (and keeps animating) until the new scene's shaders are compiled and it has drawn
     await tweens.wait(0.1);
-    u.uPhase.value = 1; u.uFreeze.value = 0; if (P) window.__game && import('./audio.js').then(({ audio }) => audio.play('whoosh_soft', { vol: 0.4, rate: 1.3 })).catch(() => {});
-    await tweens.to(u.uT, { value: 0 }, P ? d * 1.1 : Math.max(0.65, d * 1.08), { ease: P ? 'linear' : 'inOutQuad' });
+    u.uPhase.value = 1; await tweens.to(u.uT, { value: 0 }, Math.max(0.65, d * 1.08), { ease: 'inOutQuad' });
     this.wipeActive = false;
   }
 
@@ -586,10 +563,7 @@ export class Engine {
     if (this.uiVisible) { lfxSet(LFX_UI); this.renderer.clearDepth(); this.renderer.render(this.ui.scene, this.ui.camera); }
     if (this.wipeActive) {
       const wu = this.wipeMat.uniforms; wu.uTime.value = this.time;
-      if (this._wantFreeze) { this._wantFreeze = false; try { // the Persona wipe's freeze-frame: this very frame, copied before the bands draw over it
-        const sz = this.renderer.getDrawingBufferSize(this._fsz ||= new THREE.Vector2()); if (!this.freezeTex || this.freezeTex.image.width !== sz.x || this.freezeTex.image.height !== sz.y) { this.freezeTex?.dispose(); this.freezeTex = new THREE.FramebufferTexture(sz.x, sz.y); }
-        this.renderer.copyFramebufferToTexture(this.freezeTex); wu.tFreeze.value = this.freezeTex; wu.uFreeze.value = 1; } catch (e) { wu.uFreeze.value = 0; } }
-      if ((this.pixelOn || this.wipeStyle === 'galaxy') && this.wipeStyle !== 'persona') { wu.uRes.value.copy(this.wipeArt); const cc = this.renderer.getClearAlpha(); this._cc ??= new THREE.Color(); this.renderer.getClearColor(this._cc); this.renderer.setRenderTarget(this.wipeRT); this.renderer.setClearColor(0x000000, 0); this.renderer.clear(); this.renderer.render(this.wipeScene, this.wipeCam); this.renderer.setClearColor(this._cc, cc);
+      if (this.pixelOn || this.wipeStyle === 'galaxy') { wu.uRes.value.copy(this.wipeArt); const cc = this.renderer.getClearAlpha(); this._cc ??= new THREE.Color(); this.renderer.getClearColor(this._cc); this.renderer.setRenderTarget(this.wipeRT); this.renderer.setClearColor(0x000000, 0); this.renderer.clear(); this.renderer.render(this.wipeScene, this.wipeCam); this.renderer.setClearColor(this._cc, cc);
         this.renderer.setRenderTarget(null); const u = this.wipeUpMat.uniforms; u.tArt.value = this.wipeRT.texture; u.uOff.value.set(0, 0); this.renderer.render(this.wipeUpScene, this.upCam); }
       else { this.renderer.getDrawingBufferSize(wu.uRes.value); this.renderer.clearDepth(); this.renderer.render(this.wipeScene, this.wipeCam); }
     }

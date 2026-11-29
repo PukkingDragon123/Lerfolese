@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Spring } from '../core/tween.js';
 import { Paper } from './objects.js';
 import { Surf, SurfTex, RAMP, pxTex, frontMat, sideMat, slab, wood, brass, groove, rivet, inscribe, measure, inkHull, drawPixelText, FONT, vecText } from './craft.js';
-import { SlantPlate } from './persona.js';
+import { Tag } from './worldkit.js';
 import { GR } from '../gfx/art/ramps.js';
 import { hash2 } from '../gfx/art/core.js';
 
@@ -65,13 +65,13 @@ export class Pile {
     this.tray = inkHull(mk(slab(2.75, 3.6, 0.3, { cut: 0.16, bevel: 0.08 }), [frontMat(trayTex()), sideMat('walnut')], g, 0, 0.05, -0.32), 0.045);
     const mat = [UIF({ color: 0xe8d4a2 }), UIF({ color: 0xe8d4a2 }), UIF({ color: 0xe8d4a2 }), UIF({ color: 0xe8d4a2 }), UIF({ map: backTex, roughness: 0.5, transparent: true, alphaTest: 0.5 }), UIF({ color: 0x3e2b6b })];
     for (let i = 0; i < 6; i++) { const c = mk(new THREE.BoxGeometry(2.0, 2.8, 0.04), mat, g, (Math.random() - 0.5) * 0.1, 0.12 + (Math.random() - 0.5) * 0.1, i * 0.05); c.rotation.z = (Math.random() - 0.5) * 0.12; this.cards.push(c); }
-    this.plate = new SlantPlate({ w: 2.4, h: 0.58, kind: 'ink', accent: this.label === 'DISCARD' ? '#8e1f24' : '#b88a34', depth: 0.07, accOff: [0.08, -0.07] }); this.plate.group.position.set(0, -1.72, 0.3); g.add(this.plate.group); // the label on a slanted Persona plate
+    this.plate = new Tag({ w: 2.5, h: 0.62, kind: 'brass', depth: 0.08, shape: 'notch' }); this.plate.group.position.set(0, -1.72, 0.3); g.add(this.plate.group); // an engraved brass plate under the tray
     this.n = -1; this.bump = new Spring(0, 20, 0.3);
     this.hit = mk(new THREE.BoxGeometry(2.4, 3.2, 1), new THREE.MeshBasicMaterial({ visible: false }), g); this.hit.castShadow = false;
   }
   set(n) {
     if (n === this.n) return; this.bump.kick(6); this.n = n; this.cards.forEach((c, i) => (c.visible = i < Math.min(6, Math.ceil(n / 3) + (n > 0 ? 1 : 0))));
-    this.plate.paint((g, W, H, P) => { vecText(g, this.label, P.skewAt(H * 0.7) + 7, H / 2 + 3.5, 'tiny', { color: '#f0cf7a', outline: '#07050a' }); vecText(g, String(n), W - P.skewAt(H * 0.7) * 0.4 - 7, H / 2 + 4.5, 'num', { color: '#f3ead6', outline: '#07050a', align: 'right' }); }); this.plate.hit(0.3);
+    this.plate.paint(null, (T) => { T.letter(this.label, -T.w / 2 + 0.22, 0, 0.2, { align: 'left' }); T.letter(String(n), T.w / 2 - 0.3, 0, 0.27, { align: 'right' }); }); this.plate.hit(0.3);
   }
   update(dt) { this.bump.update(dt); this.plate.update(dt); this.group.scale.setScalar((this.k ?? 1) * (1 + this.bump.value * 0.02)); }
 }

@@ -1,14 +1,15 @@
 // THE BACKPACK (UI remake): Sir Isaac's bag on the battle and map HUD, a sharp low-poly leather rucksack: stitched
 // pixel-art leather body and front pocket, a hinged flap with two straps and brass buckles, shoulder straps, and a wool
 // bedroll with a Greek-key band strapped on top. Alive: it tilts toward the pointer, hops and lifts its flap on hover,
-// squashes on press, hops with the curio's name when an artifact triggers in battle. Click = the SPOILS view: a Persona
-// cut-in overlay laying out every curio of the run as its 3D model on a slanted plate (hover: name, rarity, effect).
+// squashes on press, hops with the curio's name when an artifact triggers in battle. Click = the SPOILS view: the room
+// darkens, the bag is emptied onto a tooled leather mat, each curio as its 3D model over an engraved brass name plate.
 //   const B = new Backpack(); parent.add(B.group); B.setCount(n); B.update(dt, ptr); B.hit (raycast); B.ping(id)
 //   new SpoilsView(game, { items, gold }).open()   (click / Esc / Back closes)
 import * as THREE from 'three';
-import { Surf, RAMP, pxTex, leather, rivet, frontMat, sideMat, plainMat, slab, inkHull, Body, vecText } from './craft.js';
+import { Surf, RAMP, pxTex, leather, rivet, frontMat, sideMat, plainMat, slab, inkHull, Body } from './craft.js';
 import { FloatText } from './floatlabel.js';
-import { SlantPlate, PTip, Backdrop, pushBack, ease, seg } from './persona.js';
+import { Tag, ScrapTip, Backdrop, pushBack, ease, seg } from './worldkit.js';
+import { cineText } from './cinetext.js';
 import { PlateButton } from './instruments.js';
 import { CurioDisplay, rarityOf, RARITY } from '../models/items3d.js';
 import { ITEMS } from '../game/data/items.js';
@@ -56,15 +57,15 @@ export class Backpack extends Body {
     const rg = new THREE.CylinderGeometry(0.3, 0.3, 2.0, 7, 1); rg.rotateZ(Math.PI / 2); const r = mk(rg, M.wool, this.roll, 0, 0, 0, 0.03); r.material.map.repeat.set(1, 3); r.rotation.x = 0.3;
     for (const s of [-1, 1]) { const tg = new THREE.CylinderGeometry(0.32, 0.32, 0.11, 7, 1); tg.rotateZ(Math.PI / 2); mk(tg, M.tie, this.roll, s * 0.62, 0, 0).rotation.x = 0.3; }
     this.hit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.9, 1.2), new THREE.MeshBasicMaterial({ visible: false })); this.hit.position.y = 0.2; p.add(this.hit); this.hit.userData.backpack = this;
-    // the count: a small slanted gold tag
-    this.tag = new SlantPlate({ w: 0.95, h: 0.5, kind: 'gold', accent: '#120c12', depth: 0.06, accOff: [0.07, -0.06] }); this.tag.group.position.set(0.95, -1.0, 0.75); p.add(this.tag.group);
+    // the count: a small brass tag
+    this.tag = new Tag({ w: 0.95, h: 0.55, kind: 'brass', depth: 0.07, shape: 'notch' }); this.tag.group.position.set(0.98, -1.0, 0.75); p.add(this.tag.group); // a brass tag riveted to the pocket
     this.open = new Spring(0, 12, 0.45); this.hop = new Spring(0, 16, 0.35); this.n = -1; this.pings = []; this.t = 0;
   }
-  setCount(n) { if (n === this.n) return; const up = this.n >= 0 && n > this.n; this.n = n; this.tag.paint((g, W, H) => vecText(g, `x${n}`, W / 2, H / 2 + 4, 'num', { color: '#1a1018', align: 'center' })); if (up) { this.hop.kick(8); this.tag.hit(0.5); } }
+  setCount(n) { if (n === this.n) return; const up = this.n >= 0 && n > this.n; this.n = n; this.tag.paint(null, (T) => T.letter(`x${n}`, 0, 0, 0.26)); if (up) { this.hop.kick(8); this.tag.hit(0.5); } }
   /** an artifact in the bag triggered: the pack hops, its flap flicks, the curio's name rises out of it on a gold tag */
   ping(id) {
     this.hop.kick(7); this.open.kick(5); const name = ITEMS[id]?.name; if (!name || this.pings.length > 2) return;
-    const T = new FloatText([[name.toUpperCase(), '#1a1018']], { font: 'tiny', plate: 'gold', align: 'center' }); this.group.parent?.add(T.group); T.show(); this.pings.push({ T, t: 0 });
+    const T = new FloatText([[name.toUpperCase(), '#24160c']], { font: 'tiny', plate: 'scrap', align: 'center' }); this.group.parent?.add(T.group); T.show(); this.pings.push({ T, t: 0 });
   }
   update(dt, ptr) {
     this.t += dt; this.updateBody(dt, ptr); if (this.hover && !this._hv) { this.hop.kick(6); audio.play('pouch_jingle', { vol: 0.3, minGap: 200 }); } this._hv = this.hover;
@@ -78,32 +79,32 @@ export class Backpack extends Body {
 }
 
 // ================================================================ SPOILS: the run's curios, laid out
-const RAR_COL = { common: '#c8b8a0', uncommon: '#6ad8a8', rare: '#b8a0ff', legendary: '#ffc94a' };
-let OPEN = null;
+const RAR_COL = { common: '#5a4a3a', uncommon: '#1e6a4a', rare: '#4e2e9e', legendary: '#8a5a08' }; const RAR_STEP = { common: 1, uncommon: 3, rare: 4, legendary: 5 };
+let OPEN = null; const H_OUT = 30;
 export class SpoilsView {
   constructor(game, { items = [], gold = 0, onClose = null } = {}) { this.game = game; this.E = game.engine; this.items = [...items]; this.gold = gold; this.onClose = onClose; this.t = 0; this.closing = false; }
   open() {
     if (OPEN) return OPEN; OPEN = this; const E = this.E, W = E.uiW, H = E.uiH; const z = 12, k = (40 - z) / 40;
     this.root = new THREE.Group(); this.root.name = 'spoils'; this.root.position.z = z; this.root.scale.setScalar(k); E.ui.scene.add(this.root);
-    this.back = new Backdrop({ dim: 0.82 }); this.back.group.position.z = -2; this.root.add(this.back.group);
-    const n = this.items.length; this.title = new FloatText([['SPOILS', '#f0cf7a']], { font: 'title', align: 'left', plate: 'ink', italic: 0.14, accent: '#a3262a', anchor: 'left' }); this.root.add(this.title.group); this.title.group.position.set(-W + 0.9, H - 1.3, 0.5);
-    this.sub = new FloatText([[`${n} curio${n === 1 ? '' : 's'} carried · ${this.gold} gold`, '#1a1018']], { font: 'tiny', plate: 'gold', align: 'left', anchor: 'left' }); this.root.add(this.sub.group); this.sub.group.position.set(-W + 1.5, H - 2.35, 0.6);
-    this.hint = new FloatText([['CLICK · ESC · BACK TO CLOSE', '#cbbd9c']], { font: 'tiny', plate: 'ink', anchor: 'right' }); this.root.add(this.hint.group); this.hint.group.position.set(W - 0.6, -H + 0.7, 0.5);
+    this.back = new Backdrop({ dim: 0.78, mat: true }); this.back.group.position.z = -2; this.root.add(this.back.group); // the bag is emptied onto a tooled leather mat
+    const n = this.items.length; this.title = cineText('Spoils', { height: 1.0, depth: 1.8, bevel: 0.22, style: 'gold' }); this.root.add(this.title); this.titleY = H - 1.35; this.titleS = new Spring(H + 3, 10, 0.35); this.title.position.set(-W + 1.2 + (this.title.userData.size?.[0] || 4) / 2, H + 3, 0.5);
+    this.sub = new FloatText([[`${n} curio${n === 1 ? '' : 's'} carried - ${this.gold} gold`, '#24160c']], { font: 'body', plate: 'scrap', align: 'left', anchor: 'left' }); this.root.add(this.sub.group); this.sub.group.position.set(-W + 1.3, H - 2.55, 0.6);
+    this.hint = new FloatText([['click, Esc or Back to close', '#24160c']], { font: 'tiny', plate: 'scrap', anchor: 'right' }); this.root.add(this.hint.group); this.hint.group.position.set(W - 0.6, -H + 0.7, 0.5);
     this.closeB = new PlateButton('Close', () => this.close(), { w: 2.6, h: 0.9, color: 'red' }); this.closeB.group.position.set(W - 2.2, H - 1.3, 0.6); this.root.add(this.closeB.group);
     // the curios on slanted plates, a grid that cascades in from the right
     const cols = Math.max(1, Math.min(n, Math.floor((W * 2 - 2) / 3.5), 6)); const rows = Math.ceil(n / cols); const sx = 3.5, sy = Math.min(3.6, (H * 2 - 5.2) / Math.max(1, rows));
     this.tiles = this.items.map((id, i) => {
       const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols); const x = (c - (inRow - 1) / 2) * sx + r * 0.35, y = H - 4.6 - r * sy;
       const g = new THREE.Group(); g.position.set(x, y, 0.4); this.root.add(g);
-      const rar = rarityOf(id); const plate = new SlantPlate({ w: 3.0, h: 0.62, kind: 'ink', accent: RAR_COL[rar] || '#c8b8a0', depth: 0.08 }); plate.group.position.set(0, -1.05, 0); g.add(plate.group); plate.enter(0.08 + i * 0.05);
-      const nm = (ITEMS[id]?.name || id).toUpperCase(); plate.paint((ctx, PW, PH) => vecText(ctx, nm, PW / 2, PH / 2 + 3.5, 'body', { color: '#f0cf7a', outline: '#07050a', align: 'center' }));
+      const rar = rarityOf(id); const plate = new Tag({ w: 3.0, h: 0.6, kind: 'brass', depth: 0.08, shape: 'notch', seed: i * 7 + 1 }); plate.group.position.set(0, -1.05, 0); g.add(plate.group); plate.enter(0.12 + i * 0.06);
+      const nm = (ITEMS[id]?.name || id).toUpperCase(); plate.paint((S) => { for (let x = 3; x < S.w - 3; x++) S.set(x, S.h - 2, RAMP.gold, RAR_STEP[rar] ?? 2); }, (T) => T.letter(nm, 0, 0.03, 0.2));
       const d = new CurioDisplay(id, { size: 1.45, pedestal: false }); d.group.position.y = -0.45; d.group.rotation.x = 0.28; g.add(d.group); d.hit.userData.spoil = i;
       const s = new Spring(0, 13, 0.5); return { id, g, plate, d, s, x, y, delay: 0.1 + i * 0.05, hover: false, rar };
     });
-    if (!n) { this.empty = new FloatText([['The pack is empty: curios come from the foes you fell.', '#efe6d2']], { font: 'body', plate: 'ink', align: 'center' }); this.root.add(this.empty.group); this.empty.group.position.set(0, 0.5, 0.5); }
-    this.tip = new PTip({ maxW: 13 });
+    if (!n) { this.empty = new FloatText([['The pack is empty: curios come from the foes you fell.', '#24160c']], { font: 'body', plate: 'scrap', align: 'center' }); this.root.add(this.empty.group); this.empty.group.position.set(0, 0.5, 0.5); }
+    this.tip = new ScrapTip({ maxW: 13 });
     this.handler = this.game.input.push(this.input()); this.unback = pushBack(() => this.close()); this.E.add(this);
-    audio.play('pouch_jingle', { vol: 0.5 }); audio.play('book_open', { vol: 0.35, delay: 0.06 }); setTimeout(() => { this.title.show(); }, 60); setTimeout(() => { this.sub.show(); this.hint.show(); }, 180); setTimeout(() => this.empty?.show(), 220);
+    audio.play('pouch_jingle', { vol: 0.5 }); audio.play('book_open', { vol: 0.35, delay: 0.06 }); this.titleS.target = this.titleY; audio.play('metal_clang', { vol: 0.25, delay: 0.25, rate: 0.8 }); setTimeout(() => { this.sub.show(); this.hint.show(); }, 260); setTimeout(() => this.empty?.show(), 220);
     return this;
   }
   ray() { const r = new THREE.Raycaster(); r.setFromCamera(this.game.input.ndc, this.E.ui.camera); return r; }
@@ -116,15 +117,15 @@ export class SpoilsView {
       key(e) { if (['Escape', 'Backspace', 'BrowserBack', 'KeyB'].includes(e.code)) S.close(); return true; },
       wheel() { return true; }, dragstart() { return true; }, drag() { return true; }, dragend() { return true; }, longpress() { return true; }, pinch() { return true; } };
   }
-  close() { if (this.closing) return; this.closing = true; this.ct = 0; this.tip.hide(); this.back.leave(); for (const T of this.tiles) T.plate.leave(); for (const X of [this.title, this.sub, this.hint, this.empty]) X?.hide(); audio.play('ui_back', { vol: 0.5 }); audio.play('whoosh_soft', { vol: 0.4 }); this.unback?.(); this.unback = null; }
+  close() { if (this.closing) return; this.closing = true; this.ct = 0; this.tip.hide(); this.back.leave(); for (const T of this.tiles) T.plate.leave(); this.titleS.target = H_OUT; for (const X of [this.sub, this.hint, this.empty]) X?.hide(); audio.play('ui_back', { vol: 0.5 }); audio.play('whoosh_soft', { vol: 0.4 }); this.unback?.(); this.unback = null; }
   update(dt) {
     const d = Math.min(dt, 0.05); this.t += d; this.back.update(d); const W = this.E.uiW;
     for (const T of this.tiles) { const u = ease.back(seg(this.t, T.delay, T.delay + 0.3), 1.4); const out = this.closing ? ease.in(seg(this.ct, 0, 0.22)) : 0; T.g.position.x = T.x + (1 - u) * W * 1.4 - out * W * 2; T.s.target = T.hover ? 1.18 : 1; T.s.update(d); T.d.group.scale.setScalar(Math.max(0.001, u * T.s.value)); T.d.update(d, this.t, T.hover); T.plate.hover = T.hover; T.plate.update(d); }
-    const p = this.game.input.ndc; this.closeB.update(d, new THREE.Vector3(p.x * W, p.y * this.E.uiH, 2)); for (const X of [this.title, this.sub, this.hint, this.empty]) X?.update(d); this.tip.update(d);
+    const p = this.game.input.ndc; this.closeB.update(d, new THREE.Vector3(p.x * W, p.y * this.E.uiH, 2)); for (const X of [this.sub, this.hint, this.empty]) X?.update(d); this.tip.update(d); this.titleS.update(d); this.title.position.y = this.titleS.value; this.title.rotation.z = (this.titleS.value - this.titleY) * 0.02;
     if (this.closing) { this.ct += d; if (this.ct > 0.3) this.dispose(); }
   }
   dispose() {
     if (!this.root) return; this.E.remove(this); this.game.input.remove(this.handler); this.unback?.(); this.tip.dispose(); for (const T of this.tiles) { T.plate.dispose(); T.d.group.parent?.remove(T.d.group); }
-    for (const X of [this.title, this.sub, this.hint, this.empty]) X?.dispose(); this.back.dispose(); this.E.ui.scene.remove(this.root); this.root = null; if (OPEN === this) OPEN = null; this.onClose?.();
+    for (const X of [this.sub, this.hint, this.empty]) X?.dispose(); this.back.dispose(); this.E.ui.scene.remove(this.root); this.root = null; if (OPEN === this) OPEN = null; this.onClose?.();
   }
 }

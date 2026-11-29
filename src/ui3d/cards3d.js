@@ -8,12 +8,14 @@
 import * as THREE from 'three';
 import { renderCardFace, renderCardBack, renderFormBack, PIC_WIN } from '../gfx/cardart.js';
 import { canvasTexture, UIF } from './kit.js';
+import { slab } from './craft.js';
 import { Spring, Spring3 } from '../core/tween.js';
 import { computeMove, flatten, baseOf } from '../game/combos.js';
 import { BASICS, cardRarity } from '../game/data/cards.js';
 import { pictureFor } from '../gfx/cardscene.js';
 
 export const CARD_W = 3.0, CARD_H = 4.2;
+const COARSE_H = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const texCache = new Map();
 const tex = (c) => { if (!texCache.has(c)) texCache.set(c, canvasTexture(c)); return texCache.get(c); };
 function faceTex(card, move, live = null) { return tex(renderCardFace(card, move, live, { live3d: true })); }
@@ -69,9 +71,9 @@ const RIBBON = { matter: 0x8a1a22, law: 0x2a4a8a, energy: 0xb8661a, tool: 0x2a6a
 const GEM = { matter: 0xd83a3a, law: 0x4a8ae8, energy: 0xf0a030, tool: 0x3ac88a, power: 0xb86ae8, move: 0xb86ae8 };
 function forms() {
   if (F) return F; const W = CARD_W, H = CARD_H;
-  const pagesTex = pix(64, 4, (g, w, h) => { for (let x = 0; x < w; x++) { g.fillStyle = x % 2 ? '#e6d8b8' : (x % 6 === 0 ? '#a8946c' : '#d4c49c'); g.fillRect(x, 0, 1, h); } });
+  const pagesTex = pix(64, 4, (g, w, h) => { for (let x = 0; x < w; x++) { g.fillStyle = x % 2 ? '#c8a874' : (x % 6 === 0 ? '#7a5a34' : (x % 5 === 0 ? '#a8844e' : '#b8955e')); g.fillRect(x, 0, 1, h); } }); // the page block's edge: aged leaves, darker every few (pixel art)
   const brassTex = pix(16, 16, (g, w, h) => { for (let y = 0; y < h; y++) { g.fillStyle = ['#fff0b0', '#e0b452', '#b8862e', '#8a6220', '#b8862e'][Math.min(4, Math.floor(y / 3.4))]; g.fillRect(0, y, w, 1); } g.fillStyle = '#5a3a10'; for (let i = 0; i < 14; i++) g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1); });
-  const leatherTex = pix(32, 32, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.4)'; g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1); } });
+  const leatherTex = pix(32, 32, (g, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = Math.sin(x * 1.7 + Math.sin(y * 0.9) * 2) + Math.sin(y * 1.3 + x * 0.4) + (rnd() - 0.5) * 1.6; g.fillStyle = n > 1.1 ? '#f4f0ea' : n > 0.1 ? '#d8d0c6' : n > -1.0 ? '#b8ada2' : '#8c8278'; g.fillRect(x, y, 1, 1); } }); // pebbled grain (tinted by the leather colour)
   const endTex = pix(48, 64, (g, w, h) => { const C = ['#7a3a2a', '#c89a5a', '#2a3a5a', '#e8dcc0', '#5a2a3a', '#a86a3a']; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = Math.sin(y * 0.35 + Math.sin(x * 0.22 + y * 0.05) * 2.4 + Math.sin(x * 0.09) * 1.5); g.fillStyle = C[Math.floor((v * 0.5 + 0.5) * 5.99)]; g.fillRect(x, y, 1, 1); } });
   const ribbonTex = pix(8, 32, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.18)'; for (let x = 0; x < w; x += 2) g.fillRect(x, 0, 1, h); g.clearRect(2, h - 5, 4, 5); g.clearRect(3, h - 7, 2, 2); });
   ribbonTex.wrapS = ribbonTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -82,8 +84,8 @@ function forms() {
   const edgeUV = (geo) => { const uv = geo.attributes.uv; for (let i = 8; i < 16; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); return geo; };
   F = {
     plane: new THREE.PlaneGeometry(W, H, 10, 14), flat: new THREE.PlaneGeometry(W, H),
-    book: { T: FORM_T.book, board: new THREE.BoxGeometry(W, H, 0.06), pages: edgeUV(new THREE.BoxGeometry(W - 0.16, H - 0.2, FORM_T.book - 0.1)), spine: halfCyl(FORM_T.book / 2 + 0.01, H), band: new THREE.BoxGeometry(0.06, 0.07, FORM_T.book * 0.5), corner: tri(0.4, 0.022), rivet: new THREE.OctahedronGeometry(0.035, 0), ribbon: new THREE.PlaneGeometry(0.12, 0.95, 1, 4).translate(0, -0.475, 0) },
-    grim: { T: FORM_T.grimoire, board: new THREE.BoxGeometry(W + 0.08, H + 0.08, 0.09), pages: edgeUV(new THREE.BoxGeometry(W - 0.14, H - 0.16, FORM_T.grimoire - 0.16)), spine: halfCyl(FORM_T.grimoire / 2 + 0.02, H + 0.08), band: new THREE.BoxGeometry(0.08, 0.09, FORM_T.grimoire * 0.5), corner: tri(0.4, 0.03),
+    book: { T: FORM_T.book, board: slab(W + 0.04, H + 0.04, 0.06, { cut: 0.1, bevel: 0.022 }), /* bevelled boards, chamfered corners */ pages: edgeUV(new THREE.BoxGeometry(W - 0.16, H - 0.2, FORM_T.book - 0.1)), spine: halfCyl(FORM_T.book / 2 + 0.01, H), band: new THREE.BoxGeometry(0.06, 0.07, FORM_T.book * 0.5), corner: tri(0.4, 0.022), rivet: new THREE.OctahedronGeometry(0.035, 0), ribbon: new THREE.PlaneGeometry(0.12, 0.95, 1, 4).translate(0, -0.475, 0) },
+    grim: { T: FORM_T.grimoire, board: slab(W + 0.1, H + 0.1, 0.09, { cut: 0.16, bevel: 0.032 }), pages: edgeUV(new THREE.BoxGeometry(W - 0.14, H - 0.16, FORM_T.grimoire - 0.16)), spine: halfCyl(FORM_T.grimoire / 2 + 0.02, H + 0.08), band: new THREE.BoxGeometry(0.08, 0.09, FORM_T.grimoire * 0.5), corner: tri(0.4, 0.03),
       gem: new THREE.OctahedronGeometry(0.1, 0).scale(1, 1, 0.55), setting: new THREE.CylinderGeometry(0.16, 0.18, 0.05, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), strap: new THREE.BoxGeometry(0.34, 0.2, 0.03), strapEdge: new THREE.BoxGeometry(0.03, 0.2, FORM_T.grimoire + 0.1), plate: new THREE.BoxGeometry(0.17, 0.27, 0.05), hasp: new THREE.BoxGeometry(0.06, 0.1, 0.05), sigil: star(0.2, 0.09, 8, 0.03), sigil2: star(0.09, 0.04, 4, 0.03) },
     spell: { T: FORM_T.spell, edgeH: new THREE.BoxGeometry(W + 0.08, 0.05, 0.06), edgeV: new THREE.BoxGeometry(0.05, H, 0.06), seal: oct(0.3, 0.05), sealStar: star(0.17, 0.07, 6, 0.012), tail: new THREE.PlaneGeometry(0.1, 0.62, 1, 3).translate(0, -0.31, 0) },
     hit: { paper: new THREE.BoxGeometry(W, H, 0.06), spell: new THREE.BoxGeometry(W + 0.1, H + 0.1, 0.1), book: new THREE.BoxGeometry(W + 0.1, H, FORM_T.book), grimoire: new THREE.BoxGeometry(W + 0.2, H + 0.1, FORM_T.grimoire) },
@@ -207,12 +209,12 @@ export class HandView {
   removeViews(uids, to) { for (const uid of uids) { const v = this.views.get(uid); if (!v) continue; v.leaving = true; v.target = { x: to.x, y: to.y, z: to.z ?? 2, rz: (Math.random() - 0.5) * 2, s: to.s ?? 0.5 }; v.flip.target = to.flip ?? 1; v.killAt = 0.45; } }
   layout() {
     const n = this.slots.length; const W = this.ui.W; const maxW = Math.min(W * 1.1, 21); const sp = n > 1 ? Math.min(2.75, maxW / (n - 1 + 0.001)) : 0;
-    const baseY = -this.ui.H + 2.25; let depth = 0;
+    const baseY = -this.ui.H + 2.4; let depth = 0;
     this.slots.forEach((s, i) => {
-      const k = i - (n - 1) / 2; let x = k * sp; let y = baseY - k * k * 0.08; let rz = -k * 0.05; let z = i * 0.06 + depth; let sc = 0.92;
+      const k = i - (n - 1) / 2; let x = k * sp; let y = baseY - k * k * 0.08; let rz = -k * 0.05; let z = i * 0.06 + depth; let sc = 1.02;
       depth += Math.max(...s.views.map((v) => v.T || 0.02)) * 0.92; // books and grimoires stack by their real thickness
       if (this.hover && this.hover !== s && !this.drag) { const hi = this.slots.indexOf(this.hover); x += (i < hi ? -1 : 1) * Math.max(0, 1.5 - Math.abs(i - hi) * 0.35); }
-      if (this.hover === s && !this.drag) { y = baseY + 3.3; rz = 0; z = 8; sc = 1.7; } // Balatro-style: the hovered card rises big and readable
+      if (this.hover === s && !this.drag) { const big = COARSE_H ? 2.3 : 1.75; y = baseY + 1.0 + big * 1.35; rz = 0; z = 8; sc = big; } // Balatro-style: the hovered card rises big and readable
       if (this.dropTarget?.slot === s) { y = baseY + 1.1; sc = 1.15; z = 5; }
       if (this.selected?.has(s.uid)) { y = baseY + 2.0; rz = 0; z = 6; } // marked to discard
       if (this.inspecting === s) { y = baseY - 1.2; sc = 0.6; } // flown up into the inspect view (its stand-in leaves a gap)

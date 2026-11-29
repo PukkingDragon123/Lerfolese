@@ -43,9 +43,9 @@ const SHORT = { gaze: 'Petrifies 2 cards', steal: 'Steals your top used card', a
 class Echo {
   constructor(L, e) {
     this.L = L; this.e = e; this.uid = e.uid; this.small = !!(e.def.isHead || e.def.minion); this.t = Math.random() * 2; this.k = new Spring(0, 9, 0.9); this.hl = new Spring(0, 10, 0.8); this.key = '';
-    // (UI remake) the apple's prediction on Persona plates: the number slanted on a plate coloured by what is coming (blood: a blow,
-    // steel: a guard, gold: a boon, violet: a curse), the detail on a small ink strip, the move's name on a gold tag
-    this.num = new FloatText(null, { font: 'big', align: 'center', lighten: false, depth: 0.12, italic: 0.14 }); this.sub = new FloatText(null, { font: 'tiny', align: 'center', plate: 'ink' }); this.lab = new FloatText(null, { font: 'tiny', align: 'center', plate: 'gold' });
+    // (UI remake) the apple's prediction as things: the number on a red wax tablet (a blow), an iron plate (a guard), a brass
+    // plate (a boon) or a violet leather tag (a curse); the detail inked on a parchment scrap; the move's name on a brass tag
+    this.num = new FloatText(null, { font: 'big', align: 'center', lighten: false, depth: 0.12 }); this.sub = new FloatText(null, { font: 'tiny', align: 'center', plate: 'ink' }); this.lab = new FloatText(null, { font: 'tiny', align: 'center', plate: 'gold' });
     for (const T of [this.num, this.sub, this.lab]) L.S.ui.root.add(T.group);
     this.hand = clockHand(); L.S.ui.root.add(this.hand);
     this.ghost = null; this.mat = null; this.wantGhost = !this.small;

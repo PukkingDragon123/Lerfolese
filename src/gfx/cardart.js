@@ -90,7 +90,7 @@ function bevelFrame(g, x, y, w, h, t, light, dark, mid) { g.fillStyle = mid; g.f
 function leather(g, W, H, r, P, U, deep = false) { g.fillStyle = P[0]; g.fillRect(0, 0, W, H); const lc = THREE_C(P[1]); mottle(g, W, H, r, deep ? 0.16 : 0.12, '0,0,0', lc); grain(g, W, H, r, [P[1], P[2], 'rgba(0,0,0,0.3)', 'rgba(255,230,200,0.04)'], Math.floor(W * H / (deep ? 26 : 34)), Math.max(1, Math.round(U * 0.35)));
   for (let i = 0; i < 40; i++) { const x = r() * W, y = r() * H, l = (3 + r() * 8) * U; g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = Math.max(1, U * 0.2); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * (r() - 0.5), y + l * (r() - 0.5) * 0.4); g.stroke(); }
   const rub = g.createLinearGradient(0, 0, W, H); rub.addColorStop(0, 'rgba(255,230,190,0.08)'); rub.addColorStop(0.5, 'rgba(0,0,0,0)'); rub.addColorStop(1, 'rgba(0,0,0,0.18)'); g.fillStyle = rub; g.fillRect(0, 0, W, H); }
-function pastedPanel(g, x, y, w, h, U, r, tint = '#eadfc4') { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + U * 0.6, y + U * 0.8, w, h); g.fillStyle = tint; g.fillRect(x, y, w, h); mottle(g, 0, 0, r, 0); grain(g, w, h, r, ['rgba(120,90,50,0.10)', 'rgba(255,250,236,0.25)'], Math.floor(w * h / 50)); g.save(); g.translate(x, y); fibres(g, w, h, r, U, 40); foxing(g, w, h, r, U * 0.7); g.restore();
+function pastedPanel(g, x, y, w, h, U, r, tint = '#c9a874') { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + U * 0.6, y + U * 0.8, w, h); g.fillStyle = tint; g.fillRect(x, y, w, h); mottle(g, 0, 0, r, 0); grain(g, w, h, r, ['rgba(120,90,50,0.10)', 'rgba(255,250,236,0.25)'], Math.floor(w * h / 50)); g.save(); g.translate(x, y); fibres(g, w, h, r, U, 40); foxing(g, w, h, r, U * 0.7); g.restore();
   g.strokeStyle = 'rgba(90,60,30,0.55)'; g.lineWidth = Math.max(1, U * 0.3); g.strokeRect(x + U, y + U, w - U * 2, h - U * 2); const e = g.createLinearGradient(x, y, x, y + h); e.addColorStop(0, 'rgba(120,80,40,0.10)'); e.addColorStop(0.1, 'rgba(0,0,0,0)'); e.addColorStop(0.9, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(120,80,40,0.16)'); g.fillStyle = e; g.fillRect(x, y, w, h); }
 function heatStamp(g, cx, cy, s, def, kind, form, U) { // the card's "cost" seal: its apple Heat (friction), or the kind's mark
   const fr = def?.fric; const ink = form === 'paper' ? KIND_INK[kind] || '#7a2a1e' : null;
@@ -104,10 +104,10 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   const isPower = card.type === 'power', isMove = card.type === 'move'; const id = card.petrified ? 'stone' : card.id; const def = isPower ? POWERS[id] : isMove ? null : BASICS[id];
   const kind = isPower ? 'power' : isMove ? 'move' : def?.kind || 'matter'; const form = cardRarity(isMove ? { type: 'move' } : card.petrified ? { id: 'stone' } : card); const up = card.up > 0; const seed = hashString(key.split('|')[0]); const r = mulberry(seed);
   const U = FACE_U, W = 120 * U, H = 168 * U; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  const ink = form === 'spell' ? { base: '#e8dcbc', key: '#ffb08a', num: '#a8c8ff', up: '#8ff08a', down: '#ff7a6a', faint: '#b8a8d8' } : { base: INK.sepia, key: INK.oxblood, num: INK.indigo, up: '#1e6a16', down: '#a8141c', faint: '#6a5030' };
+  const ink = form === 'spell' ? { base: '#e8dcbc', key: '#ffb08a', num: '#a8c8ff', up: '#8ff08a', down: '#ff7a6a', faint: '#b8a8d8' } : { base: '#1a0f08', key: '#6e1410', num: '#16245a', up: '#14560e', down: '#8e0e14', faint: '#4a3018' };
   const P = form === 'paper' ? paperOutline(seed) : null; const WN = PIC_WIN; const wx = WN.x * U, wy = WN.y * U, ww = WN.w * U, wh = WN.h * U;
   // ---------------- the body of the face
-  if (form === 'paper') { g.save(); tracePath(g, P, U); g.clip(); g.fillStyle = up ? '#e4d2a8' : '#dccba6'; g.fillRect(0, 0, W, H); mottle(g, W, H, r); grain(g, W, H, r, ['rgba(120,90,50,0.10)', 'rgba(255,250,236,0.3)'], Math.floor(W * H / 60)); fibres(g, W, H, r, U); foxing(g, W, H, r, U);
+  if (form === 'paper') { g.save(); tracePath(g, P, U); g.clip(); g.fillStyle = up ? '#cfae78' : '#c4a26c'; g.fillRect(0, 0, W, H); mottle(g, W, H, r, 0.14); grain(g, W, H, r, ['rgba(120,90,50,0.10)', 'rgba(255,250,236,0.3)'], Math.floor(W * H / 60)); fibres(g, W, H, r, U); foxing(g, W, H, r, U);
     const k2 = KIND_INK[kind]; g.globalAlpha = 0.08; g.fillStyle = k2; g.fillRect(0, 0, W, U * 3); g.globalAlpha = 1;
     tracePath(g, P, U); g.lineWidth = U * 3.2; g.strokeStyle = 'rgba(132,88,42,0.30)'; g.stroke(); g.lineWidth = U * 1.1; g.strokeStyle = 'rgba(96,58,24,0.45)'; g.stroke(); g.restore(); }
   else if (form === 'book') { leather(g, W, H, r, LEATHER[kind] || LEATHER.matter, U); const T2 = (o, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(o, o, W - o * 2, H - o * 2); }; T2(U * 3.2, 'rgba(0,0,0,0.45)', U * 0.6); T2(U * 3.9, 'rgba(255,220,170,0.14)', U * 0.3); T2(U * 5.2, 'rgba(0,0,0,0.35)', U * 0.35);
@@ -122,6 +122,7 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
     for (const [x, y, sx, sy] of [[wx, wy, -1, -1], [wx + ww, wy, 1, -1], [wx, wy + wh, -1, 1], [wx + ww, wy + wh, 1, 1]]) { g.lineWidth = U * 0.6; g.beginPath(); g.moveTo(x + sx * U * 3.4, y - sy * U * 2); g.lineTo(x + sx * U * 3.4, y + sy * U * 3.4); g.lineTo(x - sx * U * 2, y + sy * U * 3.4); g.stroke(); } }
   else if (form === 'book') bevelFrame(g, wx, wy, ww, wh, U * 2, GOLDS[4], GOLDS[0], GOLDS[2]);
   else { bevelFrame(g, wx, wy, ww, wh, U * 2.6, GOLDS[4], GOLDS[0], GOLDS[2]); g.strokeStyle = GOLDS[1]; g.lineWidth = U * 0.4; g.strokeRect(wx - U * 1.3, wy - U * 1.3, ww + U * 2.6, wh + U * 2.6); for (const [x, y] of [[wx - U * 1.3, wy - U * 1.3], [wx + ww + U * 1.3, wy - U * 1.3], [wx - U * 1.3, wy + wh + U * 1.3], [wx + ww + U * 1.3, wy + wh + U * 1.3]]) lozenge(g, x, y, U * 1.2, GOLDS[4]); }
+  pixelate(c, U); // the body becomes real pixel art on the 120 x 168 art grid; text and picture stay crisp on top
   let keep = true; if (live3d) g.clearRect(wx, wy, ww, wh); else { const still = pictureStill(card, move, Math.round(WN.w * 2), Math.round(WN.h * 2)); keep = !!still?.userData?.final; if (still) { g.imageSmoothingEnabled = true; g.drawImage(still, wx, wy, ww, wh); g.imageSmoothingEnabled = false; } else { g.fillStyle = '#c8b894'; g.fillRect(wx, wy, ww, wh); } }
   // ---------------- the title
   const title = (isMove ? card.name || move.name : isPower ? def.short || def.name : def.name) + (up ? '+' : '');
@@ -129,7 +130,7 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   else if (form === 'book') { pastedPanel(g, 16 * U, 4.6 * U, 92 * U, 14.2 * U, U, r); const px = fitPx(g, title, U * 8.8, U * 70); txt(g, title, 66 * U, 15 * U, px, '#2a1a10'); heatStamp(g, 23 * U, 11.7 * U, U * 5.2, def, kind, form, U); }
   else { const gr = form === 'grimoire'; const px = fitPx(g, title, U * 9.6, U * (gr ? 72 : 86)); txt(g, title, (gr ? 67 : 64) * U, 15.4 * U, px, GOLDS[3], { gold: true, shadow: 'rgba(0,0,0,0.75)', stroke: 'rgba(30,14,4,0.8)', sw: U * 0.7 }); heatStamp(g, (gr ? 21 : 10.5) * U, (gr ? 12 : 10.5) * U, U * (gr ? 5.4 : 6), def, kind, form, U); g.fillStyle = GOLDS[2]; g.fillRect(28 * U, 18.2 * U, 72 * U, U * 0.35); }
   // ---------------- the text panel: type line, rules, footer
-  const tp = { y0: 86, y1: 151 }; if (form === 'book') pastedPanel(g, 8 * U, 87 * U, 104 * U, 64 * U, U, r); if (form === 'grimoire') { pastedPanel(g, 9 * U, 88 * U, 102 * U, 62 * U, U, r, '#e4d6b4'); giltRect(g, 9 * U, 88 * U, 102 * U, 62 * U, 2); }
+  const tp = { y0: 86, y1: 151 }; if (form === 'book') pastedPanel(g, 8 * U, 87 * U, 104 * U, 64 * U, U, r); if (form === 'grimoire') { pastedPanel(g, 9 * U, 88 * U, 102 * U, 62 * U, U, r, '#bf9c66'); giltRect(g, 9 * U, 88 * U, 102 * U, 62 * U, 2); }
   const typeLabel = card.petrified ? 'PETRIFIED' : isPower ? 'POWER · LAW OF NATURE' : isMove ? `SPELL · ${move.n} CARDS` : def.kind === 'matter' ? 'MATTER · PLACE IT' : def.launch ? `${KIND_LABEL[def.kind].toUpperCase()} · LAUNCHER` : `${KIND_LABEL[def.kind].toUpperCase()} · MERGE IT`;
   { const y = (form === 'paper' ? 92.2 : form === 'spell' ? 92 : 94) * U; const px = fitPx(g, typeLabel, U * 4.8, U * 92); const col = form === 'spell' ? GOLDS[3] : KIND_INK[kind] || ink.key; txt(g, typeLabel, 60 * U, y, px, col, { track: U * 0.3 }); const tw = wOf(g, typeLabel, px) / 2 + U * 2.4; g.fillStyle = col; g.globalAlpha = 0.6; g.fillRect(60 * U - tw - U * 6, y - px * 0.32, U * 5, Math.max(1, U * 0.3)); g.fillRect(60 * U + tw + U, y - px * 0.32, U * 5, Math.max(1, U * 0.3)); g.globalAlpha = 1; }
   let lines;
@@ -137,8 +138,8 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   else if (isMove) { const a = move.attack; lines = []; if (a.perHit > 0) lines.push(`${a.m}{kg} x ${a.v}{v} = ${a.perHit}${a.hits > 1 ? ' x' + a.hits : ''}`); const extra = describeAttack(a).slice(a.perHit > 0 ? 1 : 0, 2).map((x) => x.replace(/\(.*\)/, '').trim()); lines.push(...extra);
     const sf = move.self; const ss = []; if (sf.block) ss.push(`{blk}${sf.block}`); if (sf.heal) ss.push(`{heal}${sf.heal}`); if (sf.draw) ss.push(`{draw}${sf.draw}`); if (ss.length && lines.length < 3) lines.push('SELF: ' + ss.join(' ')); }
   else lines = cardRules(def, up);
-  lines = lines.filter(Boolean).slice(0, isPower ? 4 : 3); const BOX = (form === 'paper' ? 100 : 94) * U; let px = U * 7.0; const lw = (l, p) => ruleW(g, l, p); while (px > U * 4.4 && lines.some((l) => lw(l, px) > BOX)) px -= U * 0.4;
-  if (lines.some((l) => lw(l, px) > BOX)) lines = lines.flatMap((l) => (lw(l, px) <= BOX ? [l] : splitLine(g, l, px, BOX))).slice(0, 5);
+  lines = lines.filter(Boolean).slice(0, isPower ? 3 : 3); const BOX = (form === 'paper' ? 102 : 96) * U; let px = U * 9.4; const lw = (l, p) => ruleW(g, l, p); while (px > U * 7.2 && lines.some((l) => lw(l, px) > BOX)) px -= U * 0.3;
+  if (lines.some((l) => lw(l, px) > BOX)) lines = lines.flatMap((l) => (lw(l, px) <= BOX ? [l] : splitLine(g, l, px, BOX))).slice(0, 4); if (lines.length > 3) px = Math.min(px, U * 8.2);
   const n = lines.length; const lh = px * (n > 3 ? 1.22 : 1.42); const yc = (form === 'paper' ? 121 : 122) * U; const y0 = yc - ((n - 1) * lh) / 2 + px * 0.34;
   lines.forEach((l, i) => ruleLine(g, l, 60 * U, y0 + i * lh, px, live, ink));
   const num = isMove ? '' : def.mutantOf ? roman(BASICS[def.mutantOf].num) + '*' : roman(def.num || 0); const foot = (FORM_NAME[form] || '').toUpperCase() + (num ? ' · ' + num : '');
@@ -149,6 +150,9 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   c.userData = { form, U };
   if (keep) faceCache.set(key, c); if (faceCache.size > 160) faceCache.delete(faceCache.keys().next().value); return c;
 }
+function pixelate(c, U) { const w = Math.round(c.width / U), h = Math.round(c.height / U); const t = document.createElement('canvas'); t.width = w; t.height = h; const tg = t.getContext('2d'); tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'medium'; tg.drawImage(c, 0, 0, w, h);
+  const d = tg.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { const x = (i >> 2) % w, y = ((i >> 2) / w) | 0; const n = ((x * 7 + y * 13) % 5 - 2) * 2.2; for (let k = 0; k < 3; k++) a[i + k] = Math.max(0, Math.min(255, Math.round((a[i + k] + n) / 6) * 6)); a[i + 3] = a[i + 3] < 128 ? 0 : 255; } tg.putImageData(d, 0, 0); // a few quantised tones, a fixed grain, hard alpha
+  const g = c.getContext('2d'); g.save(); g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = false; g.drawImage(t, 0, 0, c.width, c.height); g.restore(); }
 function splitLine(g, l, px, max) { const words = String(l).split(' '); const out = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ruleW(g, t, px) > max && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); return out; }
 const isIcon = (t) => /^\{[a-z]+\}$/.test(t) && ICONS[t.slice(1, -1)];
 function ruleW(g, l, px) { const k = Math.max(1, Math.round(px / 9.6)); return tokens(l).reduce((w, t) => w + (isIcon(t) ? 10 * k : wOf(g, t.replace(/[\u0001]|\u0002[gr]/g, ''), px)), 0); }
@@ -168,12 +172,12 @@ function ruleLine(g, l, cx, y, px, live, ink) {
 const backCache = new Map();
 export function renderFormBack(form = 'paper', kind = 'matter') {
   const key = form + kind; if (backCache.has(key)) return backCache.get(key); const U = FACE_U, W = 120 * U, H = 168 * U; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); const r = mulberry(hashString(key));
-  if (form === 'paper') { g.fillStyle = '#e2d4b4'; g.fillRect(0, 0, W, H); mottle(g, W, H, r); grain(g, W, H, r, ['rgba(120,90,50,0.10)', 'rgba(255,250,236,0.3)'], Math.floor(W * H / 60)); fibres(g, W, H, r, U); foxing(g, W, H, r, U); g.globalAlpha = 0.12; g.strokeStyle = '#3a2616'; g.lineWidth = U * 0.5; g.strokeRect(9 * U, 22 * U, 102 * U, 61 * U); for (let i = 0; i < 5; i++) g.fillRect(20 * U, (100 + i * 9) * U, (60 + r() * 20) * U, U * 1.4); g.globalAlpha = 1;
+  if (form === 'paper') { g.fillStyle = '#c09c66'; g.fillRect(0, 0, W, H); mottle(g, W, H, r, 0.14); grain(g, W, H, r, ['rgba(120,90,50,0.10)', 'rgba(255,250,236,0.3)'], Math.floor(W * H / 60)); fibres(g, W, H, r, U); foxing(g, W, H, r, U); g.globalAlpha = 0.12; g.strokeStyle = '#3a2616'; g.lineWidth = U * 0.5; g.strokeRect(9 * U, 22 * U, 102 * U, 61 * U); for (let i = 0; i < 5; i++) g.fillRect(20 * U, (100 + i * 9) * U, (60 + r() * 20) * U, U * 1.4); g.globalAlpha = 1;
     lozenge(g, 60 * U, 140 * U, U * 9, null, 'rgba(122,34,40,0.5)', U * 0.8); txt(g, 'N', 60 * U, 143 * U, U * 9, 'rgba(122,34,40,0.55)'); }
   else if (form === 'spell') { g.fillStyle = '#1c1830'; g.fillRect(0, 0, W, H); grain(g, W, H, r, ['rgba(200,180,255,0.06)', 'rgba(0,0,0,0.2)'], Math.floor(W * H / 40)); giltRect(g, U * 2.5, U * 2.5, W - U * 5, H - U * 5, 3); lozenge(g, W / 2, H / 2, U * 22, null, GOLDS[2], U * 0.8); lozenge(g, W / 2, H / 2, U * 16, null, GOLDS[1], U * 0.4); txt(g, '∴', W / 2, H / 2 + U * 4, U * 14, GOLDS[3], { gold: true }); }
   else { const grim = form === 'grimoire'; leather(g, W, H, r, (grim ? GRIM : LEATHER)[kind] || LEATHER.matter, U, grim); if (grim) giltRect(g, U * 3, U * 3, W - U * 6, H - U * 6, 3); else { g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = U * 0.6; g.strokeRect(U * 3.2, U * 3.2, W - U * 6.4, H - U * 6.4); }
     lozenge(g, W / 2, H / 2, U * 18, 'rgba(0,0,0,0.25)', grim ? GOLDS[2] : 'rgba(255,220,170,0.18)', U * 0.7); lozenge(g, W / 2, H / 2, U * 11, null, grim ? GOLDS[3] : 'rgba(0,0,0,0.35)', U * 0.5); txt(g, 'N', W / 2, H / 2 + U * 4.4, U * 13, grim ? GOLDS[3] : 'rgba(0,0,0,0.35)', { gold: grim }); }
-  backCache.set(key, c); return c;
+  pixelate(c, U); backCache.set(key, c); return c;
 }
 let backCanvas = null;
 /** the generic back used by the draw / used piles (a paper leaf's reverse) */

@@ -1,7 +1,7 @@
 // Spoils: gold flies into the jar and the foes' own curios are laid out (no card rewards: cards come from merging).
 import * as THREE from 'three';
 import { FloatText } from '../ui3d/floatlabel.js';
-import { Backdrop } from '../ui3d/persona.js';
+import { cineText } from '../ui3d/cinetext.js';
 import { uiPos } from '../ui3d/craft.js';
 import { UIScreen, tabletopWorld } from '../ui3d/widgets.js';
 import { CloudButton as Button3D, CloudPanel as Panel } from '../ui3d/instruments.js'; // buttons are soft clouds
@@ -26,26 +26,26 @@ export class ItemToken {
 }
 export function wrap(t, n) { const w = t.split(' '); const out = []; let c = ''; for (const x of w) { if ((c + ' ' + x).trim().length > n) { out.push(c.trim()); c = x; } else c += ' ' + x; } if (c.trim()) out.push(c.trim()); return out; }
 
+const H_T = (S) => S.H - 1.4;
 export class RewardScene extends UIScreen {
   async enter(rewards, enc) {
     const run = this.game.run; this.world = tabletopWorld('study'); await this.world.ready; this.engine.setWorld(this.world.scene, this.world.camera);
     this.engine.setFx({ bloom: [0.6, 0.6, 0.75], tilt: { focus: 0.5, width: 0.22, amount: 2.5 }, grade: { warmth: 0.6, vignette: 0.55 } });
     this.engine.add(this); this.pushInput(); audio.playMusic('event');
     const W = this.W, H = this.H;
-    // (UI remake) Persona layout: slanted gold / blood bands sweep across the table, the title slams in on an ink plate top-left
-    this.bd = new Backdrop({ dim: 0.25, main: false }); this.bd.group.position.z = 0.5; this.root.add(this.bd.group);
-    this.title = new FloatText([[enc.kind === 'guardian' ? 'The Piece Is Taken' : rewards.loot ? 'Spoils of Battle' : 'Spoils of Science', '#f0cf7a']], { font: 'title', plate: 'ink', italic: 0.14, accent: '#a3262a', anchor: 'left' }); this.root.add(this.title.group); this.title.place(-W + 0.8, H - 1.5, 3); setTimeout(() => this.title.show(), 140);
+    // (UI remake) the title in cast-gold letters, dropped onto the table with a bounce; labels on brass and parchment
+    this.title = cineText(enc.kind === 'guardian' ? 'The Piece Is Taken' : rewards.loot ? 'Spoils of Battle' : 'Spoils of Science', { height: 0.95, depth: 1.8, bevel: 0.22, style: 'gold', maxW: W * 1.5 }); this.root.add(this.title); this.titleS = new Spring(H + 4, 9, 0.32); this.titleS.target = H - 1.4; audio.play('metal_clang', { vol: 0.25, delay: 0.35, rate: 0.8 });
     this.pouch = new Pouch(); this.pouch.group.position.set(-W + 2.0, H - 4.4, 2); this.root.add(this.pouch.group); this.shownGold = run.gold - rewards.gold; this.pouch.set(this.shownGold);
-    this.goldTag = new FloatText([[`+${rewards.gold} GOLD`, '#1a1018']], { font: 'head', plate: 'gold', italic: 0.1, anchor: 'left' }); this.goldTag.place(-W + 3.7, H - 3.9, 2); this.root.add(this.goldTag.group); setTimeout(() => this.goldTag.show(), 380);
+    this.goldTag = new FloatText([[`+${rewards.gold} gold`, '#24160c']], { font: 'head', plate: 'brass', anchor: 'left' }); this.goldTag.place(-W + 3.7, H - 3.9, 2); this.root.add(this.goldTag.group); setTimeout(() => this.goldTag.show(), 380);
     tweens.run(1.2, (e) => { this.pouch.set(Math.round(this.shownGold + rewards.gold * e)); }, { delay: 0.4 }); for (let i = 0; i < 8; i++) audio.play('coin_single', { delay: 0.4 + i * 0.12, vol: 0.6, minGap: 0 });
     this.picked = false; this.items = [];
     // only what the foes carried: gold and their curios, laid out on the table and pocketed. NO CARDS: new cards come
     // only from merging (Discoveries, in battle) and from events.
-    this.lbl = new FloatText([[rewards.items.length ? 'THE FOES CARRIED' : 'THE FOES CARRIED ONLY GOLD', '#efe6d2']], { font: 'body', plate: 'ink', italic: 0.1 }); this.lbl.place(0, 3.6, 3.5); this.root.add(this.lbl.group); setTimeout(() => this.lbl.show(), 300);
+    this.lbl = new FloatText([[rewards.items.length ? 'The foes carried:' : 'The foes carried only gold.', '#24160c']], { font: 'body', plate: 'scrap' }); this.lbl.place(0, 3.6, 3.5); this.root.add(this.lbl.group); setTimeout(() => this.lbl.show(), 300);
     const n = rewards.items.length; rewards.items.forEach((id, i) => {
       const t = new ItemToken(id, { size: 2.6 }); t.group.position.set((i - (n - 1) / 2) * 4.2, 0.6, 3); this.root.add(t.group); this.items.push(t);
       if (!run.items.includes(id)) run.items.push(id); const j = this.game.journal; j.items[id] = (j.items[id] || 0) + 1;
-      const nm = new FloatText([[(ITEMS[id]?.name || id).toUpperCase(), '#f0cf7a']], { font: 'body', plate: 'ink', accent: RAR_INK[rarityOf(id)] }); nm.place((i - (n - 1) / 2) * 4.2, -1.9, 3.4); this.root.add(nm.group); (this.names ||= []).push(nm); setTimeout(() => nm.show(), 520 + i * 90);
+      const nm = new FloatText([[(ITEMS[id]?.name || id).toUpperCase(), '#24160c']], { font: 'body', plate: 'brass' }); nm.place((i - (n - 1) / 2) * 4.2, -1.9, 3.4); this.root.add(nm.group); (this.names ||= []).push(nm); setTimeout(() => nm.show(), 520 + i * 90);
       audio.play('magic_shimmer', { delay: 0.6 + i * 0.3 });
     });
     this.game.saveJournal(); this.itemTaken = true; this.picked = true; this.lootMode = true;
@@ -64,7 +64,7 @@ export class RewardScene extends UIScreen {
   }
   onMove() { const hit = this.ray(this.items.map((t) => t.hit))[0]?.object.userData.item; for (const t of this.items) { const h = t === hit; if (h && !t.hover) { audio.play('chime_soft', { vol: 0.5 }); this.tip.show(t.tipLines(), Math.max(-this.W + 4, t.group.position.x - 5), t.group.position.y + 3, 8); } if (!h && t.hover) this.tip.hide(); t.hover = h; } }
   leave() { if (this.leaving) return; this.leaving = true; if (this.enc?.kind === 'guardian') this.game.areaComplete(); else this.game.afterNode(); }
-  update(dt, t) { this.world.update(dt, t); this.updateUI(dt); const pp = this.ptr(3); this.pouch.update(dt, pp); this.bd.update(dt); for (const it of this.items) it.update(dt, t); this.title.update(dt); this.goldTag.update(dt); this.lbl.update(dt); for (const n of this.names || []) n.update(dt); }
+  update(dt, t) { this.world.update(dt, t); this.updateUI(dt); const pp = this.ptr(3); this.pouch.update(dt, pp); for (const it of this.items) it.update(dt, t); this.titleS.update(dt); uiPos(this.title, 0, this.titleS.value, 3); this.title.rotation.z = (this.titleS.value - H_T(this)) * 0.015; this.goldTag.update(dt); this.lbl.update(dt); for (const n of this.names || []) n.update(dt); }
 }
 
 export function cardTip(c) {

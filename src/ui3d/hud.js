@@ -28,7 +28,7 @@ class Hud {
   feed(text, kind = '') { if (kind === 'arc') this.toast(plain(text)); }
   // a caption in floating letters (a gold initial, then pale bone), dropping in under the top edge, folding away after a beat
   toast(text) {
-    this.attach(window.__game?.engine); const tx = String(text); const T = new FloatText([[tx[0] || '', '#ffcc6a'], [tx.slice(1), '#f2ead8']], { font: 'body', align: 'center', lighten: false, plate: 'ink' }); this.root.add(T.group); T.show();
+    this.attach(window.__game?.engine); const tx = String(text); const T = new FloatText([[tx[0] || '', '#ffcc6a'], [tx.slice(1), '#f2ead8']], { font: 'body', align: 'center', lighten: false, plate: 'scrap' }); this.root.add(T.group); T.show();
     const s = { T, t: 0, life: 2.8, y: this.H + 1 }; this.slips.push(s); audio.play('page_turn', { vol: 0.2, minGap: 120 });
     while (this.slips.filter((x) => x.life > 0).length > 3) { const o = this.slips.find((x) => x.life > 0); o.life = 0; }
     return s;
@@ -78,7 +78,7 @@ export class BattleHUD {
     this.root = new THREE.Group(); this.root.name = 'battle-hud'; this.engine.ui.scene.add(this.root);
     this.area = area; this.floor = floor; this.kind = kind; this.sub = sub ? plain(sub) : null; this.turn = 1; this.objective = foes.length ? `Defeat ${foes.join(' & ')}` : '';
     this.gauge = new Hourglass(); this.pouch = new CoinJar(); this.root.add(this.gauge.group, this.pouch.group); // Integrity sand-glass (Block shield on its pillar), gold jar
-    this.note = new FloatText(null, { font: 'body', align: 'right', anchor: 'right', anchorY: 'top', plate: 'ink', italic: 0.1, accent: kind === 'elite' || kind === 'guardian' ? '#a3262a' : '#b88a34' }); this.root.add(this.note.group); this.note.show(); // floor / turn on a small slanted plate
+    this.note = new FloatText(null, { font: 'body', align: 'right', anchor: 'right', anchorY: 'top', plate: 'brass' }); this.root.add(this.note.group); this.note.show(); // floor / turn engraved on a small brass plate
     this.pack = new Backpack(); this.root.add(this.pack.group); this.pack.setCount(window.__game?.run?.items?.length || 0); // the bag: click for the run's spoils
     if (mode !== 'map') {
       this.bell = isPlain ? new Bell() : new TimeApple(); this.root.add(this.bell.group); // End Turn: the golden apple that lets time go (plain, the prologue: a wooden bell stand, 'Throw!')
@@ -115,7 +115,7 @@ export class BattleHUD {
   ringEnd() { this.bell?.ring(); }
   /** THE HYPOTHESIS readout over the golden apple: what ringing it will do (exact), in three short crisp lines */
   setForecast(fc, B) {
-    if (!this.bell) return; if (!this.fcT) { this.fcT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08, plate: 'ink' }); this.root.add(this.fcT.group); }
+    if (!this.bell) return; if (!this.fcT) { this.fcT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08, plate: 'scrap' }); this.root.add(this.fcT.group); }
     if (!fc) { this.fcT.hide(); this._fcK = ''; return; }
     const you = fc.you, lose = Math.max(0, you.hp0 - you.hp), dealt = fc.dealt || 0, heat = fc.heat0 !== fc.heat ? `Heat ${fc.heat0}→${fc.heat}` : '';
     let rows, fonts;
@@ -129,7 +129,7 @@ export class BattleHUD {
   }
   /** THE RESULT, after time flowed: a short stamp where the hypothesis was (the experiment, checked) */
   showResult(rows) {
-    if (!this.bell) return; if (!this.resT) { this.resT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08, plate: 'ink' }); this.root.add(this.resT.group); }
+    if (!this.bell) return; if (!this.resT) { this.resT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08, plate: 'scrap' }); this.root.add(this.resT.group); }
     this.resT.set(rows, { fonts: ['tiny', 'head'] }); this.resT.show(); this.resT.pop.kick(5); this.resLife = 2.8; const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this.resT.place(this.edgeX(this.resT, W, k), -H + 6.25 * k, 1.3); this.resT.group.scale.multiplyScalar(0.9 * k);
   }
   layoutForecast() { if (!this.fcT || !this.bell) return; const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this.fcT.place(this.edgeX(this.fcT, W, k), -H + 6.25 * k, 1.3); this.fcT.group.scale.multiplyScalar(0.9 * k); }

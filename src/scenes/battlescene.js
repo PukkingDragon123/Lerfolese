@@ -20,7 +20,7 @@ import { warmCardPictures } from '../gfx/cardscene.js';
 import { Pile } from '../ui3d/kit.js';
 import { hud, BattleHUD, chapterTitle } from '../ui3d/hud.js';
 import { FloatNumbers, FloatSpeech } from '../ui3d/floatlabel.js';
-import { cutIn, PTip, TimeRift } from '../ui3d/persona.js'; // UI remake: Persona cut-ins, compact slanted tips, the time rift
+import { titleDrop, ScrapTip, TimeRift } from '../ui3d/worldkit.js'; // UI remake: cast-gold titles, parchment-scrap tips, the time rift
 import { Flex } from '../gfx/ragdoll.js';
 import { ShotCam, Prepare, dilemmaScene, dilemmaReply, chooseCards, Tutorial } from './battlecine.js';
 import { uiRig } from '../ui3d/craft.js';
@@ -173,7 +173,7 @@ export class BattleScene {
     this.drawPile = new Pile('DRAW', cardBackTex()); this.discardPile = new Pile('USED', cardBackTex()); ui.root.add(this.drawPile.group, this.discardPile.group);
     hud.attach(this.engine, this.input); hud.clear();
     const enc = this.encounter; this.hudB = new BattleHUD({ floor: (this.runData.stats.floors || 0) + 1, kind: enc.kind, onEnd: () => this.endTurn(), plain: !!enc.tutorial });
-    this.tooltip = new PTip({ maxW: 12 }); this.preview = new PTip({ maxW: 12 });
+    this.tooltip = new ScrapTip({ maxW: 12 }); this.preview = new ScrapTip({ maxW: 12 });
     this.barks = []; this.numbers = new FloatNumbers(ui.scene);
     this.layoutUI(); this.onResize = () => this.layoutUI();
   }
@@ -358,7 +358,7 @@ export class BattleScene {
     const d = BASICS[c.id]; const P = POWERS[c.id]; const text = (d ? [...cardRules(d, c.up > 0), ...(d.launch ? ['LAUNCH'] : [])] : P ? [...(P.text || [])] : []).join(' ');
     const kws = Object.keys(KEYWORDS).filter((k) => new RegExp(`(^|[^A-Za-z])${k.replace(/[{}]/g, '\\$&')}`, 'i').test(text)).filter((k, i, a) => a.findIndex((x) => KEYWORDS[x][0] === KEYWORDS[k][0]) === i).slice(0, 3); // (one tip per keyword; the inspect view has the rest)
     if (!kws.length || s.slot.cards.length > 1) { this.tooltip.hide(); return; }
-    const panels = kws.map((k) => [[[KEYWORDS[k][0], '#f0cf7a']], [[KEYWORDS[k][1], '#efe6d2']]]); // one slanted ink panel per keyword, name in gold
+    const panels = kws.map((k) => [[[KEYWORDS[k][0], '#6e1410']], [[KEYWORDS[k][1], '#24160c']]]); // one torn parchment scrap per keyword, the word in oxblood
     const b = s.base || { x: 0, y: 0 }; const right = b.x < this.ui.W * 0.35; const x = clamp(b.x + (right ? 6.6 : -6.6), -this.ui.W + 4.5, this.ui.W - 4.5);
     this.tooltip.show(null, x, Math.min(this.ui.H - 3, b.y + 2.8), 9.5, { maxW: 10, panels });
   }
@@ -401,7 +401,7 @@ export class BattleScene {
     if (this.plain) { audio.play('whoosh_soft', { vol: 0.5 }); await tweens.wait(0.2); } // plain: just throw
     else { const ap = new THREE.Vector3(); this.hudB.bell.group.getWorldPosition(ap); ap.project(this.engine.ui.camera); this.engine.ripple([ap.x * 0.5 + 0.5, ap.y * 0.5 + 0.5], 1.2, 1);
     audio.play('clockwork', { vol: 0.6 }); audio.play('whoosh_heavy', { vol: 0.4, delay: 0.1 }); await (this.rift?.seal() || tweens.wait(0.4)); // the rift REVERSES: shards fly home, the cracks seal, time flows
-    cutIn({ title: 'Time Flows', sub: 'THE FOES ACT', kind: 'foe', small: true, hold: 0.3 }); }
+    }
     try { await this.battle.endTurn(); } finally { this.busy = false; } this.afterAction();
   }
   // THE RESULT: what time actually did, next to what the apple predicted (they match: the rules are deterministic)
@@ -432,8 +432,8 @@ export class BattleScene {
     await this.showBanner(chapterTitle(foes), note, kind === 'guardian' ? 'dread' : '', 0.9);
   }
   // a banner in big floating letters (Alagard 32), springing up mid-screen, then folding away
-  // a Persona cut-in: slanted ink / gold bands slam across, the title shoots in, a gold sub-tag snaps under it (persona.js)
-  async showBanner(title, sub = '', kind = '', hold = 0.7) { await cutIn({ title, sub, kind: kind || 'chapter', hold }); }
+  // a title in cast-gold letters that falls in, bounces on its weight and drops away (worldkit.js titleDrop)
+  async showBanner(title, sub = '', kind = '', hold = 0.7) { await titleDrop({ title, sub, kind: kind || 'chapter', hold }); }
   bark(who, text, life = 2.4, important = false) {
     if (!text) return; if (!important && (this.barks.some((b) => !b.note.dropped) || Math.random() < 0.45)) return; // spoken lines kept rare and short
     for (const o of this.barks) if (o.who === who) o.note.drop(); // one line per speaker
@@ -506,7 +506,7 @@ export class BattleScene {
       artifact(id) { S.wear?.trigger(id); if (!String(id).startsWith('law:')) { S.hudB.ping?.(id); audio.play('chime_soft', { vol: 0.35, minGap: 0.2 }); } },
       async battleStart(B) { S.syncHand(); for (const e of B.enemies) S.refreshEnemy(e); await S.chapterCard(B); await tweens.wait(0.25); const lead = B.enemies.find((e) => !e.def.isHead); if (lead) S.bark(lead, vpick(lead.def.barks.start), 2.6); await tweens.wait(0.8); S.bark('player', vpick(PLAYER_BARKS.start), 2.4); await S.tutorialHook('battleStart', B); },
       async playerTurn(B) { S.shotCam.release(2.2); S.syncHand(); for (const e of B.enemies) S.refreshEnemy(e); S.hudB.setTurn(B.turn);
-        if (!S.plain && !B.over) { S.rift?.crack(B.turn === 1); if (B.turn === 1) S.showBanner('Time Stops', 'PLAN · PREDICT · RING THE APPLE', 'player'); else cutIn({ title: `Turn ${roman(B.turn)}`, sub: 'TIME STANDS STILL', kind: 'player', small: true, hold: 0.35 }); } // time freezes: the frame cracks (big on the first turn)
+        if (!S.plain && !B.over) { S.rift?.crack(B.turn === 1); if (B.turn === 1) S.showBanner('Time Stops', 'plan, predict, then ring the apple', 'player'); } // time freezes: the world cracks like glass (a hard tear on the first turn)
         audio.play('clockwork', { vol: 0.35 }); if (B.player.hp < B.player.maxHp * 0.3) S.bark('player', vpick(PLAYER_BARKS.low)); await S.tutorialHook('playerTurn', B); },
       async drew(slots) { S.syncHand(); audio.play('card_slide', { vol: 0.8 }); for (let i = 0; i < Math.min(slots.length, 6); i++) audio.play('card_slide', { delay: i * 0.07, vol: 0.6 }); await tweens.wait(0.12); },
       async reshuffle() { audio.play('card_shuffle'); },
