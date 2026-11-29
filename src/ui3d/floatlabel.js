@@ -116,6 +116,18 @@ const ftTex = (c) => crispTex(c);
 const OLD_KIND = { ink: 'scrap', ivory: 'scrap', gold: 'brass', blood: 'wax', steel: 'iron', violet: 'leather' };
 export const plateKind = (k) => OLD_KIND[k] || k;
 const LIGHT = new Set(['scrap', 'brass']);
+/** aged parchment in pixel art: a mid-tone ground with fine grain, fibres, a few foxing spots and a darker worn (optionally
+ *  torn) edge; calm enough to letter on. Surf painter: agedParchment(S, x0, y0, w, h, { seed, torn, tone }) */
+export function agedParchment(S, x0, y0, w, h, { seed = 1, torn = 1, tone = 3 } = {}) {
+  const R = RAMP.parch; const hs = (x, y, s) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
+  const tear = (u, s) => (torn ? Math.floor(hs(Math.floor(u / 2), s, seed) * (torn + 1.4)) : 0);
+  const inM = (x, y) => x >= x0 && y >= y0 && x < x0 + w && y < y0 + h && x - x0 >= tear(y, 1) && x0 + w - 1 - x >= tear(y, 2) && y - y0 >= tear(x, 3) && y0 + h - 1 - y >= tear(x, 4);
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { if (!inM(x, y)) continue; let e = 9; for (let k = 1; k <= 3; k++) if (!inM(x - k, y) || !inM(x + k, y) || !inM(x, y - k) || !inM(x, y + k)) { e = k; break; }
+    const r = hs(x, y, seed); let t = tone + (r > 0.94 ? 1 : 0) - (r < 0.06 ? 1 : 0) + (Math.sin(x * 0.11 + seed) + Math.sin(y * 0.13 + x * 0.05) > 1.5 ? -1 : 0); if (e === 1) t = tone - 2; else if (e === 2) t = Math.min(t, tone - 1); S.set(x, y, R, t); }
+  for (let i = 0; i < (w * h) / 40; i++) { const x = x0 + Math.floor(hs(i, 1, seed) * w), y = y0 + Math.floor(hs(i, 2, seed) * h); const len = 2 + Math.floor(hs(i, 3, seed) * 3); for (let k = 0; k < len; k++) if (inM(x + k, y)) S.shift(x + k, y, hs(i, 4, seed) > 0.5 ? -1 : 1); } // fibres
+  for (let i = 0; i < Math.max(1, (w * h) / 1600); i++) { const cx = x0 + 2 + Math.floor(hs(i, 7, seed) * (w - 4)), cy = y0 + 2 + Math.floor(hs(i, 8, seed) * (h - 4)); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [-1, 0], [1, 1]]) if (inM(cx + dx, cy + dy) && hs(cx + dx, cy + dy, 9) > 0.3) S.shift(cx + dx, cy + dy, -1); } // foxing
+  return inM;
+}
 /** paint the pixel-art backing of a text plate into a hi-res context (layout px W x H) */
 export function paintBacking(g, W, H, kind = 'scrap', { seed = 7, shadow = false } = {}) {
   kind = plateKind(kind); const aw = Math.max(6, Math.round(W / 2)), ah = Math.max(5, Math.round(H / 2)); const S = new Surf(aw, ah);
@@ -123,7 +135,7 @@ export function paintBacking(g, W, H, kind = 'scrap', { seed = 7, shadow = false
   else if (kind === 'wax') { S.rect(0, 0, aw, ah, RAMP.wax, (x, y) => 2 + (((x * 7 + y * 13 + seed) % 11) === 0 ? 1 : 0) - (((x * 5 + y * 3 + seed) % 17) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -1 }); }
   else if (kind === 'iron') { S.rect(0, 0, aw, ah, RAMP.iron, (x, y) => 2 + (((x + y * 3 + seed) % 13) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -2 }); if (ah > 8) for (const [x, y] of [[1, 1], [aw - 4, 1], [1, ah - 4], [aw - 4, ah - 4]]) rivet(S, x, y, RAMP.iron); }
   else if (kind === 'leather') { leather(S, 0, 0, aw, ah, { seed, ramp: RAMP.amethyst, base: 2, stitch: ah > 7 ? 1 : 0 }); }
-  else { parchment(S, 0, 0, aw, ah, { seed, torn: Math.min(2, Math.floor(ah / 5)), tone: 3, age: 1 }); }
+  else { agedParchment(S, 0, 0, aw, ah, { seed, torn: Math.min(2, Math.floor(ah / 6)), tone: 3 }); }
   S.inkEdge('#1a0e0a'); const c = S.toCanvas();
   g.save(); g.imageSmoothingEnabled = false; if (shadow) { g.globalAlpha = 0.42; g.filter = 'brightness(0)'; } g.drawImage(c, 0, 0, W, H); g.restore();
 }

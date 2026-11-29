@@ -1,7 +1,7 @@
 // Deck overlay: a fan of physical cards you can browse (wheel to scroll). Pick mode for shop/lab/events.
 import * as THREE from 'three';
 import { FloatText } from '../ui3d/floatlabel.js';
-import { Backdrop, pushBack } from '../ui3d/worldkit.js';
+import { Backdrop, pushBack, lift } from '../ui3d/worldkit.js';
 import { cineText } from '../ui3d/cinetext.js';
 import { Card3D } from '../ui3d/cards3d.js';
 import { inspectCard } from '../ui3d/cardinspect.js';
@@ -17,10 +17,10 @@ export class DeckView {
     this.game = game; this.parent = parent; this.cards = cards; this.pick = pick; this.selected = [];
     this.group = new THREE.Group(); this.group.position.z = 10; this.group.scale.setScalar(28 / 40); this.views = []; this.scroll = new Spring(0, 10, 0.8); this.isOpen = false;
     const E = game.engine; this.W = E.uiW; this.H = E.uiH;
-    // (UI remake) the room darkens and the cards are dealt onto a tooled leather mat; the title in cast-gold letters drops in,
+    // (UI remake) the room darkens and the cards are dealt in; the title in cast-gold letters drops in,
     // the count inked on a parchment scrap
-    this.bd = new Backdrop({ dim: 0.82, mat: true }); this.bd.group.position.z = -1; this.group.add(this.bd.group);
-    const tt = pick ? pick.title : 'Your Deck'; this.titleG = cineText(tt, { height: tt.length > 18 ? 0.62 : 0.9, depth: 1.8, bevel: 0.22, style: 'gold', maxW: this.W * 1.3 }); this.group.add(this.titleG); this.titleS = new Spring(this.H + 4, 9, 0.32); this.titleS.target = this.H - 1.2; this.titleG.position.set(0, this.H + 4, 1);
+    this.bd = new Backdrop({ dim: 0.82 }); this.bd.group.position.z = -1; this.group.add(this.bd.group);
+    const tt = pick ? pick.title : 'Your Deck'; if (tt.length > 18) { this.titleT = new FloatText([[tt, '#24160c']], { font: 'head', plate: 'scrap', align: 'center' }); this.titleG = this.titleT.group; this.titleT.show(); } else this.titleG = cineText(tt, { height: 0.9, depth: 1.8, bevel: 0.22, style: 'gold', maxW: this.W * 1.3 }); this.group.add(this.titleG); /* (a long pick prompt is inked on a scrap: cast letters are costly) */ this.titleS = new Spring(this.H + 4, 9, 0.32); this.titleS.target = this.H - 1.2; this.titleG.position.set(0, this.H + 4, 1);
     this.title = { show() {}, update() {}, dispose() {} };
     this.count = new FloatText([[`${cards.length} card${cards.length === 1 ? '' : 's'}${pick ? '' : ' - click one to hold it'}`, '#24160c']], { font: 'body', plate: 'scrap', anchor: 'left' }); this.count.group.position.set(-this.W + 1.0, this.H - 1.3, 1.2); this.group.add(this.count.group);
     this.btns = [];
@@ -33,11 +33,11 @@ export class DeckView {
       if (!v.ok) v.front.color.setScalar(0.35);
       this.group.add(v.group); this.views.push(v);
     });
-    this.rows = Math.ceil(cards.length / cols);
+    this.rows = Math.ceil(cards.length / cols); lift(this.group, 60); // over the darkened room
     this.tipNote = null;
   }
   open() { this.parent.add(this.group); this.isOpen = true; audio.play('card_fan'); audio.play('transition_whoosh', { vol: 0.35, rate: 1.3 }); this.handler = this.game.input.push(this.inputHandler()); this.unback = pushBack(() => this.close(true)); setTimeout(() => { this.title.show(); }, 80); setTimeout(() => this.count.show(), 200); }
-  close(cancel = false) { if (!this.isOpen) return; this.isOpen = false; this.unback?.(); this.unback = null; this.parent.remove(this.group); this.title.dispose(); this.count.dispose(); this.bd.dispose(); for (const v of this.views) v.dispose?.(); this.game.input.remove(this.handler); audio.play('ui_back'); if (cancel && this.pick?.onCancel) this.pick.onCancel(); }
+  close(cancel = false) { if (!this.isOpen) return; this.isOpen = false; this.unback?.(); this.unback = null; this.parent.remove(this.group); this.title.dispose(); this.titleT?.dispose(); this.count.dispose(); this.bd.dispose(); for (const v of this.views) v.dispose?.(); this.game.input.remove(this.handler); audio.play('ui_back'); if (cancel && this.pick?.onCancel) this.pick.onCancel(); }
   done() { const sel = this.selected.map((v) => v.card); this.close(); this.pick?.onDone?.(sel); }
   ray(objs) { const r = new THREE.Raycaster(); r.setFromCamera(this.game.input.ndc, this.game.engine.ui.camera); return r.intersectObjects(objs, true); }
   inputHandler() {
@@ -64,7 +64,7 @@ export class DeckView {
     if (!this.isOpen) return; this.scroll.update(dt);
     for (const v of this.views) { const sel = this.selected.includes(v); v.target = { x: v.home.x, y: v.home.y + this.scroll.value, z: v.hover || sel ? 3 : 1, rz: sel ? 0.05 : 0, s: v.hover ? 0.95 : sel ? 0.82 : 0.72 }; v.tilt.x = sel ? -0.15 : 0; v.update(dt, t); }
     const cam = this.game.engine.ui.camera; const v = new THREE.Vector3(this.game.input.ndc.x, this.game.input.ndc.y, 0.5).unproject(cam).sub(cam.position).normalize(); const p = cam.position.clone().addScaledVector(v, (12 - cam.position.z) / v.z);
-    for (const b of this.btns) b.update(dt, p); this.count.update(dt); this.bd.update(dt); this.titleS.update(dt); this.titleG.position.y = this.titleS.value; this.titleG.rotation.z = (this.titleS.value - this.H + 1.2) * 0.015;
+    for (const b of this.btns) b.update(dt, p); this.count.update(dt); this.titleT?.update(dt); this.bd.update(dt); this.titleS.update(dt); this.titleG.position.y = this.titleS.value; this.titleG.rotation.z = (this.titleS.value - this.H + 1.2) * 0.015;
   }
 }
 export { cardTip };

@@ -14,8 +14,8 @@ import { BASICS, POWERS, KEYWORDS, describeCard, cardRarity, FORM_NAME, KIND_LAB
 import { computeMove, flatten, describeAttack } from '../game/combos.js';
 import { audio } from '../core/audio.js';
 import { uiRig, Surf, parchment, wrapText } from './craft.js';
-import { FloatText } from './floatlabel.js';
-import { Tag } from './worldkit.js';
+import { FloatText, agedParchment } from './floatlabel.js';
+import { Tag, lift } from './worldkit.js';
 import { Spring, Spring3 } from '../core/tween.js';
 import { pushBack } from './worldkit.js';
 
@@ -29,13 +29,13 @@ const KEYRX = /^(LAUNCH(ES)?|SELF:|EAT:|MERGE:|ZAP|BURN|HIT|BLOCK|Block|DRAW|Dra
 
 // ---------------------------------------------------------------- the book's leaves: aged mid-tone parchment, pixel art, crisp ink
 function parchCanvas(W, H, seed = 3) { // pixel-art parchment (craft.js painter at 1 texel per 6 canvas px), scaled up crisp
-  const S = new Surf(Math.round(W / 6), Math.round(H / 6)); parchment(S, 0, 0, S.w, S.h, { seed, torn: 0, tone: 3, age: 2 }); const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.toCanvas(), 0, 0, W, H); return c; }
+  const S = new Surf(Math.round(W / 5), Math.round(H / 5)); agedParchment(S, 0, 0, S.w, S.h, { seed, torn: 0, tone: 3 }); const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.toCanvas(), 0, 0, W, H); return c; }
 function pageTex(card, move) { // the folio's first page: its description inked large in Alagard (few words, high contrast)
   const W = 720, H = 1008; const c = parchCanvas(W, H, 5); const g = c.getContext('2d');
   const d = card.type === 'move' ? { title: move?.name || card.name, lines: [['SPELL', (describeAttack(move?.attack || {}) || []).slice(0, 2).join('. ')]], flavor: 'A permanent combination.' } : describeCard(card) || { title: card.id, lines: [], flavor: '' };
   g.textAlign = 'center'; g.fillStyle = '#1a0f08'; g.font = '72px Alagard'; let tw = g.measureText(d.title).width; if (tw > W - 80) g.font = `${Math.floor(72 * (W - 80) / tw)}px Alagard`; g.fillText(d.title, W / 2, 110); g.fillStyle = '#6e1410'; g.fillRect(W / 2 - 150, 132, 300, 5); g.fillRect(W / 2 - 110, 142, 220, 2);
-  let y = 220; g.textAlign = 'left'; for (const [lab, text] of d.lines.slice(0, 3)) { if (y > H - 160) break; g.font = '44px Alagard'; g.fillStyle = '#6e1410'; g.fillText(lab, 56, y); y += 56; g.font = '42px Alagard'; g.fillStyle = '#1a0f08'; const words = String(text).split(' '); let line = '';
-    for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > W - 112) { g.fillText(line, 56, y); y += 52; line = w; if (y > H - 150) break; } else line = t; } if (line && y <= H - 150) { g.fillText(line, 56, y); y += 52; } y += 26; }
+  let y = 230; g.textAlign = 'left'; for (const [lab, text] of d.lines.slice(0, 2)) { if (y > H - 170) break; g.font = '54px Alagard'; g.fillStyle = '#6e1410'; g.fillText(lab, 48, y); y += 66; g.font = '52px Alagard'; g.fillStyle = '#140a04'; const words = String(text).split(' '); let line = '';
+    for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > W - 96) { g.fillText(line, 48, y); y += 62; line = w; if (y > H - 160) break; } else line = t; } if (line && y <= H - 160) { g.fillText(line, 48, y); y += 62; } y += 30; }
   if (d.flavor) { g.font = '34px Alagard'; g.fillStyle = '#4a3018'; g.textAlign = 'center'; g.fillText('"' + d.flavor + '"', W / 2, H - 70, W - 80); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -57,7 +57,7 @@ export class CardInspect {
     this.form = v.form; const X = v.body.extra; this.cover = X.cover || null; this.pages = []; const heavy = this.form === 'grimoire' ? 6.5 : this.form === 'book' ? 7.5 : 10; v.pos = new Spring3(0, 0, 0, heavy, 0.5); // a book is heavy: it rises slower and overshoots
     if (this.cover) { const T = X.T, bt = X.bt; const pg = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W - 0.22, CARD_H - 0.28), new THREE.MeshLambertMaterial({ map: pageTex(card, this.move), emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0.0, toneMapped: false })); pg.material.emissiveMap = pg.material.map; pg.material.emissiveIntensity = 0.35;
       pg.position.set(0.04, 0, -T / 2 + (T - (this.form === 'grimoire' ? 0.16 : 0.1)) / 2 + 0.003); v.pivot.add(pg); this.firstPage = pg;
-      for (let i = 0; i < 3; i++) { const hinge = new THREE.Group(); hinge.position.set(-CARD_W / 2 + 0.08, 0, pg.position.z + 0.004 + i * 0.003); const m = cardFaceMat(blankPage(), { paper: true, back: blankPage(), age: 0 }); m.uniforms.size.value.set((CARD_W - 0.26) * 2, CARD_H - 0.3); const pl = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W - 0.26, CARD_H - 0.3, 8, 4).translate((CARD_W - 0.26) / 2, 0, 0), m); hinge.add(pl); v.pivot.add(hinge); pl.renderOrder = 55; this.pages.push({ hinge, m, sp: new Spring(0, 6 + i, 0.42) }); }
+      for (let i = 0; i < 0; i++) { const hinge = new THREE.Group(); hinge.position.set(-CARD_W / 2 + 0.08, 0, pg.position.z + 0.004 + i * 0.003); const m = cardFaceMat(blankPage(), { paper: true, back: blankPage(), age: 0 }); m.uniforms.size.value.set((CARD_W - 0.26) * 2, CARD_H - 0.3); const pl = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W - 0.26, CARD_H - 0.3, 8, 4).translate((CARD_W - 0.26) / 2, 0, 0), m); hinge.add(pl); v.pivot.add(hinge); pl.renderOrder = 55; this.pages.push({ hinge, m, sp: new Spring(0, 6 + i, 0.42) }); }
       // the frontispiece: the card's living picture pasted inside the front cover, under a gilt rule, its name on a parchment label
       const px = this.E.quality === 'low' ? 448 : 704; try { this.big = new BigPicture(card, this.move, px, px); } catch (e) { console.warn('inspect scene', e); this.big = null; }
       const cv = X.cv; const fr = new THREE.Group(); fr.position.set(0, 0.42, -bt - 0.006); fr.rotation.y = Math.PI; cv.add(fr); this.front = fr;
@@ -77,11 +77,11 @@ export class CardInspect {
     const W = this.W, H = this.H, card = this.card, isPower = card.type === 'power', isMove = card.type === 'move'; const def = isPower ? POWERS[card.id] : BASICS[card.id];
     let lines = []; if (isPower) lines = (card.up > 0 ? def.upText : def.text) || []; else if (isMove) lines = describeAttack(this.move?.attack || {}).slice(0, 3); else lines = cardRules(def, card.up > 0);
     const text = [...lines].join(' '); const kws = Object.keys(KEYWORDS).filter((k) => new RegExp(`(^|[^A-Za-z])${k.replace(/[{}]/g, '\\$&')}`, 'i').test(text)); const seen = new Set(); const items = [];
-    for (const k of kws) { const [name, tip] = KEYWORDS[k]; if (seen.has(name) || items.length >= 3) continue; seen.add(name); items.push([[[name, '#6e1410']], ...wrapText(tip, 'body', 220).map((l) => [[l, '#24160c']])]); }
-    const flav = isMove ? 'A permanent combination.' : def?.flavor; if (flav) items.push(wrapText(`"${flav}"`, 'body', 220).map((l) => [[l, '#4a3018']]));
+    for (const k of kws) { const [name, tip] = KEYWORDS[k]; if (seen.has(name) || items.length >= 3) continue; seen.add(name); items.push([[[name.toUpperCase(), '#560a08']], ...wrapText(tip, 'head', 250).map((l) => [[l, '#1e120a']])]); }
+    const flav = isMove ? 'A permanent combination.' : def?.flavor; if (flav) items.push(wrapText(`"${flav}"`, 'body', 240).map((l) => [[l, '#3a2412']]));
     const x = this.cover ? W - 5.2 : W * 0.32; let y = H - 2.2;
-    items.forEach((L, i) => { const T = new FloatText(L, { font: 'body', fonts: L.map((_, j) => (j === 0 && i < items.length - (flav ? 1 : 0) ? 'head' : 'body')), plate: 'scrap', align: 'left', seed: i * 13 + 5 }); this.root.add(T.group); y -= T.h / 2; T.group.position.set(x + (i % 2 ? 0.25 : -0.15), y, 1); y -= T.h / 2 + 0.25; this.words.push({ T, delay: 0.45 + i * 0.12 }); });
-    const hint = new FloatText([['Esc, click or Back to close', '#4a3018']], { font: 'tiny', plate: 'scrap' }); this.root.add(hint.group); hint.group.position.set(-W + 3.2, -H + 0.8, 1); this.words.push({ T: hint, delay: 0.9 });
+    items.forEach((L, i) => { const kw = i < items.length - (flav ? 1 : 0); const T = new FloatText(L, { font: 'body', fonts: L.map(() => (kw ? 'head' : 'body')), plate: 'scrap', align: 'left', seed: i * 13 + 5 }); this.root.add(T.group); lift(T.group, 70); y -= T.h / 2; T.group.position.set(Math.min(x + (i % 2 ? 0.25 : -0.15), W - T.w / 2 - 0.35), y, 1); y -= T.h / 2 + 0.25; this.words.push({ T, delay: 0.45 + i * 0.12 }); });
+    const hint = new FloatText([['Esc, click or Back to close', '#3a2412']], { font: 'body', plate: 'scrap', anchor: 'left' }); this.root.add(hint.group); lift(hint.group, 70); hint.group.position.set(-W + 0.6, -H + 0.8, 1); this.words.push({ T: hint, delay: 0.9 });
   }
   input() {
     const S = this;

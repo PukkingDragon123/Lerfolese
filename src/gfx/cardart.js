@@ -150,8 +150,8 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   c.userData = { form, U };
   if (keep) faceCache.set(key, c); if (faceCache.size > 160) faceCache.delete(faceCache.keys().next().value); return c;
 }
-function pixelate(c, U) { const w = Math.round(c.width / U), h = Math.round(c.height / U); const t = document.createElement('canvas'); t.width = w; t.height = h; const tg = t.getContext('2d'); tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'medium'; tg.drawImage(c, 0, 0, w, h);
-  const d = tg.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { const x = (i >> 2) % w, y = ((i >> 2) / w) | 0; const n = ((x * 7 + y * 13) % 5 - 2) * 2.2; for (let k = 0; k < 3; k++) a[i + k] = Math.max(0, Math.min(255, Math.round((a[i + k] + n) / 6) * 6)); a[i + 3] = a[i + 3] < 128 ? 0 : 255; } tg.putImageData(d, 0, 0); // a few quantised tones, a fixed grain, hard alpha
+function pixelate(c, U) { // down to the art grid (box-filtered), back up with nearest: real texels, no CPU read-back (getImageData stalls GPU canvases)
+  const w = Math.round(c.width / U), h = Math.round(c.height / U); const t = document.createElement('canvas'); t.width = w; t.height = h; const tg = t.getContext('2d'); tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'medium'; tg.drawImage(c, 0, 0, w, h);
   const g = c.getContext('2d'); g.save(); g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = false; g.drawImage(t, 0, 0, c.width, c.height); g.restore(); }
 function splitLine(g, l, px, max) { const words = String(l).split(' '); const out = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ruleW(g, t, px) > max && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); return out; }
 const isIcon = (t) => /^\{[a-z]+\}$/.test(t) && ICONS[t.slice(1, -1)];

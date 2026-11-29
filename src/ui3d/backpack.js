@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { Surf, RAMP, pxTex, leather, rivet, frontMat, sideMat, plainMat, slab, inkHull, Body } from './craft.js';
 import { FloatText } from './floatlabel.js';
-import { Tag, ScrapTip, Backdrop, pushBack, ease, seg } from './worldkit.js';
+import { Tag, ScrapTip, Backdrop, pushBack, ease, seg, lift } from './worldkit.js';
 import { cineText } from './cinetext.js';
 import { PlateButton } from './instruments.js';
 import { CurioDisplay, rarityOf, RARITY } from '../models/items3d.js';
@@ -43,7 +43,7 @@ function buckle(parent, x, y, z) { // a brass frame buckle with its prong
 
 export class Backpack extends Body {
   constructor() {
-    super(); this.tiltK = 0.08; this.hoverLift = 0.35; const M = mats(); const p = this.pivot;
+    super(); this.tiltK = 0.08; this.hoverLift = 0.35; const M = mats(); const p = (this.model = new THREE.Group()); this.pivot.add(p); p.rotation.set(0.16, -0.62, 0.04); // seen three-quarter: its depth, side straps and bedroll read
     this.body = mk(slab(1.8, 2.0, 0.85, { cut: 0.24, bevel: 0.08 }), [M.body, M.side], p, 0, 0, 0, 0.035);
     for (const s of [-1, 1]) { const st = mk(slab(0.16, 1.7, 0.07, { cut: 0.04, bevel: 0.02 }), [M.strap, M.sideDark], p, s * 0.93, -0.05, -0.18, 0.02); st.rotation.z = s * 0.07; } // the shoulder straps at its sides
     this.pocket = mk(slab(1.3, 0.78, 0.3, { cut: 0.14, bevel: 0.05 }), [M.pocket, M.side], p, 0, -0.5, 0.52, 0.025);
@@ -86,23 +86,23 @@ export class SpoilsView {
   open() {
     if (OPEN) return OPEN; OPEN = this; const E = this.E, W = E.uiW, H = E.uiH; const z = 12, k = (40 - z) / 40;
     this.root = new THREE.Group(); this.root.name = 'spoils'; this.root.position.z = z; this.root.scale.setScalar(k); E.ui.scene.add(this.root);
-    this.back = new Backdrop({ dim: 0.78, mat: true }); this.back.group.position.z = -2; this.root.add(this.back.group); // the bag is emptied onto a tooled leather mat
+    this.back = new Backdrop({ dim: 0.8 }); this.back.group.position.z = -2; this.root.add(this.back.group); // the bag is emptied onto a tooled leather mat
     const n = this.items.length; this.title = cineText('Spoils', { height: 1.0, depth: 1.8, bevel: 0.22, style: 'gold' }); this.root.add(this.title); this.titleY = H - 1.35; this.titleS = new Spring(H + 3, 10, 0.35); this.title.position.set(-W + 1.2 + (this.title.userData.size?.[0] || 4) / 2, H + 3, 0.5);
     this.sub = new FloatText([[`${n} curio${n === 1 ? '' : 's'} carried - ${this.gold} gold`, '#24160c']], { font: 'body', plate: 'scrap', align: 'left', anchor: 'left' }); this.root.add(this.sub.group); this.sub.group.position.set(-W + 1.3, H - 2.55, 0.6);
     this.hint = new FloatText([['click, Esc or Back to close', '#24160c']], { font: 'tiny', plate: 'scrap', anchor: 'right' }); this.root.add(this.hint.group); this.hint.group.position.set(W - 0.6, -H + 0.7, 0.5);
     this.closeB = new PlateButton('Close', () => this.close(), { w: 2.6, h: 0.9, color: 'red' }); this.closeB.group.position.set(W - 2.2, H - 1.3, 0.6); this.root.add(this.closeB.group);
     // the curios on slanted plates, a grid that cascades in from the right
-    const cols = Math.max(1, Math.min(n, Math.floor((W * 2 - 2) / 3.5), 6)); const rows = Math.ceil(n / cols); const sx = 3.5, sy = Math.min(3.6, (H * 2 - 5.2) / Math.max(1, rows));
+    const cols = Math.max(1, Math.min(n, Math.floor((W * 2 - 2) / 3.8), 6)); const rows = Math.ceil(n / cols); const sx = 3.8, sy = Math.min(4.0, (H * 2 - 5.6) / Math.max(1, rows)); const top = Math.min(H - 4.4, ((rows - 1) * sy) / 2 + 0.6);
     this.tiles = this.items.map((id, i) => {
-      const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols); const x = (c - (inRow - 1) / 2) * sx + r * 0.35, y = H - 4.6 - r * sy;
+      const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols); const x = (c - (inRow - 1) / 2) * sx, y = top - r * sy;
       const g = new THREE.Group(); g.position.set(x, y, 0.4); this.root.add(g);
       const rar = rarityOf(id); const plate = new Tag({ w: 3.0, h: 0.6, kind: 'brass', depth: 0.08, shape: 'notch', seed: i * 7 + 1 }); plate.group.position.set(0, -1.05, 0); g.add(plate.group); plate.enter(0.12 + i * 0.06);
       const nm = (ITEMS[id]?.name || id).toUpperCase(); plate.paint((S) => { for (let x = 3; x < S.w - 3; x++) S.set(x, S.h - 2, RAMP.gold, RAR_STEP[rar] ?? 2); }, (T) => T.letter(nm, 0, 0.03, 0.2));
-      const d = new CurioDisplay(id, { size: 1.45, pedestal: false }); d.group.position.y = -0.45; d.group.rotation.x = 0.28; g.add(d.group); d.hit.userData.spoil = i;
+      const d = new CurioDisplay(id, { size: 1.9, pedestal: false }); d.group.position.y = -0.55; d.group.rotation.x = 0.28; g.add(d.group); d.hit.userData.spoil = i;
       const s = new Spring(0, 13, 0.5); return { id, g, plate, d, s, x, y, delay: 0.1 + i * 0.05, hover: false, rar };
     });
     if (!n) { this.empty = new FloatText([['The pack is empty: curios come from the foes you fell.', '#24160c']], { font: 'body', plate: 'scrap', align: 'center' }); this.root.add(this.empty.group); this.empty.group.position.set(0, 0.5, 0.5); }
-    this.tip = new ScrapTip({ maxW: 13 });
+    this.tip = new ScrapTip({ maxW: 13 }); lift(this.root, 60); // drawn over the darkened room
     this.handler = this.game.input.push(this.input()); this.unback = pushBack(() => this.close()); this.E.add(this);
     audio.play('pouch_jingle', { vol: 0.5 }); audio.play('book_open', { vol: 0.35, delay: 0.06 }); this.titleS.target = this.titleY; audio.play('metal_clang', { vol: 0.25, delay: 0.25, rate: 0.8 }); setTimeout(() => { this.sub.show(); this.hint.show(); }, 260); setTimeout(() => this.empty?.show(), 220);
     return this;
@@ -120,7 +120,7 @@ export class SpoilsView {
   close() { if (this.closing) return; this.closing = true; this.ct = 0; this.tip.hide(); this.back.leave(); for (const T of this.tiles) T.plate.leave(); this.titleS.target = H_OUT; for (const X of [this.sub, this.hint, this.empty]) X?.hide(); audio.play('ui_back', { vol: 0.5 }); audio.play('whoosh_soft', { vol: 0.4 }); this.unback?.(); this.unback = null; }
   update(dt) {
     const d = Math.min(dt, 0.05); this.t += d; this.back.update(d); const W = this.E.uiW;
-    for (const T of this.tiles) { const u = ease.back(seg(this.t, T.delay, T.delay + 0.3), 1.4); const out = this.closing ? ease.in(seg(this.ct, 0, 0.22)) : 0; T.g.position.x = T.x + (1 - u) * W * 1.4 - out * W * 2; T.s.target = T.hover ? 1.18 : 1; T.s.update(d); T.d.group.scale.setScalar(Math.max(0.001, u * T.s.value)); T.d.update(d, this.t, T.hover); T.plate.hover = T.hover; T.plate.update(d); }
+    for (const T of this.tiles) { T.ent ||= new Spring(1, 8, 0.42); if (this.t > T.delay) T.ent.target = this.closing ? -1.6 : 0; T.ent.update(d); const u = Math.max(0, 1 - Math.abs(T.ent.value)); T.g.position.x = T.x; T.g.position.y = T.y + T.ent.value * 6; /* each curio drops in on a spring (and is tossed up and out on close) */ T.s.target = T.hover ? 1.18 : 1; T.s.update(d); T.d.group.scale.setScalar(Math.max(0.001, u * T.s.value)); T.d.update(d, this.t, T.hover); T.plate.hover = T.hover; T.plate.update(d); }
     const p = this.game.input.ndc; this.closeB.update(d, new THREE.Vector3(p.x * W, p.y * this.E.uiH, 2)); for (const X of [this.sub, this.hint, this.empty]) X?.update(d); this.tip.update(d); this.titleS.update(d); this.title.position.y = this.titleS.value; this.title.rotation.z = (this.titleS.value - this.titleY) * 0.02;
     if (this.closing) { this.ct += d; if (this.ct > 0.3) this.dispose(); }
   }

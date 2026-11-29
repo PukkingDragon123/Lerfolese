@@ -11,7 +11,7 @@
 //   Backdrop    an overlay's ground: the room darkens and (mat) a tooled leather mat is laid down for things to rest on
 //   pushBack()  the browser / Android Back button closes the top overlay
 import * as THREE from 'three';
-import { FloatText, uiTexel } from './floatlabel.js';
+import { FloatText, uiTexel, agedParchment } from './floatlabel.js';
 import { Surf, RAMP, wood, brass, leather, parchment, rivet, slab, sideMat, inkHull, measure, wrapText } from './craft.js';
 import { cineText } from './cinetext.js';
 import { Spring, tweens } from '../core/tween.js';
@@ -22,6 +22,8 @@ const eng = () => window.__game?.engine;
 export const ease = { out: (t) => 1 - Math.pow(1 - t, 3), in: (t) => t * t * t };
 export const seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** draw a group's transparent parts above a darkened room (keeps their own order: shadow < backing < letters) */
+export const lift = (obj, base = 80) => obj.traverse((o) => { if (o.isMesh && o.renderOrder < 40) o.renderOrder = base + Math.max(0, o.renderOrder - 17); });
 const GLYPH = { '·': '-', '→': '-', '×': 'x', '—': '-', '–': '-', '’': "'", '“': '"', '”': '"', '…': '...' };
 const fixG = (s) => String(s).replace(/[·→×—–’“”…]/g, (c) => GLYPH[c]);
 
@@ -64,7 +66,7 @@ export class Tag {
     else if (k === 'wax') { S.rect(0, 0, A, B, RAMP.wax, (x, y) => 2 + (((x * 7 + y * 13 + sd) % 11) === 0 ? 1 : 0) - (((x * 5 + y * 3 + sd) % 17) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -1 }); }
     else if (k === 'leather') leather(S, 0, 0, A, B, { seed: sd, ramp: RAMP.leather, base: 2, stitch: B >= 10 ? 2 : 1 });
     else if (k === 'walnut') { wood(S, 0, 0, A, B, RAMP.walnut, { seed: sd, base: 2, knots: 1, quiet: true }); S.bevel(null, { lit: 2, dark: -2 }); }
-    else parchment(S, 0, 0, A, B, { seed: sd, torn: 0, tone: 3, age: 1 });
+    else agedParchment(S, 0, 0, A, B, { seed: sd, torn: 0, tone: 3 });
     pix?.(S, this); const g = this.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); g.imageSmoothingEnabled = false; g.drawImage(S.toCanvas(), 0, 0, this.cv.width, this.cv.height);
     this._g = g; text?.(this); this._g = null; this.tex.needsUpdate = true;
   }
@@ -109,7 +111,7 @@ export class ScrapTip {
     const maxW = Math.round((o.maxW || this.opts.maxW || 12) * 15); const panels = (o.panels || [lines]).slice(0, 4).map((p) => wrapPanel(p, maxW)).filter((p) => p.length);
     if (!panels.length) return this.hide(); const key = JSON.stringify(panels); const fresh = key !== this._key || !this.on;
     while (this.T.length < panels.length) { const T = new FloatText(null, { font: 'body', plate: 'scrap', align: 'left', depth: 0.05, lineGap: 2, seed: this.T.length * 17 + 3 }); this.group.add(T.group); this.T.push(T); }
-    panels.forEach((p, i) => this.T[i].set(p, { fonts: p.map((_, j) => (j === 0 && p.length > 1 ? 'head' : 'body')) }));
+    panels.forEach((p, i) => { this.T[i].set(p, { fonts: p.map((_, j) => (j === 0 && p.length > 1 ? 'head' : 'body')) }); lift(this.T[i].group, 80); });
     const used = this.T.slice(0, panels.length); const gap = 0.08; const totalH = used.reduce((k, T) => k + T.h + gap, -gap); const wMax = Math.max(...used.map((T) => T.w));
     const EW = this.E?.uiW ?? 20, EH = this.E?.uiH ?? 11; const cx = clamp(x, -EW + wMax / 2 + 0.25, EW - wMax / 2 - 0.25); let top = clamp(y + totalH / 2, -EH + totalH + 0.25, EH - 0.25);
     used.forEach((T, i) => { T.place(cx + (i % 2 ? 0.12 : -0.08), top - T.h / 2, z + i * 0.06); top -= T.h + gap; if (fresh) { T.hide(); this.q[i] = 0.02 + i * 0.07; } else this.q[i] = -1; });
@@ -131,7 +133,10 @@ export function titleDrop({ title, sub = '', kind = 'chapter', hold = 0.8, y = n
   const E = eng(); if (!E) return Promise.resolve(); CUR?.kill();
   const W = E.uiW, H = E.uiH; const z = 14, kz = (40 - z) / 40; const root = new THREE.Group(); root.name = 'title-drop'; root.scale.setScalar(kz); E.ui.scene.add(root);
   const style = kind === 'defeat' || kind === 'dread' || kind === 'foe' ? 'bronze' : kind === 'arc' ? 'silver' : 'gold'; const long = String(title).length > 18;
-  const T = cineText(fixG(title), { height: long ? 0.8 : 1.15, depth: 1.8, bevel: 0.22, style, maxW: W * 1.6 }); root.add(T); T.traverse((o) => { if (o.isMesh) { o.renderOrder = 60; } });
+  // short titles are cast as real 3D letters; a long chapter line is inked on a hung parchment banner instead (casting a long
+  // string's bevelled glyph geometry is too slow for a phone / software GL at battle start)
+  let T, FT = null; if (long) { FT = new FloatText([[fixG(title), '#24160c']], { font: String(title).length > 34 ? 'head' : 'title', plate: 'scrap', align: 'center', seed: 11 }); if (FT.w > W * 1.8) FT.set([[fixG(title), '#24160c']], { font: 'head' }); T = FT.group; T.userData.size = [FT.w, FT.h]; FT.show(); }
+  else T = cineText(fixG(title), { height: 1.15, depth: 1.8, bevel: 0.22, style, maxW: W * 1.6 }); root.add(T); T.traverse((o) => { if (o.isMesh) { o.renderOrder = 60; } });
   const U = sub ? new FloatText([[fixG(sub), '#24160c']], { font: 'tiny', plate: 'scrap', align: 'center' }) : null; if (U) root.add(U.group);
   const y0 = (y ?? H * 0.32); const th = T.userData.size?.[1] || 1; let py = H + 3, vy = 0, rz = (Math.random() - 0.5) * 0.3, vr = 0, t = 0, landed = 0, falling = false; let res; const done = new Promise((r) => (res = r));
   const sp = new Spring(1, 9, 0.3); audio.play('whoosh_soft', { vol: 0.35, rate: 0.8 });
@@ -140,9 +145,9 @@ export function titleDrop({ title, sub = '', kind = 'chapter', hold = 0.8, y = n
     else { vy -= 40 * dt; py += vy * dt; vr += dt * 0.6 * Math.sign(rz || 1); if (py < -H - 4) kill(); }
     vr += -rz * 30 * dt - vr * 4 * dt; rz += vr * dt; sp.update(dt);
     root.position.set(0, py * kz, z); root.rotation.z = rz; const Us = T.userData.U; if (Us?.uSweep) Us.uSweep.value = -2.2 + ((t * 0.7) % 1.6) * 2.8; if (Us?.uShine) Us.uShine.value = 0.5;
-    if (U) { U.group.position.set(0.4, -th * 0.5 - 0.5, 0.3); U.update(dt); if (falling) U.hide(); }
+    if (U) { U.group.position.set(0.4, -th * 0.5 - 0.5, 0.3); U.update(dt); if (falling) U.hide(); } FT?.update(dt);
   } };
-  const kill = () => { E.remove(up); root.parent?.remove(root); T.traverse((o) => { if (o.isMesh && !o.geometry?.userData?.shared) { /* cached geometry is shared */ } }); U?.dispose(); if (CUR?.kill === kill) CUR = null; res(); };
+  const kill = () => { E.remove(up); root.parent?.remove(root); T.traverse((o) => { if (o.isMesh && !o.geometry?.userData?.shared) { /* cached geometry is shared */ } }); U?.dispose(); FT?.dispose(); if (CUR?.kill === kill) CUR = null; res(); };
   E.add(up); CUR = { kill }; return done;
 }
 
@@ -206,7 +211,7 @@ export class TimeRift {
 export class Backdrop {
   constructor({ dim = 0.8, mat = false } = {}) {
     const E = eng(); this.E = E; const W = E?.uiW ?? 20, H = E?.uiH ?? 11; this.group = new THREE.Group(); this.group.name = 'backdrop'; this.t = 0; this.on = true; this.dim = dim;
-    this.dimM = new THREE.Mesh(new THREE.PlaneGeometry(W * 5, H * 5), new THREE.MeshBasicMaterial({ color: 0x0a0608, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.dimM.renderOrder = -5; this.group.add(this.dimM);
+    this.dimM = new THREE.Mesh(new THREE.PlaneGeometry(W * 5, H * 5), new THREE.MeshBasicMaterial({ color: 0x0a0608, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.dimM.renderOrder = 45; /* over the HUD's own text; the overlay's text draws above it */ this.group.add(this.dimM);
     if (mat) { // a tooled leather mat (gilt fillets, brass corner studs), dropped onto the table with a thump
       this.mat = new Tag({ w: Math.min(W * 1.8, 26), h: Math.min(H * 1.45, 15), kind: 'leather', depth: 0.1 }); this.mat.paint((S) => { const A = S.w, B = S.h; for (const o of [5, 7]) { for (let x = o; x < A - o; x++) { S.set(x, o, RAMP.gold, 4); S.set(x, B - 1 - o, RAMP.gold, 2); } for (let y = o; y < B - o; y++) { S.set(o, y, RAMP.gold, 3); S.set(A - 1 - o, y, RAMP.gold, 2); } } for (const [x, y] of [[2, 2], [A - 5, 2], [2, B - 5], [A - 5, B - 5]]) rivet(S, x, y, RAMP.gold); });
       this.mat.group.position.z = -0.4; this.mat.group.rotation.x = -0.05; this.group.add(this.mat.group); this.mat.enter(0.02); audio.play('book_close', { vol: 0.3, delay: 0.16 });

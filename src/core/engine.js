@@ -109,7 +109,8 @@ const GradeShader = {
       float hs = fract(sin(dot(vec2(mod(si, N), ri), vec2(12.99, 78.23)) + uRiftS) * 43758.55); float hs2 = fract(hs * 7.31 + 0.17);
       rIn = (1.0 - smoothstep(uRift * 1.5 - 0.04, uRift * 1.5, rr)) * smoothstep(0.012, 0.05, rr);
       float dr = (step(0.5, fract(hs * 3.7)) > 0.5 && rr < 0.42) ? min(rf, 1.0 - rf) * (rp * 9.0 + 1.0) / 18.9 : 1.0; float dd = min(de, dr);
-      rLine = (1.0 - smoothstep(0.0008, 0.0024, dd)) * rIn; rGlow = exp(-dd * 80.0) * rIn * (0.5 + 0.5 * hs); rFac = (hs - 0.5) * rIn;
+      float far = 1.0 - 0.7 * smoothstep(0.25, 1.1, rr); // the tear is brightest near the impact, fainter as it runs out
+      rLine = (1.0 - smoothstep(0.0006, 0.0006 + 0.0018 * far, dd)) * rIn * far; rGlow = exp(-dd * 80.0) * rIn * (0.5 + 0.5 * hs) * far; rFac = (hs - 0.5) * rIn;
       uv0 += (vec2(hs, hs2) - 0.5) * 0.011 * uRiftK * rIn;
     }
     vec3 col; col.r = texture2D(tDiffuse, uv0 + off).r; col.g = texture2D(tDiffuse, uv0).g; col.b = texture2D(tDiffuse, uv0 - off).b; col += vec3(1.0, 0.86, 0.5) * ring * 0.12;

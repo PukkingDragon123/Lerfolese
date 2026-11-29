@@ -302,7 +302,7 @@ export class BattleScene {
       },
       longpress() { // touch: hold a merged card to split it (the desktop long click); hold anything else to read its tooltip (shown on touch-down)
         if (S.done) return; const s = S.hand.pick(S.rayUI(S.cardMeshes())); if (s && s.slot.cards.length > 1 && S.battle.phase === 'player' && !S.busy) { S.battle.split(s.uid); S.syncHand(); audio.play('paper_rustle'); return true; }
-        if (s) { S.inspectSlot(s); return true; } // touch: hold a card to see it
+        if (s) { if (S.hand.hover !== s) { S.hand.hover = s; S.hand.layout(); } S.showCardTip(s); return true; } // touch: hold a card to peek (it rises, its keyword scraps drop in); a TAP holds it up (inspect)
         const h = S.held?.pick(); if (h) { S._heldTip = null; S.showHeldTip(h); return true; } },
       key(e) { if (S.done) return; if (e.code === 'Space' || e.code === 'Enter') S.endTurn(); },
     };
