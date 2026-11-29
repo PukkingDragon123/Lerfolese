@@ -203,7 +203,7 @@
     "string_pluck": {
       "files": [
         "sfx/string_pluck_1.mp3",
-        "sfx/string_pluck_2.mp3",
+        "sfx/bottle_clink_1.mp3",
         "sfx/string_pluck_3.mp3",
         "sfx/string_pluck_4.mp3"
       ],
@@ -528,7 +528,7 @@
     "hiccup": {
       "files": [
         "sfx/hiccup_1.mp3",
-        "sfx/hiccup_2.mp3"
+        "sfx/card_pick_3.mp3"
       ],
       "vol": 0.45
     },
@@ -666,13 +666,13 @@
     },
     "sting_victory": {
       "files": [
-        "sfx/sting_victory_1.mp3"
+        "music/sting_victory.mp3"
       ],
       "vol": 0.6
     },
     "sting_defeat": {
       "files": [
-        "sfx/sting_defeat_1.mp3"
+        "music/sting_defeat.mp3"
       ],
       "vol": 0.6
     },
