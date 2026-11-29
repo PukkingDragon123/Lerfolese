@@ -75,6 +75,7 @@
 - MAP: 100x better.
 - LOADING: the apple sits IN THE GARDEN (not space), shows loading PERCENT, worms are PHYSICAL, the apple just ROTS (does not grow into a tree).
 - FEEDBACK on cards pass (user rated 3/10, 2026-11-29): UI was weirdly WHITE (no bright white/ivory slabs), models ugly (books/paper need real structure), not physics-based enough, wants SHATTERING (world/time cracks), NO modern/clean UI, NO Persona. ALL UI textures and 3D UI models must be PIXEL ART. Text must be READABLE (high-res, high contrast, sane minimum size; "smaller" = less chrome, never illegible).
+- CARDS (user, newest): the card objects must look far more MAGICAL and BEAUTIFUL (enchanted paper/book/grimoire: gilt light, living glowing script, fine pixel motes, rich illuminated borders, real book structure) while keeping pixel-art textures, ink outlines and readable text.
 
 ## Workflow
 - ASK THE USER FIRST (short question with options) before any big or ambiguous change or before launching agents; the user pays for every token.
