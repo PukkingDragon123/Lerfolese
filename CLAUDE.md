@@ -30,7 +30,7 @@
 - Combat like Slay the Spire: BLOCK is central, enemies hit hard with telegraphed intents, and it is a LOT HARDER. Map board figurines show exactly the enemies of each node's pre-rolled encounter.
 - CARD INFO (newest): cards show full clear info like Slay the Spire (type, exact live numbers green/red with modifiers, highlighted keywords + tooltips), big and high-res.
 - SPELLS (newest): NO 2D pixel-art 'Isaac doing the attack' vignette. Merging = mixing an EQUATION; the result is a complete SPELL CARD (distinct gilded arcane frame, name, equation, stats) whose art is an ANIMATED live 3D scene of Isaac performing that attack. Gameplay must be clear, deterministic and feel like a real experiment (set up, predict, run); many more enemies.
-- CARDS (newest): NO card rewards. You get new cards only by MERGING (discoveries) and from EVENTS.
+- CARDS: card picks are BACK (see Remake direction): pick 1 of 3 or skip after fights; merging stays as the discovery/spell layer.
 - The APPLE has a lot of FRICTION and builds HEAT (a core mechanic: heat glows/smokes on the apple and changes its moves).
 - Roguelike depth stays: synergies/anti-synergies, multipliers, odds, discovery picks, enemy loot only, hard difficulty.
 
@@ -46,7 +46,7 @@
 - NEVER circle/round-blob shapes in any effect or transition (reads as AI). Clouds = painterly sculpted cumulus (flat bases, billowing tops, crisp lit edges, wisps).
 - Do NOT show the game name on screen (tab title and credits only). No cloud UI or cloud text. Very little floating text; what text there is must feel cool and polished.
 - TRANSITIONS: never the blank ink wipe; use a billowing CLOUD transition (default) and a swirling MAGIC GALAXY transition (menu/run, prologue/god, death, hall).
-- LOADING: the apple time-lapse in pixel-art space (must replace the old DOM boot screen entirely), with much better rot particles.
+- LOADING: see Remake direction (apple rots in the garden, physical worms, percent).
 - SOUND: 8-bit / chiptune from FREE licence-checked packs (OpenGameArt, Kenney etc.), credited; never self-generated.
 - CLOTH everywhere: real stitched/fibre pixel textures and cloth physics (spring-simulated hems, capes, sleeves).
 - Voices (Web Speech) and narrator stay; dialogue as 3D floating text.
@@ -62,6 +62,18 @@
 - Loading: has sound; the apple floats with space physics, click to push it; procedural feel.
 - Lots more motion blur. Tutorial camera never turns away from the garden. Tutorial apple 'gold spinning machine' effect becomes cool magic-force science particles.
 - Must not bug; MOBILE supported (touch, layout, performance).
+
+## Remake direction (user, 2026-11, NEWEST - wins over everything above)
+- UI: remake EVERY piece of UI. PERSONA-style MOTION (snappy angular transitions, slanted panels, bold cut-ins, dynamic camera punches) but OUR look (Greek gold/ivory/ink palette, old-book cards). Text SMALLER, sharp Alagard.
+- CARD INSPECT: clicking a card = zoom-in/open transition; you HOLD the item (the physical card) and see the full 3D scene of its power, with floating text explaining the ability.
+- BATTLE START: a crack / time-rift, time stops. Pressing the golden apple to resume reverses it (time comes back).
+- BACKPACK: your bag is a backpack; click it to see your spoils (items/loot).
+- CARDS REMAKE: rarity = physical form: common = a sheet of PAPER, uncommon = a BOOK, rare = a GRIMOIRE; detailed 3D models. Card art is a full, beautiful, ANIMATED 3D scene (living moving pictures), all visuals remade.
+- GAMEPLAY: clear loop; real BUILD choices like Slay the Spire (card picks 1-of-3 or skip after fights, removal, upgrades); needs brains, not mixing anything; enemies a LOT harder.
+- Every scene, UI, enemy attack and death must feel super impressive: detailed, magnificent, wow.
+- STORY: more poetic and detailed.
+- MAP: 100x better.
+- LOADING: the apple sits IN THE GARDEN (not space), shows loading PERCENT, worms are PHYSICAL, the apple just ROTS (does not grow into a tree).
 
 ## Workflow
 - ASK THE USER FIRST (short question with options) before any big or ambiguous change or before launching agents; the user pays for every token.
