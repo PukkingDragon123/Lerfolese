@@ -12,6 +12,7 @@
 //   disabled : dull, still and quiet (the foes' turn)
 // API used by the battle HUD: group, hit[], hover, enabled, rz (Spring), setEnabled(on), setLabel(text, sub), ring(), update(dt, ptr)
 import * as THREE from 'three';
+import { inkHull } from './craft.js';
 import { Body } from './craft.js';
 import { cineText } from './cinetext.js';
 import { Spring } from '../core/tween.js';
@@ -104,7 +105,7 @@ export class TimeApple extends Body {
       const claw = M(new THREE.TubeGeometry(cl, 6, 0.045, 4, false), this.brassM, stand); claw.rotation.y = a; }
     // ---- the apple
     this.appleG = new THREE.Group(); this.appleG.position.y = 0.32; p.add(this.appleG);
-    this.apple = M(appleGeometry(), this.goldM, this.appleG);
+    this.apple = M(appleGeometry(), this.goldM, this.appleG); inkHull(this.apple, 0.022); // the thin black ink line, as on every object
     const stemC = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0.02, 0.72, 0), new THREE.Vector3(0.1, 0.9, 0.02), new THREE.Vector3(0.2, 1.0, 0.04)]);
     M(new THREE.TubeGeometry(stemC, 6, 0.05, 5, false), stemM, this.appleG);
     // a folded leaf: an almond blade with a raised midrib, creased along it

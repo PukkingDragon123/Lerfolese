@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { renderCardFace, renderCardBack, renderFormBack, PIC_WIN } from '../gfx/cardart.js';
 import { canvasTexture, UIF } from './kit.js';
-import { slab } from './craft.js';
+import { slab, inkHull } from './craft.js';
 import { Spring, Spring3 } from '../core/tween.js';
 import { computeMove, flatten, baseOf } from '../game/combos.js';
 import { BASICS, cardRarity } from '../game/data/cards.js';
@@ -99,7 +99,7 @@ function forms() {
 const leatherMat = (hex) => { const M = forms().m; if (!M.leather.has(hex)) M.leather.set(hex, UIF({ map: M.leatherTex, color: new THREE.Color(hex).multiplyScalar(0.85), roughness: 0.68 })); return M.leather.get(hex); };
 const ribbonMat = (hex) => { const M = forms().m; if (!M.ribbon.has(hex)) M.ribbon.set(hex, UIF({ map: M.ribbonTex, color: hex, roughness: 0.5, side: THREE.DoubleSide, alphaTest: 0.5 })); return M.ribbon.get(hex); };
 const gemMat = (hex) => { const M = forms().m; if (!M.gem.has(hex)) M.gem.set(hex, UIF({ color: hex, emissive: hex, emissiveIntensity: 0.4, metalness: 0.2, roughness: 0.12, flatShading: true })); return M.gem.get(hex); };
-const mk = (geo, mat, p, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.raycast = () => {}; p.add(m); return m; };
+const mk = (geo, mat, p, x = 0, y = 0, z = 0, ink = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.raycast = () => {}; p.add(m); if (ink) inkHull(m, ink); return m; };
 const kindOf = (card) => (card.type === 'power' ? 'power' : card.type === 'move' ? 'move' : BASICS[card.petrified ? 'stone' : card.id]?.kind || 'matter');
 
 /** build the body of a form around a face material: { group, face (mesh), back (mesh), extra: { ribbon, tails, glow } } */
@@ -107,16 +107,16 @@ function buildForm(form, kind, front, back) {
   const f = forms(); const W = CARD_W, H = CARD_H; const g = new THREE.Group(); const out = { group: g, extra: {} };
   if (form === 'paper') { const face = new THREE.Mesh(f.plane, front); face.castShadow = true; face.raycast = () => {}; g.add(face); out.face = face; return out; }
   if (form === 'spell') { const S = f.spell; const face = mk(f.plane, front, g); out.face = face; const b = mk(f.flat, back, g, 0, 0, -0.02); b.rotation.y = Math.PI; out.back = b;
-    for (const s of [-1, 1]) { mk(S.edgeH, f.m.gold, g, 0, s * (H / 2 + 0.01), -0.01); mk(S.edgeV, f.m.gold, g, s * (W / 2 + 0.01), 0, -0.01); }
+    for (const s of [-1, 1]) { mk(S.edgeH, f.m.gold, g, 0, s * (H / 2 + 0.01), -0.01, 0.014); mk(S.edgeV, f.m.gold, g, s * (W / 2 + 0.01), 0, -0.01, 0.014); }
     const seal = new THREE.Group(); seal.position.set(0, -H / 2 + 0.12, 0.03); g.add(seal); mk(S.seal, f.m.wax, seal); mk(S.sealStar, f.m.waxDeep, seal, 0, 0, 0.07);
     out.extra.tails = [-1, 1].map((s) => { const t = mk(S.tail, ribbonMat(s < 0 ? 0x8a1a22 : 0xc8a050), seal, s * 0.09, -0.1, -0.02); t.rotation.z = s * 0.18; return t; }); return out; }
   const grim = form === 'grimoire'; const B = grim ? f.grim : f.book; const T = B.T; const bt = grim ? 0.09 : 0.06; const lea = leatherMat((grim ? GRIM3 : LEATHER3)[kind] || 0x5a2418);
   // the FRONT COVER is hinged at the spine (pivot on the board's inner face) so the inspect view can open the book
   const cover = new THREE.Group(); cover.position.set(-W / 2, 0, -bt); g.add(cover); const cv = new THREE.Group(); cv.position.set(W / 2, 0, bt); cover.add(cv); out.extra.cover = cover; out.extra.cv = cv; out.extra.bt = bt; out.extra.T = T;
-  mk(B.board, lea, cv, 0, 0, -bt / 2); const face = new THREE.Mesh(f.flat, front); face.position.z = 0.002; face.raycast = () => {}; cv.add(face); out.face = face;
+  mk(B.board, lea, cv, 0, 0, -bt / 2, 0.016); const face = new THREE.Mesh(f.flat, front); face.position.z = 0.002; face.raycast = () => {}; cv.add(face); out.face = face;
   const endp = mk(f.flat, f.m.endpaper, cv, 0, 0, -bt - 0.002); endp.rotation.y = Math.PI; endp.scale.set(0.96, 0.97, 1);
-  mk(B.board, lea, g, 0, 0, -T + bt / 2); const bk = mk(f.flat, back, g, 0, 0, -T - 0.002); bk.rotation.y = Math.PI; out.back = bk;
-  mk(B.pages, grim ? f.m.grimPages : f.m.pages, g, 0.03, 0, -T / 2); mk(B.spine, lea, g, -W / 2 - (grim ? 0.03 : 0.0), 0, -T / 2);
+  mk(B.board, lea, g, 0, 0, -T + bt / 2, 0.016); const bk = mk(f.flat, back, g, 0, 0, -T - 0.002); bk.rotation.y = Math.PI; out.back = bk;
+  mk(B.pages, grim ? f.m.grimPages : f.m.pages, g, 0.03, 0, -T / 2, 0.012); mk(B.spine, lea, g, -W / 2 - (grim ? 0.03 : 0.0), 0, -T / 2);
   for (let i = 0; i < (grim ? 5 : 4); i++) mk(B.band, grim ? f.m.gold : lea, g, -W / 2 - T / 2 + 0.005, (i / ((grim ? 5 : 4) - 1) - 0.5) * H * 0.78, -T / 2);
   const cw = grim ? W / 2 + 0.04 : W / 2, ch = grim ? H / 2 + 0.04 : H / 2;
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = mk(B.corner, grim ? f.m.gold : f.m.brass, cv, sx * cw, sy * ch, 0.0); c.rotation.z = sx < 0 ? (sy < 0 ? 0 : -Math.PI / 2) : sy < 0 ? Math.PI / 2 : Math.PI; if (!grim) mk(f.book.rivet, f.m.brass, cv, sx * (cw - 0.12), sy * (ch - 0.12), 0.04);

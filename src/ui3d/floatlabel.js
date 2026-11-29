@@ -93,7 +93,7 @@ function ftPaint(lines, { font = 'body', color = '#f2ead8', align = 'left', font
       const col = plate || onPlate ? plateInk(c, plate || onPlate, head) : c ? (lighten ? lightInk(c) : c) : color;
       const draw = (ctx, o) => { if (italic) { ctx.save(); ctx.translate(x, base); ctx.transform(1, 0, -italic, 1, 0, 0); ctx.translate(-x, -base); } drawPixelText(ctx, t, x, base, f, o); if (italic) ctx.restore(); };
       const inked = plate && LIGHT.has(plateKind(plate)); if (!inked) draw(gs, { color: FT_STY.side, outline: FT_STY.side }); // (inked / engraved letters: no halo, no lip: solid dark ink on a clean ground)
-      if (inked) draw(g, { color: col }); else draw(g, { color: col, outline: FT_STY.ink });
+      if (inked) draw(g, { color: col, outline: '#0a0604', ow: 0.28 }); // a hairline dark outline: reads on any ground else draw(g, { color: col, outline: FT_STY.ink });
       // a lit top row on every glyph (thick metal catching the key light)
       if (!inked) { g.save(); g.beginPath(); g.rect(0, base - (f.cap ?? 8) - 1, W, 1); g.clip(); draw(g, { color: '#fffbe8' }); g.restore(); }
       x += measure(String(t0 ?? ''), f); }

@@ -315,7 +315,7 @@ export function wrapText(str, f, maxW) {
 // (a touch of size, then tracking, then at most a slight condense). Laws/runes keep RuneMono, also as vector type.
 const CAP_RATIO = { Alagard: 0.6875, RuneMono: 5 / 12 };
 const famOf = (f) => (f.font === 'RuneMono' ? 'RuneMono' : 'Alagard');
-export function vecText(g, str, x, baseY, f, { color = '#2a160c', outline = null, shadow = null, align = 'left', k = null, width = null } = {}) {
+export function vecText(g, str, x, baseY, f, { color = '#2a160c', outline = null, shadow = null, align = 'left', k = null, width = null, ow = 1 } = {}) {
   f = fontOf(f); str = String(str); if (!str) return 0; const K = k || f.scale || 1; const fam = famOf(f); str = fixGlyphs(str, { font: fam }).replace(/·/g, fam === 'Alagard' ? '-' : '·');
   const capN = (f.cap ?? 8) / (f.scale || 1); const W = width ?? (measure(str, f) / (f.scale || 1)) * K;
   let px = (capN * K) / CAP_RATIO[fam]; g.save(); g.font = `${px.toFixed(2)}px "${fam}"`; let aw = g.measureText(str).width;
@@ -325,7 +325,7 @@ export function vecText(g, str, x, baseY, f, { color = '#2a160c', outline = null
   const Wd = one ? aw : W; const x0 = align === 'center' ? x - Wd / 2 : align === 'right' ? x - Wd : x; g.translate(x0, baseY); if (sx !== 1) g.scale(sx, 1);
   g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.lineJoin = 'round'; const o = K; // one role pixel
   if (shadow) { g.fillStyle = g.strokeStyle = shadow; if (outline) { g.lineWidth = o * 2; g.strokeText(str, 0, o); } g.fillText(str, 0, o); }
-  if (outline) { g.strokeStyle = outline; g.lineWidth = o * 2; g.strokeText(str, 0, 0); }
+  if (outline) { g.strokeStyle = outline; g.lineWidth = o * 2 * ow; g.strokeText(str, 0, 0); }
   g.fillStyle = color; g.fillText(str, 0, 0); g.restore(); return W;
 }
 /** a canvas painted at K x its layout size (layout coordinates stay W x H): for crisp vector type at device resolution */

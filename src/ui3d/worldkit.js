@@ -74,9 +74,9 @@ export class Tag {
   letter(str, x = 0, y = 0, cap = 0.3, { color = null, align = 'center', style = STYLE_OF[this.kind] || 'inked', maxW = null } = {}) {
     const g = this._g; if (!g || !str) return 0; str = fixG(str); const k = this.ppu; let px = (cap * k) / 0.6875; g.font = `${px.toFixed(1)}px Alagard`; const mw = (maxW ?? this.w - 0.2) * k; let w = g.measureText(str).width; if (w > mw) { px *= mw / w; g.font = `${px.toFixed(1)}px Alagard`; w = mw; }
     g.textAlign = align; g.textBaseline = 'alphabetic'; const X = (this.w / 2 + x) * k, Y = (this.h / 2 - y) * k + px * 0.6875 * 0.5; g.lineJoin = 'round';
-    if (style === 'engraved') { g.fillStyle = color || '#140a02'; g.fillText(str, X, Y); }
+    if (style === 'engraved') { g.lineWidth = px * 0.07; g.strokeStyle = '#0a0602'; g.strokeText(str, X, Y); g.fillStyle = color || '#140a02'; g.fillText(str, X, Y); }
     else if (style === 'gilded') { g.lineWidth = px * 0.2; g.strokeStyle = '#140806'; g.strokeText(str, X, Y + px * 0.04); g.fillStyle = color || '#efc35a'; g.fillText(str, X, Y); g.save(); g.beginPath(); g.rect(0, Y - px * 0.69, this.cv.width, px * 0.2); g.clip(); g.fillStyle = '#fff3b8'; g.fillText(str, X, Y); g.restore(); }
-    else { g.fillStyle = color || '#120a04'; g.fillText(str, X, Y); }
+    else { g.lineWidth = px * 0.07; g.strokeStyle = '#0a0604'; g.strokeText(str, X, Y); g.fillStyle = color || '#120a04'; g.fillText(str, X, Y); }
     return w / k;
   }
   enter(delay = 0) { this.on = true; this._delay = delay; this.drop.value = 1; this.drop.vel = 0; this.drop.target = 1; this._in = false; }
@@ -142,9 +142,9 @@ export function titleDrop({ title, sub = '', kind = 'chapter', hold = 0.8, y = n
   const sp = new Spring(1, 9, 0.3); audio.play('whoosh_soft', { vol: 0.35, rate: 0.8 });
   const up = { update: (dt) => {
     t += dt; if (!falling) { vy -= 60 * dt; py += vy * dt; if (py <= y0) { if (landed < 3 && Math.abs(vy) > 2) { landed++; if (landed === 1) { audio.play('metal_clang', { vol: 0.32, rate: 0.75 }); E.shake?.(0.08); U?.show(); } vy = -vy * 0.32; vr += vy * 0.02 * (Math.random() < 0.5 ? -1 : 1); } else { vy = 0; } py = Math.max(py, y0); } if (landed && t > hold + 0.5) { falling = true; vy = 2; } }
-    else { vy -= 40 * dt; py += vy * dt; vr += dt * 0.6 * Math.sign(rz || 1); if (py < -H - 4) kill(); }
-    vr += -rz * 30 * dt - vr * 4 * dt; rz += vr * dt; sp.update(dt);
-    root.position.set(0, py * kz, z); root.rotation.z = rz; const Us = T.userData.U; if (Us?.uSweep) Us.uSweep.value = -2.2 + ((t * 0.7) % 1.6) * 2.8; if (Us?.uShine) Us.uShine.value = 0.5;
+    else { vy -= 70 * dt; py += vy * dt; if (py < -H - 4) kill(); } // it drops straight out of sight (no tumbling over the hand)
+    vr += -rz * 30 * dt - vr * 4 * dt; rz = Math.max(-0.25, Math.min(0.25, rz + vr * dt)); sp.update(dt);
+    root.position.set(0, py * kz, z); root.rotation.z = rz; if (falling) root.scale.setScalar(kz * Math.max(0.05, 1 + (py - y0) * 0.04)); const Us = T.userData.U; if (Us?.uSweep) Us.uSweep.value = -2.2 + ((t * 0.7) % 1.6) * 2.8; if (Us?.uShine) Us.uShine.value = 0.5;
     if (U) { U.group.position.set(0.4, -th * 0.5 - 0.5, 0.3); U.update(dt); if (falling) U.hide(); } FT?.update(dt);
   } };
   const kill = () => { E.remove(up); root.parent?.remove(root); T.traverse((o) => { if (o.isMesh && !o.geometry?.userData?.shared) { /* cached geometry is shared */ } }); U?.dispose(); FT?.dispose(); if (CUR?.kill === kill) CUR = null; res(); };
