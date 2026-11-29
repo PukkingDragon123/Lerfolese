@@ -552,10 +552,10 @@ export class Body {
 export function uiRig(engine) {
   const sc = engine.ui.scene; if (sc.userData.rig) return sc.userData.rig; TEXQ.aniso = engine.renderer?.capabilities?.getMaxAnisotropy?.() || 8;
   const g = new THREE.Group(); g.name = 'ui-rig';
-  const key = new THREE.DirectionalLight(0xfff0dc, 2.2); key.position.set(-8, 12, 30); key.castShadow = true; key.shadow.mapSize.set(2048, 1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+  const key = new THREE.DirectionalLight(0xfff6ec, 2.0); // (remake) neutral, even UI light: a soft key and ambient, a faint rim key.position.set(-8, 12, 30); key.castShadow = true; key.shadow.mapSize.set(2048, 1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
   Object.assign(key.shadow.camera, { left: -34, right: 34, top: 20, bottom: -20, near: 1, far: 80 }); key.target.position.set(0, 0, 0); g.add(key, key.target);
   const amb = new THREE.AmbientLight(0xfff6ea, 1.35); g.add(amb);
-  const rim = new THREE.DirectionalLight(0xffc68a, 0.6); rim.position.set(14, 8, 6); g.add(rim);
+  const rim = new THREE.DirectionalLight(0xffe8cc, 0.25); rim.position.set(14, 8, 6); g.add(rim);
   const catcher = new THREE.Mesh(new THREE.PlaneGeometry(160, 100), new THREE.ShadowMaterial({ opacity: 0.32 })); catcher.position.z = -2; catcher.receiveShadow = true; g.add(catcher);
   sc.add(g); sc.userData.rig = { group: g, key, amb, rim, catcher }; return sc.userData.rig;
 }

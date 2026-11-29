@@ -42,7 +42,7 @@ export class ThermoGauge extends Body {
     this.brassM = new THREE.MeshStandardMaterial({ map: texOf((S) => brass(S, 0, 0, 16, 16, { seed: 4, patina: 0.3 }), 16, 16), roughness: 0.36, metalness: 0.5, flatShading: true, toneMapped: false, emissive: 0x000000 });
     const glassM = new THREE.MeshStandardMaterial({ color: 0xe0f2f4, transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide, flatShading: true, toneMapped: false });
     const edgeM = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.BackSide, toneMapped: false });
-    this.liqM = new THREE.MeshStandardMaterial({ color: 0x5a120c, emissive: 0x5a120c, emissiveIntensity: 0.6, roughness: 0.25, metalness: 0.2, flatShading: true, toneMapped: false });
+    this.liqM = new THREE.MeshStandardMaterial({ color: 0x5a120c, emissive: 0x5a120c, emissiveIntensity: 0.3, roughness: 0.25, metalness: 0.2, flatShading: true, toneMapped: false });
     // 1. the backboard: a walnut plank with an arched top and a flared foot, its face painted with the scale
     const sh = new THREE.Shape(); const BW = 0.62, BT = 2.15, BB = -2.55;
     sh.moveTo(-BW - 0.12, BB); sh.lineTo(BW + 0.12, BB); sh.lineTo(BW + 0.12, BB + 0.22); sh.lineTo(BW, BB + 0.42); sh.lineTo(BW, BT - 0.35);
@@ -103,7 +103,7 @@ export class ThermoGauge extends Body {
     this.flash = Math.max(0, this.flash - dt * 1.6);
     heatColor(hs, _c); this.liqM.color.copy(_c).multiplyScalar(0.8); this.liqM.emissive.copy(_c);
     const pulse = tier.id === 'scorch' ? 0.35 * (0.5 + 0.5 * Math.sin(t * 9)) : tier.id === 'hot' ? 0.12 * Math.sin(t * 5) : 0;
-    this.liqM.emissiveIntensity = 0.45 + hs * 0.11 + pulse + this.flash * 2.5;
+    this.liqM.emissiveIntensity = 0.22 + hs * 0.06 + pulse * 0.5 + this.flash * 1.2;
     // the valve: glints when a vent is ready (and the pointer is on it), turns when used
     this.wheel.rotation.y = this.turn.value + (this.canVent && this.hover ? Math.sin(t * 6) * 0.15 : 0);
     this.brassM.emissive.setRGB(0.5, 0.32, 0.1).multiplyScalar(this.canVent ? (this.hover ? 0.45 : 0.08 + 0.06 * Math.sin(t * 3)) : 0); this.brassM.emissive.lerp(_c2.set(0xff8040), this.flash * 0.5);

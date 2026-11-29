@@ -46,7 +46,7 @@ export class Tag {
   constructor({ w = 2, h = 0.7, kind = 'brass', depth = null, shape = 'rect', seed = (Math.random() * 97) | 0, mul = null } = {}) {
     this.kind = kind; this.shape = shape; this.seed = seed; this.mul = mul; this.depth = depth ?? (kind === 'scrap' ? 0.03 : 0.12);
     this.group = new THREE.Group(); this.pivot = new THREE.Group(); this.group.add(this.pivot);
-    this.faceM = new THREE.MeshLambertMaterial({ emissive: 0xffffff, emissiveIntensity: 0.3, toneMapped: false }); this.faceM.userData.own = true;
+    this.faceM = new THREE.MeshLambertMaterial({ emissive: 0xffffff, emissiveIntensity: 0.06, toneMapped: false }); this.faceM.userData.own = true;
     this.mesh = new THREE.Mesh(undefined, [this.faceM, sideMat(SIDE_OF[kind] || 'walnut')]); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.pivot.add(this.mesh); inkHull(this.mesh, 0.025);
     this.rz = new Spring(0, 8, 0.2); this.pop = new Spring(1, 14, 0.4); this.drop = new Spring(0, 11, 0.42); this.hv = new Spring(0, 14, 0.5); this.flash = 0; this.on = true; this._delay = 0; this.hover = false;
     this.resize(w, h);
@@ -86,7 +86,7 @@ export class Tag {
     if (this.on && !this._in) { this._delay -= dt; if (this._delay <= 0) { this._in = true; this.drop.target = 0; this.rz.kick((Math.random() < 0.5 ? -1 : 1) * 2.5); } }
     for (const sp of [this.rz, this.pop, this.drop, this.hv]) sp.update(dt); this.hv.target = this.hover ? 1 : 0; this.flash = Math.max(0, this.flash - dt * 4);
     this.pivot.position.set(0, this.drop.value * 1.2 + this.hv.value * 0.05, this.hv.value * 0.25); this.pivot.rotation.z = this.rz.value * 0.12; this.pivot.scale.setScalar(Math.max(0.05, this.pop.value) * (1 + this.hv.value * 0.04));
-    this.faceM.emissiveIntensity = 0.3 + this.flash * 0.5 + this.hv.value * 0.08; this.group.visible = this.on ? this._in !== false || this.drop.value < 0.99 : this.drop.value < 1.9;
+    this.faceM.emissiveIntensity = 0.06 + this.flash * 0.3 + this.hv.value * 0.05; this.group.visible = this.on ? this._in !== false || this.drop.value < 0.99 : this.drop.value < 1.9;
   }
   dispose() { this.tex?.dispose(); this.faceM.dispose(); this.group.parent?.remove(this.group); }
 }
@@ -166,6 +166,7 @@ export class TimeRift {
     u.uRift.value = 0.02; tweens.to(u.uRift, { value: big ? 1.0 : 0.55 }, big ? 0.34 : 0.2, { ease: 'outQuad' });
     u.uRiftK.value = big ? 1.5 : 1.0; tweens.to(u.uRiftK, { value: big ? 0.8 : 0.5 }, 0.6, { ease: 'outQuad' });
     u.uRiftG.value = big ? 2.4 : 1.5; tweens.to(u.uRiftG, { value: big ? 0.9 : 0.6 }, 0.7, { ease: 'outQuad' });
+    tweens.killTarget(u.uRiftE); u.uRiftE.value = 0; tweens.to(u.uRiftE, { value: 1 }, 0.5, { delay: 0.3, ease: 'inOutQuad' }); // the shatter, then (by ~0.8 s) the cracks retreat to the edges
     audio.play(big ? 'glass_shatter' : 'glass_break', { vol: big ? 0.55 : 0.28, rate: big ? 0.85 : 1.2 }); audio.play('rumble', { vol: big ? 0.8 : 0.3, rate: 0.6 }); if (big) audio.play('implosion', { vol: 0.32, rate: 0.55, delay: 0.04 });
     if (big) { this.E.shake?.(0.3); this.E.hitStop?.(90); this.S.camPunch = Math.max(this.S.camPunch || 0, 0.5); this.E.flash?.(0.16, 0xffe6a8, 0.22); }
     this.E.ndcToUI({ x: cx * 2 - 1, y: cy * 2 - 1 }, this.c); this.spawn(big ? (COARSE ? 7 : 14) : (COARSE ? 3 : 6), big);
@@ -174,7 +175,8 @@ export class TimeRift {
     for (let i = 0; i < n; i++) {
       const s = this.shards.find((x) => !x.live) || this.make(); const a = Math.random() * Math.PI * 2, sp = (big ? 7 : 4) + Math.random() * (big ? 10 : 5);
       s.live = true; s.p.set(this.c.x, this.c.y, 2 + Math.random() * 7); s.o.copy(s.p); s.v.set(Math.cos(a) * sp, Math.sin(a) * sp * 0.7, (Math.random() - 0.3) * 3); s.w.set((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 12);
-      s.m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); s.s0 = 0.55 + Math.random() * (big ? 0.9 : 0.45); s.m.scale.setScalar(s.s0); s.m.visible = true;
+      s.m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); s.s0 = 0.55 + Math.random() * (big ? 0.9 : 0.45); s.m.scale.setScalar(s.s0); s.m.visible = true; s.age = 0;
+      const E = this.E, W = E.uiW * 0.9, H = E.uiH * 0.88, ca = Math.cos(a), sa = Math.sin(a) || 1e-3; const r = Math.min(W / Math.max(1e-3, Math.abs(ca)), H / Math.abs(sa)); s.tgt = new THREE.Vector2(clamp(ca * r * (0.86 + Math.random() * 0.14), -W, W), clamp(sa * r * (0.86 + Math.random() * 0.14), -H, H)); // where it will hang: out at the frame's edge
     }
   }
   make() { // a sliver of broken glass: 3-5 sides, thin, faceted, a gold-lit rim
@@ -199,12 +201,12 @@ export class TimeRift {
     for (const s of this.shards) {
       if (!s.live) continue;
       if (this.sealing) { const k = ease.in(seg(this.st, 0, 0.42)); s.p.lerpVectors(s.from, s.o, k); s.m.rotation.x -= s.w.x * rdt * 0.6; s.m.rotation.y -= s.w.y * rdt * 0.6; s.m.scale.setScalar(s.s0 * (1 - k * 0.9)); if (k >= 1) { s.live = false; s.m.visible = false; } }
-      else { const d = Math.exp(-rdt * 4.5); s.v.multiplyScalar(d); s.p.addScaledVector(s.v, rdt); s.w.multiplyScalar(Math.exp(-rdt * 2.6)); s.m.rotation.x += (s.w.x + 0.12) * rdt; s.m.rotation.y += (s.w.y + 0.08) * rdt; s.m.rotation.z += s.w.z * rdt; } // a burst, then they HANG: time has stopped
+      else { const d = Math.exp(-rdt * 4.5); s.v.multiplyScalar(d); s.p.addScaledVector(s.v, rdt); s.age = (s.age || 0) + rdt; if (s.age > 0.3 && s.tgt) { const k = Math.min(1, rdt * 3); s.p.x += (s.tgt.x - s.p.x) * k; s.p.y += (s.tgt.y - s.p.y) * k; } /* then drift out to the edges and hang */ s.w.multiplyScalar(Math.exp(-rdt * 2.6)); s.m.rotation.x += (s.w.x + 0.12) * rdt; s.m.rotation.y += (s.w.y + 0.08) * rdt; s.m.rotation.z += s.w.z * rdt; } // a burst, then they HANG: time has stopped
       const kz = (40 - s.p.z) / 40; s.m.position.set(s.p.x * kz, (s.p.y + Math.sin(this.t * 0.7 + s.o.z * 3) * 0.02) * kz, s.p.z);
     }
     if (this.sealing && this.st > 0.5) this.sealing = false;
   }
-  dispose() { this.E.remove(this); if (this.u) { for (const k of [this.u.uRift, this.u.uRiftK, this.u.uRiftG]) { tweens.killTarget(k); k.value = 0; } } this.root.parent?.remove(this.root); for (const s of this.shards) { s.m.geometry.dispose(); s.m.children[0]?.geometry.dispose(); } this.shards = []; }
+  dispose() { this.E.remove(this); if (this.u) { for (const k of [this.u.uRift, this.u.uRiftK, this.u.uRiftG, this.u.uRiftE]) { tweens.killTarget(k); k.value = 0; } } this.root.parent?.remove(this.root); for (const s of this.shards) { s.m.geometry.dispose(); s.m.children[0]?.geometry.dispose(); } this.shards = []; }
 }
 
 // ---------------------------------------------------------------- BACKDROP: the room darkens; a tooled leather mat is laid down

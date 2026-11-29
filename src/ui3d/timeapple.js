@@ -74,7 +74,7 @@ export class TimeApple extends Body {
     const T = appleMaps();
     // shared live uniforms for the gold: shimmer sweep, hover rim, crack glow
     this.U = { uSweep: { value: -3 }, uShine: { value: 0.6 }, uRimK: { value: 0.3 }, uCrack: { value: 1 } };
-    this.goldM = new THREE.MeshStandardMaterial({ color: 0xffe0a0, map: T.map, bumpMap: T.bump, bumpScale: 1.6, emissiveMap: T.emi, emissive: 0xffb040, emissiveIntensity: 0.9, metalness: 1, roughness: 0.3, flatShading: true, envMapIntensity: 1.25 });
+    this.goldM = new THREE.MeshStandardMaterial({ color: 0xffe0a0, map: T.map, bumpMap: T.bump, bumpScale: 1.6, emissiveMap: T.emi, emissive: 0xffb040, emissiveIntensity: 0.35, metalness: 1, roughness: 0.3, flatShading: true, envMapIntensity: 1.25 });
     this.goldM.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.U);
       sh.vertexShader = 'varying vec3 vOP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position;');

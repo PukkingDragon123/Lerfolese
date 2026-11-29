@@ -185,7 +185,7 @@ export class Card3D {
   dispose() { this.disposeGhost(); this.pic?.release(); this.pic = null; this.picKey = null; this.front?.dispose(); this.back?.dispose(); }
 }
 const _gq = new THREE.Quaternion();
-export const CARD_BLUR = { k: 1 }; // 0 turns card motion blur off (settings / tests)
+export const CARD_BLUR = { k: 0 }; // (remake) UI objects are never smeared (was 1) // 0 turns card motion blur off (settings / tests)
 const ghostGeo = new THREE.PlaneGeometry(CARD_W, CARD_H).translate(0, 0, 0.024);
 // the grimoires' pages breathe (one shared material)
 let _breathT = 0; function breathe(dt) { _breathT += dt; const m = F?.m.grimPages; if (m) m.emissiveIntensity = 0.22 + 0.2 * (0.5 + 0.5 * Math.sin(_breathT * 1.6)); for (const [, gm] of F?.m.gem || []) gm.emissiveIntensity = 0.3 + 0.35 * (0.5 + 0.5 * Math.sin(_breathT * 1.6 + 0.8)); }

@@ -101,7 +101,7 @@ function ftPaint(lines, { font = 'body', color = '#f2ead8', align = 'left', font
   return { face, side, W, H, skew };
 }
 // (fades by plain opacity: no screen-space dithering or reduced-resolution grids in the battle)
-const ftMat = (tex, U, z = 0) => new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.02, transparent: true, depthWrite: false, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: z ? 0.15 : 0.62, side: THREE.DoubleSide, toneMapped: false });
+const ftMat = (tex, U, z = 0) => new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.02, transparent: true, depthWrite: false, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: z ? 0.05 : 0.2, side: THREE.DoubleSide, toneMapped: false });
 // HIGH-RESOLUTION text: the native-size pixel raster is pre-scaled by a whole number K to at least one texel per DEVICE
 // pixel at its on-screen size, then sampled linear (+ trilinear mipmaps): every font pixel is a sharp block with a
 // one-pixel anti-aliased edge at any scale, tilt or unfold angle, never blurred, never uneven nearest-neighbour steps
@@ -167,7 +167,7 @@ export class FloatText {
     for (const m of [this.plateM, this.accM]) if (m) { this.pivot.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } this.plateM = this.accM = null;
     if (this.opts.plate) { // the physical backing (pixel art) and its soft contact shadow, offset below it
       const HK = textK(); const seed = (this.opts.seed ?? (lines ? JSON.stringify(lines).length : 7)) % 97; const pc = hiCanvas(P.W, P.H, HK); paintBacking(pc.getContext('2d'), P.W, P.H, this.opts.plate, { seed }); const ac = hiCanvas(P.W, P.H, HK); paintBacking(ac.getContext('2d'), P.W, P.H, this.opts.plate, { seed, shadow: true });
-      this.plateM = new THREE.Mesh(geo(), ftMat(ftTex(pc), this.U, 0)); this.plateM.material.emissiveIntensity = 0.42; this.plateM.position.z = -this.opts.depth * 1.5; this.plateM.renderOrder = 19;
+      this.plateM = new THREE.Mesh(geo(), ftMat(ftTex(pc), this.U, 0)); this.plateM.material.emissiveIntensity = 0.08; this.plateM.position.z = -this.opts.depth * 1.5; this.plateM.renderOrder = 19;
       this.accM = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: ftTex(ac), transparent: true, depthWrite: false, toneMapped: false })); this.accOff = [k * 3, -k * 4]; this.accM.position.set(this.accOff[0], this.accOff[1], -this.opts.depth * 3.5); this.accM.renderOrder = 18;
       for (const m of [this.plateM, this.accM]) { m.castShadow = false; m.receiveShadow = false; this.pivot.add(m); } this.acc ||= new Spring(0, 7, 0.22);
     }

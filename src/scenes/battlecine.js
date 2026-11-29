@@ -59,7 +59,7 @@ export class Prepare {
   update(rdt, prep) {
     this.k += ((prep ? 1 : 0) - this.k) * Math.min(1, rdt * (prep ? 2.2 : 7)); this.freeze = Math.max(0, this.freeze - rdt);
     const scale = Math.max(0, 1 - sm(this.k) - (this.freeze > 0 ? 1 : 0)); WIND.scale = scale; // the world stands still: foes mid-breath, dust hanging, grass mid-sway
-    const g = this.S.engine.grade?.uniforms; if (g) { this.sat0 ??= g.uSat.value; this.warm0 ??= g.uWarmth.value; const d = Math.max(sm(this.k) * 0.4, this.freeze > 0 ? 0.6 : 0); g.uSat.value = this.sat0 * (1 - d * 0.08); g.uWarmth.value = this.warm0 - d * 0.3; } // (remake) never greyed: the colour stays vivid, a slight cool tint; the time rift shows the stop
+    const g = this.S.engine.grade?.uniforms; if (g) { this.sat0 ??= g.uSat.value; this.warm0 ??= g.uWarmth.value; const d = Math.max(sm(this.k) * 0.4, this.freeze > 0 ? 0.6 : 0); void d; } // (remake) never darkened, greyed or tinted: the time stop shows only in the cracks and hanging shards // (remake) never greyed: the colour stays vivid, a slight cool tint; the time rift shows the stop
     // the clock: tick ... tock, slower than real seconds (time is crawling)
     if (this.k > 0.6) { this.tick -= rdt; if (this.tick <= 0) { this.tick = 0.85; this.side ^= 1; audio.play('wood_knock', { vol: 0.07, rate: this.side ? 2.1 : 1.7, variance: 0, minGap: 200 }); } } else this.tick = 0.3;
     return scale;

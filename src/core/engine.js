@@ -79,10 +79,10 @@ const GradeShader = {
     uHarmony: { value: 0.0 }, uHueLight: { value: 0.1 }, uHueShadow: { value: 0.7 }, uSatTarget: { value: 0.42 }, uSatPull: { value: 0.0 },
     uVib: { value: 0.3 }, uSel: { value: new THREE.Vector3(0.15, 0.1, 0.12) },
     uRipC: { value: new THREE.Vector2(0.5, 0.5) }, uRipR: { value: 0 }, uRipK: { value: 0 },
-    uRift: { value: 0 }, uRiftK: { value: 0 }, uRiftG: { value: 0 }, uRiftS: { value: 1.7 }, uRiftC: { value: new THREE.Vector2(0.5, 0.55) },
+    uRift: { value: 0 }, uRiftK: { value: 0 }, uRiftG: { value: 0 }, uRiftE: { value: 0 }, uRiftS: { value: 1.7 }, uRiftC: { value: new THREE.Vector2(0.5, 0.55) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSat, uContrast, uVignette, uGrain, uCA, uFlash, uWarmth, uRolloff, uToe, uHarmony, uHueLight, uHueShadow, uSatTarget, uSatPull, uVib; uniform vec3 uSel; uniform vec3 uLift, uGain, uGamma, uVigColor, uFlashColor; uniform vec2 uRes; uniform vec2 uRipC; uniform float uRipR, uRipK; uniform vec2 uRiftC; uniform float uRift, uRiftK, uRiftG, uRiftS; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSat, uContrast, uVignette, uGrain, uCA, uFlash, uWarmth, uRolloff, uToe, uHarmony, uHueLight, uHueShadow, uSatTarget, uSatPull, uVib; uniform vec3 uSel; uniform vec3 uLift, uGain, uGamma, uVigColor, uFlashColor; uniform vec2 uRes; uniform vec2 uRipC; uniform float uRipR, uRipK; uniform vec2 uRiftC; uniform float uRift, uRiftK, uRiftG, uRiftS, uRiftE; varying vec2 vUv;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
   vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0); return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
@@ -97,7 +97,7 @@ const GradeShader = {
     float rLine = 0.0, rGlow = 0.0, rFac = 0.0, rIn = 0.0;
     if (uRift > 0.001) {
       float asp = uRes.x / max(uRes.y, 1.0); vec2 rd = (vUv - uRiftC) * vec2(asp, 1.45); float rr = length(rd) + 1e-4;
-      float an = atan(rd.y, rd.x) / 6.2831853 + 0.5; float N = 11.0; float aN = an * N;
+      float an = atan(rd.y, rd.x) / 6.2831853 + 0.5; float N = 4.0; float aN = an * N; // few fractures
       // radial fractures: straight runs with sharp kinks (piecewise-linear offsets per crack line), never smooth curves
       float kq = rr * 7.0; float kn = floor(kq), kf = fract(kq); float j0 = floor(aN), j1 = j0 + 1.0;
       float w0 = (mix(fract(sin(mod(j0, N) * 91.7 + kn * 13.1 + uRiftS) * 4375.5), fract(sin(mod(j0, N) * 91.7 + (kn + 1.0) * 13.1 + uRiftS) * 4375.5), kf) - 0.5) * 0.55;
@@ -108,9 +108,10 @@ const GradeShader = {
       float rp = rr * cos((sf - 0.5) * 6.2831853 / N); float lr = log(rp * 9.0 + 1.0) * 2.1 + 0.8 * fract(sin(mod(si, N) * 17.3 + uRiftS) * 431.7); float ri = floor(lr), rf = fract(lr);
       float hs = fract(sin(dot(vec2(mod(si, N), ri), vec2(12.99, 78.23)) + uRiftS) * 43758.55); float hs2 = fract(hs * 7.31 + 0.17);
       rIn = (1.0 - smoothstep(uRift * 1.5 - 0.04, uRift * 1.5, rr)) * smoothstep(0.012, 0.05, rr);
-      float dr = (step(0.5, fract(hs * 3.7)) > 0.5 && rr < 0.42) ? min(rf, 1.0 - rf) * (rp * 9.0 + 1.0) / 18.9 : 1.0; float dd = min(de, dr);
+      vec2 qe = abs(vUv - 0.5) * 2.0; rIn *= mix(1.0, smoothstep(0.7, 0.92, max(qe.x, qe.y)), uRiftE); // after the shatter the cracks retreat to the edges: the centre 70% stays clear
+      float dr = (step(0.72, fract(hs * 3.7)) > 0.5 && rr < 0.42) ? min(rf, 1.0 - rf) * (rp * 9.0 + 1.0) / 18.9 : 1.0; float dd = min(de, dr);
       float far = 1.0 - 0.7 * smoothstep(0.25, 1.1, rr); // the tear is brightest near the impact, fainter as it runs out
-      rLine = (1.0 - smoothstep(0.0006, 0.0006 + 0.0018 * far, dd)) * rIn * far; rGlow = exp(-dd * 80.0) * rIn * (0.5 + 0.5 * hs) * far; rFac = (hs - 0.5) * rIn;
+      far = mix(far, 0.75, uRiftE) * mix(1.0, 0.55, uRiftE); rLine = (1.0 - smoothstep(0.0006, 0.0006 + 0.0018 * far, dd)) * rIn * far; rGlow = exp(-dd * 80.0) * rIn * (0.5 + 0.5 * hs) * far; rFac = (hs - 0.5) * rIn;
       uv0 += (vec2(hs, hs2) - 0.5) * 0.011 * uRiftK * rIn;
     }
     vec3 col; col.r = texture2D(tDiffuse, uv0 + off).r; col.g = texture2D(tDiffuse, uv0).g; col.b = texture2D(tDiffuse, uv0 - off).b; col += vec3(1.0, 0.86, 0.5) * ring * 0.12;
@@ -135,7 +136,7 @@ const GradeShader = {
     float g = hash(vUv * uRes + fract(uTime * 7.13) * 91.7) - 0.5;
     col += g * uGrain * (1.0 - l * 0.5);
     col += (hash(vUv * uRes * 1.37 + 3.1) - 0.5) / 255.0;
-    if (uRift > 0.001) { col *= 1.0 + rFac * 0.16 * uRiftK; col = mix(col, col * vec3(0.94, 0.99, 1.07), 0.6 * uRiftK); col += vec3(1.0, 0.74, 0.3) * (rLine * 1.0 + rGlow * 0.26) * uRiftG + vec3(1.0, 0.95, 0.8) * rLine * 0.3 * uRiftG; } // facets, a cool frozen tint, gold leaking
+    if (uRift > 0.001) { col *= 1.0 + max(0.0, rFac) * 0.1 * uRiftK; col += vec3(1.0, 0.74, 0.3) * (rLine * 1.0 + rGlow * 0.26) * uRiftG + vec3(1.0, 0.95, 0.8) * rLine * 0.3 * uRiftG; } // glass facets catching light, gold leaking (never a darkening or a tint)
     col = mix(col, uFlashColor, uFlash);
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }`,

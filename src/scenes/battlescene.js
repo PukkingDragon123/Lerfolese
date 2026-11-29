@@ -240,7 +240,7 @@ export class BattleScene {
       const tp = new THREE.Vector3(lookX - 0.4, 2.55, near), tl = new THREE.Vector3(lookX, 1.65, 0.2);
       this.camera.position.lerp(tp.add(new THREE.Vector3(Math.sin(t * 0.21) * 0.12, Math.sin(t * 0.17) * 0.06, 0)), k * 0.9); this.camera.lookAt(this.camLook.clone().lerp(tl, k * 0.9));
     }
-    const g = this.engine.grade?.uniforms; if (g?.uVignette && !this.plain) { this.vig0 ??= g.uVignette.value; g.uVignette.value = this.vig0 + k * 0.28; }
+    const g = this.engine.grade?.uniforms; void g; // (remake) no planning vignette: the world stays bright and daylit
     if (prep) { this.thinkT = (this.thinkT ?? 0.6) - dt; if (this.thinkT <= 0 && !this.hand.drag) { this.thinkT = 3.2; this.prof.act('think'); } } else this.thinkT = 0.4;
   }
   // where a dropped card really goes: Matter is PLACED (on the field, or aimed at the foe it was dropped on); Laws
