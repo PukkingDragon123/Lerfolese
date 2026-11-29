@@ -74,6 +74,7 @@
 - STORY: more poetic and detailed.
 - MAP: 100x better.
 - LOADING: the apple sits IN THE GARDEN (not space), shows loading PERCENT, worms are PHYSICAL, the apple just ROTS (does not grow into a tree).
+- FEEDBACK on cards pass (user rated 3/10, 2026-11-29): UI was weirdly WHITE (no bright white/ivory slabs), models ugly (books/paper need real structure), not physics-based enough, NOT Persona: Persona = SHATTERING glass transitions + bold jagged cut-ins, NO modern/clean UI. ALL UI textures and 3D UI models must be PIXEL ART. Text must be READABLE (high-res, high contrast, sane minimum size; "smaller" = less chrome, never illegible).
 
 ## Workflow
 - ASK THE USER FIRST (short question with options) before any big or ambiguous change or before launching agents; the user pays for every token.
