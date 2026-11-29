@@ -64,7 +64,7 @@
 - Must not bug; MOBILE supported (touch, layout, performance).
 
 ## Remake direction (user, 2026-11, NEWEST - wins over everything above)
-- UI: remake EVERY piece of UI. PERSONA-style MOTION (snappy angular transitions, slanted panels, bold cut-ins, dynamic camera punches) but OUR look (Greek gold/ivory/ink palette, old-book cards). Text SMALLER, sharp Alagard.
+- UI: remake EVERY piece of UI. NEVER Persona UI (user, final): no slanted panels, cut-in banners or angular wipes, no modern UI slop. DESIGN PHILOSOPHY: everything on screen is an OBJECT FROM ISAAC'S WORLD (brass, glass, parchment, leather, ink, wax, gilt; pixel-art textures, never white slabs); TEXT is the hero: cool crisp Alagard inked/engraved/gilded into its object, few words, always readable; motion is PHYSICS (weight, springs, hinges); time-stop = the world CRACKS like glass and rewinds on the golden apple.
 - CARD INSPECT: clicking a card = zoom-in/open transition; you HOLD the item (the physical card) and see the full 3D scene of its power, with floating text explaining the ability.
 - BATTLE START: a crack / time-rift, time stops. Pressing the golden apple to resume reverses it (time comes back).
 - BACKPACK: your bag is a backpack; click it to see your spoils (items/loot).
@@ -74,7 +74,7 @@
 - STORY: more poetic and detailed.
 - MAP: 100x better.
 - LOADING: the apple sits IN THE GARDEN (not space), shows loading PERCENT, worms are PHYSICAL, the apple just ROTS (does not grow into a tree).
-- FEEDBACK on cards pass (user rated 3/10, 2026-11-29): UI was weirdly WHITE (no bright white/ivory slabs), models ugly (books/paper need real structure), not physics-based enough, NOT Persona: Persona = SHATTERING glass transitions + bold jagged cut-ins, NO modern/clean UI. ALL UI textures and 3D UI models must be PIXEL ART. Text must be READABLE (high-res, high contrast, sane minimum size; "smaller" = less chrome, never illegible).
+- FEEDBACK on cards pass (user rated 3/10, 2026-11-29): UI was weirdly WHITE (no bright white/ivory slabs), models ugly (books/paper need real structure), not physics-based enough, wants SHATTERING (world/time cracks), NO modern/clean UI, NO Persona. ALL UI textures and 3D UI models must be PIXEL ART. Text must be READABLE (high-res, high contrast, sane minimum size; "smaller" = less chrome, never illegible).
 
 ## Workflow
 - ASK THE USER FIRST (short question with options) before any big or ambiguous change or before launching agents; the user pays for every token.
