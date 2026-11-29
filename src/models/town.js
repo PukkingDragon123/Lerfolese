@@ -75,7 +75,7 @@ function buildTownNow({ hAt, gate = V(0, 0, 8), riverX = () => -40, seed = 21, a
   { const w = well(4); w.position.set(sq.x, hAt(sq.x, sq.z), sq.z); w.scale.setScalar(1.1); G.add(w);
     for (let i = 0; i < 6; i++) { const a = r() * Math.PI * 2, d = 4 + r() * 2.5; const x = sq.x + Math.cos(a) * d, z = sq.z + Math.sin(a) * d; const o = lowSwap(r() < 0.5 ? 'wine_barrel_01#' + i : 'wooden_crate_01#' + i); if (!o) continue; o.position.set(x, hAt(x, z), z); o.rotation.y = r() * 6; o.scale.multiplyScalar(1.3); G.add(o); } }
   // the windmill on the rise to the right, the tholos across the river, the bridge
-  { const x = 46, z = -44; const m = windmill(3); m.position.set(x, hAt(x, z) - 0.2, z); m.rotation.y = -0.6; m.scale.setScalar(1.3); G.add(m); taken.push([x, z, 5]); }
+  { const x = 60, z = -18; const m = windmill(3); m.position.set(x, hAt(x, z) - 0.2, z); m.rotation.y = -0.6; m.scale.setScalar(1.3); G.add(m); taken.push([x, z, 5]); }
   { const x = bx - 30, z = bz - 18; const th = tholos(12, { R: 2.6, n: 10, h: 3.6 }); th.position.set(x, hAt(x, z), z); th.rotation.y = 0.4; G.add(th); taken.push([x, z, 5]); }
   { const y = Math.max(hAt(bx + 7, bz), hAt(bx - 7, bz)); const b = stoneBridge(14, 3.0, 2); b.position.set(bx, y - 0.1, bz); b.rotation.y = Math.atan2(-1, 18) * 0; G.add(b); }
   // lantern posts along the high street (glowing heads; a few real lights)

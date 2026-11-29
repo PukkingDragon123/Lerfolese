@@ -2,7 +2,8 @@
 import { createRequire } from 'module'; const { chromium } = createRequire('/home/user/Lerfolese/tools/play.mjs')('playwright');
 const [,, url, out, waitMs = 6000, actions = ''] = process.argv;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const p = await b.newPage({ viewport: { width: +process.env.VW || 1280, height: +process.env.VH || 720 }, hasTouch: !!process.env.TOUCH, isMobile: !!process.env.TOUCH }); // env: VW / VH viewport, TOUCH=1 phone, INIT='js' runs before the page (e.g. a fake window.desktop)
+if (process.env.INIT) await p.addInitScript(process.env.INIT);
 const logs = []; p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|toNonIndexed|ReadPixels/.test(m.text())) logs.push(m.type() + ': ' + m.text()); }); p.on('pageerror', (e) => logs.push('pageerror: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')));
 await p.goto(url); await p.waitForTimeout(+waitMs);
 for (const a of actions.split('@@').filter(Boolean)) {

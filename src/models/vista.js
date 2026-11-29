@@ -21,7 +21,7 @@ import { terrainMaterial, smoothNormals } from '../gfx/terrain.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const SUN_DIR = new THREE.Vector3(-0.86, 0.13, -0.52).normalize(); // low in the west (about 7 degrees up), off the left of the menu's frame: it rakes warm gold across the land and side-lights the tower
+export const SUN_DIR = new THREE.Vector3(-0.53, 0.115, -0.84).normalize(); // low in the west (about 7 degrees up), just off the left of the menu's frame (its glow warms the left of the sky): it rakes warm gold across the land and side-lights the tower
 
 // ---------------------------------------------------------------- the pixel grain used on clouds and land (one texel = one art pixel)
 let GRAIN = null;
@@ -39,7 +39,7 @@ const boxUV = (geo, s) => { const p = geo.attributes.position, n = geo.attribute
 // replaces the flat fog on the vista's own materials: the haze takes the sky's horizon colour in the direction you look
 // (hot gold toward the low sun, cool violet-blue away from it), builds gently with distance and never fully swallows the
 // far ridges, so the land recedes in soft, coloured layers instead of a grey or pink murk
-export const HAZE = { warm: new THREE.Color(0.96, 0.58, 0.3), cool: new THREE.Color(0.25, 0.29, 0.56), max: 0.64 };
+export const HAZE = { warm: new THREE.Color(0.96, 0.58, 0.3), cool: new THREE.Color(0.25, 0.29, 0.56), max: 0.54 };
 const AP_U = { uApSun: { value: SUN_DIR.clone() }, uApWarm: { value: HAZE.warm }, uApCool: { value: HAZE.cool }, uApMax: { value: HAZE.max } };
 export function aerial(mat) {
   const prev = mat.onBeforeCompile;

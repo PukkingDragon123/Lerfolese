@@ -30,6 +30,7 @@ import { Spring } from '../core/tween.js';
 import { audio } from '../core/audio.js';
 import { mulberry32 } from '../core/util.js';
 import { Scholar, icon, bar, divider, slider } from '../ui2d/scholar.js';
+import { pushBack } from '../ui3d/worldkit.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const ease5 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -236,7 +237,7 @@ export class StudiesScene extends UIScreen {
   buildUI() {
     const UI = this.UI;
     // the experiments, with their stars (or the discovery that unlocks them)
-    const L = (this.listP = UI.panel({ w: 136, h: 270, anchor: 'top-left', mx: 8, my: 8, seed: 31, pad: 10 })); UI.show(L, false);
+    const L = (this.listP = UI.panel({ w: 136, h: 244, anchor: 'top-left', mx: 8, my: 34, seed: 31, pad: 10 })); UI.show(L, false);
     UI.el('div', 'lf-title', 'Experiments', L.inner);
     { const h = UI.el('div', '', null, L.inner); Object.assign(h.style, { display: 'flex', alignItems: 'center', gap: UI.px(3) }); h.appendChild(UI.fit(icon('star'))); this.totalEl = UI.el('div', 'lf-num', '', h); UI.el('div', 'lf-body lf-soft', 'stars', h); }
     { const dv = UI.add(divider(116), L.inner); dv.style.margin = `${UI.px(1)} 0`; }
@@ -246,9 +247,9 @@ export class StudiesScene extends UIScreen {
     const T = (this.trackP = UI.panel({ w: 318, h: 70, anchor: 'bottom-left', mx: 8, my: 8, seed: 41, pad: 9 })); UI.show(T, false); this.buildTrack();
     // the bench controls: brass sliders with live numbers, the goals, Run
     const Cp = (this.ctrlP = UI.panel({ w: 298, h: 90, anchor: 'bottom-right', mx: 8, my: 8, seed: 61, pad: 9 })); UI.show(Cp, false);
-    const back = (this.backP = UI.panel({ w: 92, h: 34, anchor: 'top-right', mx: 8, my: 8, seed: 51, pad: 7, frame: 'thin' })); UI.show(back, false); UI.button('Return', () => this.leave(), { parent: back.inner, w: 76, sound: 'ui_back' });
+    this.relBack = pushBack(() => this.leave(true)); // the same Back plaque, top left, on every menu page (and the browser's Back)
     this.refreshTotals();
-    setTimeout(() => { UI.show(L, true); setTimeout(() => { UI.show(T, true); UI.show(Cp, true); }, 200); setTimeout(() => UI.show(back, true), 360); audio.play('paper_rustle', { vol: 0.35 }); }, 650);
+    setTimeout(() => { UI.show(L, true); setTimeout(() => { UI.show(T, true); UI.show(Cp, true); }, 200); setTimeout(() => { if (!this.leaving) this.backB = UI.back(() => this.leave()); }, 360); audio.play('paper_rustle', { vol: 0.35 }); }, 650);
   }
   row(Pz, list) {
     const UI = this.UI; const r = UI.el('div', 'lf-row' + (Pz.unlocked ? '' : ' lf-dim'), null, list); Object.assign(r.style, { flexDirection: 'column', alignItems: 'stretch', gap: 0, padding: `${UI.px(2)} ${UI.px(3)}` });
@@ -344,7 +345,7 @@ export class StudiesScene extends UIScreen {
       if (t > 1.6 && !R.burst) { R.burst = true; const r = this.rnd; for (let i = 0; i < 120; i++) { const d = V(r() * 2 - 1, r() * 1.4 - 0.2, r() * 2 - 1).normalize().multiplyScalar(0.5 + r() * 2.0); this.motes.spawn({ pos: [R.at.x, R.at.y, R.at.z], vel: [d.x, d.y + 0.6, d.z], drag: 2.2, grav: 0.5, life: 0.8 + r() * 1.3, seq: r() < 0.6 ? 'twinkle' : 'glint', fps: 8 + r() * 5, color: r() < 0.6 ? '#ffe8a0' : '#fff6e0', bright: 1.7, k: r() < 0.2 ? 2 : 1, fadeIn: 0.02 }); } this.flareT = 1.2; } }
     if (t > 5.9) { for (const o of [...R.gears, R.plaque]) this.easel.remove(o); this.scene.remove(R.obj); this.reveal = null; this.push.target = 0; this.UI.show(this.ctrlP, true); this.chalk(); this.refreshTotals(); }
   }
-  leave() { if (this.leaving) return; this.leaving = { t: 0 }; audio.play('transition_whoosh', { vol: 0.5 }); audio.play('steam_hiss', { vol: 0.3 }); for (const P of [this.listP, this.backP, this.trackP, this.ctrlP]) if (P) this.UI.show(P, false); }
+  leave(fromHistory = false) { if (this.leaving) return; this.leaving = { t: 0 }; if (!fromHistory) this.relBack?.(); this.relBack = null; this.backB?.hide(); this.backB = null; audio.play('transition_whoosh', { vol: 0.5 }); audio.play('steam_hiss', { vol: 0.3 }); for (const P of [this.listP, this.backP, this.trackP, this.ctrlP]) if (P) this.UI.show(P, false); }
   // ---------------------------------------------------------------- input: the bench answers clicks and drags
   rc() { const r = new THREE.Raycaster(); r.setFromCamera(this.input.ndc, this.camera); return r; }
   overBench() { return this.rc().intersectObject(this.benchHit, false).length > 0; }
@@ -377,5 +378,5 @@ export class StudiesScene extends UIScreen {
     this.acc += dt * 8; const r = this.rnd; while (this.acc > 1) { this.acc--; const a = r() * 6.28, d = 0.5 + r() * 4; this.motes.spawn({ pos: [Math.cos(a) * d, 0.5 + r() * 3, Math.sin(a) * d - 1], vel: [(r() - 0.5) * 0.04, 0.02 + r() * 0.03, (r() - 0.5) * 0.04], wobble: 0.15, life: 4 + r() * 4, sprite: r() < 0.85 ? 'm1' : 'dust', color: r() < 0.8 ? '#ffd890' : '#ffe8c8', bright: 0.6 + r() * 0.5, twinkle: 1 + r() * 2, fadeIn: 0.4 }); }
     this.motes.px = Math.max(2, Math.round(this.engine.renderer.getDrawingBufferSize(this._bs || (this._bs = new THREE.Vector2())).y / 320)); this.motes.update(dt, t, this.engine.renderer); this.updateUI(dt);
   }
-  dispose() { this.engine.renderer.domElement.style.cursor = ''; this.UI?.dispose(); labDispose(); this._env?.dispose(); this.motes?.dispose(); super.dispose(); }
+  dispose() { this.relBack?.(); this.relBack = null; this.engine.renderer.domElement.style.cursor = ''; this.UI?.dispose(); labDispose(); this._env?.dispose(); this.motes?.dispose(); super.dispose(); }
 }

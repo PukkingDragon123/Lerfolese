@@ -61,6 +61,32 @@ function css() {
 .lf-node.lf-can { cursor: pointer; } .lf-node.lf-can:hover { transform: translateY(calc(var(--k) * -2px)) scale(1.1); }
 .lf-node.lf-got { filter: saturate(.7) brightness(.85); } .lf-node.lf-far { filter: grayscale(.9) brightness(.6); }
 .lf-mini { font-family: 'Alagard'; font-size: calc(var(--k) * 13px); line-height: calc(var(--k) * 11px); }
+.lf-back { position: absolute; left: calc(env(safe-area-inset-left, 0px) + var(--k) * 8px); top: calc(env(safe-area-inset-top, 0px) + var(--k) * 8px); pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: calc(var(--k) * 4px); height: calc(var(--k) * 20px); font-family: 'Alagard'; font-size: calc(var(--k) * 16px); color: #1c0e06; text-shadow: 0 var(--k-px) 0 rgba(255,240,190,.6); background-size: 100% 100%; image-rendering: pixelated; z-index: 9; transition: transform .22s cubic-bezier(.2,1.7,.4,1), filter .15s, opacity .3s; }
+.lf-back:hover, .lf-back.lf-focus { transform: translateX(calc(var(--k) * -3px)); filter: brightness(1.14) saturate(1.1); }
+.lf-back:active, .lf-back.lf-press { transform: translateX(calc(var(--k) * -4px)) scale(.96); filter: brightness(.9); }
+.lf-back.lf-gone { opacity: 0; pointer-events: none; transform: translateX(calc(var(--k) * -12px)); }
+.lf-back.lf-night { color: #0e1020; text-shadow: 0 var(--k-px) 0 rgba(230,236,255,.6); }
+.lf-focus { outline: none !important; box-shadow: 0 0 0 var(--k-px) #140a06, 0 0 0 calc(var(--k) * 2px) #f2c868, 0 0 calc(var(--k) * 7px) calc(var(--k) * 1px) rgba(255,214,120,.65) !important; }
+.lf-alg .lf-body, .lf-alg.lf-body { font-family: 'Alagard'; font-size: calc(var(--k) * 12px); line-height: calc(var(--k) * 14px); }
+.lf-list { scroll-behavior: smooth; }
+.lf-stage { position: absolute; pointer-events: auto; perspective: calc(var(--k) * 900px); transition: opacity .3s; }
+.lf-stage.lf-out { opacity: 0; pointer-events: none; }
+.lf-skin { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; }
+.lf-leaf { transition: opacity .25s; } .lf-leaf.lf-hid { opacity: 0; }
+.lf-hinge { position: absolute; transform-style: preserve-3d; transition: transform .78s cubic-bezier(.34,1.32,.52,1); }
+.lf-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-size: 100% 100%; image-rendering: pixelated; }
+.lf-face.lf-in { transform: rotateY(180deg); }
+.lf-ribbon { position: absolute; cursor: pointer; display: flex; align-items: flex-start; justify-content: center; padding-top: calc(var(--k) * 4px); font-family: 'Alagard'; font-size: calc(var(--k) * 14px); color: #fff0c8; text-shadow: 0 var(--k-px) 0 #140608, var(--k-px) 0 0 #140608, calc(-1 * var(--k-px)) 0 0 #140608, 0 calc(-1 * var(--k-px)) 0 #140608; background-size: 100% 100%; image-rendering: pixelated; transition: transform .25s cubic-bezier(.2,1.8,.4,1), filter .15s; transform: translateY(calc(var(--k) * 7px)); filter: brightness(.78) saturate(.8); }
+.lf-ribbon:hover { transform: translateY(calc(var(--k) * 4px)); filter: brightness(.95); }
+.lf-ribbon.lf-on { transform: translateY(0); filter: none; }
+.lf-sect { font-family: 'Alagard'; font-size: calc(var(--k) * 15px); line-height: calc(var(--k) * 16px); color: #6a1a14; display: flex; align-items: center; gap: calc(var(--k) * 4px); margin: calc(var(--k) * 3px) 0 calc(var(--k) * 2px); white-space: nowrap; }
+.lf-sect::after { content: ''; flex: 1; height: var(--k-px); background: linear-gradient(90deg, rgba(106,26,20,.55), rgba(106,26,20,0)); }
+.lf-ctl { display: flex; align-items: center; gap: calc(var(--k) * 4px); padding: calc(var(--k) * 2px) calc(var(--k) * 3px); margin: 0 calc(var(--k) * -3px); cursor: pointer; transition: background .15s; }
+.lf-ctl:hover { background: rgba(255,214,140,.22); }
+.lf-ctl .lf-lab { font-family: 'Alagard'; font-size: calc(var(--k) * 13px); line-height: calc(var(--k) * 14px); white-space: nowrap; }
+.lf-seg { display: flex; gap: var(--k-px); }
+.lf-seg .lf-btn { height: calc(var(--k) * 16px); font-size: calc(var(--k) * 13px); padding: 0 calc(var(--k) * 3px); filter: brightness(.72) saturate(.6); }
+.lf-seg .lf-btn.lf-on { filter: brightness(1.18) saturate(1.25); transform: translateY(var(--k-px)); }
 `;
   document.head.appendChild(s);
 }
@@ -159,6 +185,7 @@ const ICONS = { // 11 x 11 hand-pixelled glyphs. k: outline; a..e: ramp dark -> 
   cup: ['kkkkkkkkkkk', 'kkeeeddcckk', 'k.keeddcbk.', 'kkkedddcbkk', '..keddcbk..', '...kedck...', '....kdk....', '....kck....', '...kdcck...', '..keddccbk.', '..kkkkkkkk.'],
   apple: ['.....kk.kk.', '.....kbkghk', '..kkkkbkkk.', '.kzzxxkxxxk', 'kzezxxxxxyk', 'kzzxxxxxxyk', 'kxzxxxxxyyk', 'kxxxxxxxyyk', '.kxxxxxyyk.', '..kyyyyyk..', '...kk.kk...'],
   flask: ['...kkkkk...', '...keddk...', '....kek....', '....kdk....', '...kedck...', '..kezzzck..', '.kzezzzzyk.', 'kzzzzzzzzyk', 'kzxzzzzzxyk', 'kyxxxxxxyyk', '.kkkkkkkkk.'],
+  back: ['...kk......', '..kek......', '.kedkkkkkk.', 'keddeeeeeek', 'kdddddddddk', '.kcdcccccck', '..kcbkkkkk.', '...kbk.....', '....kk.....'],
   lock: ['...kkkkk...', '..kdddddk..', '.kdk...kck.', '.kdk...kck.', 'kkkkkkkkkkk', 'keeeeddddck', 'kedddkddcbk', 'kedddkddcbk', 'keddddddcbk', 'kdccccccbbk', 'kkkkkkkkkkk'],
 };
 export function icon(name, { ramp = BRASS, accent = '#c8302c', scale = 1 } = {}) {
@@ -200,6 +227,63 @@ export function divider(w, { night = false } = {}) {
   const c = P.done(); c.className = 'lf-cv'; c.dataset.w = w; c.dataset.h = 7; return c;
 }
 
+// ---------------------------------------------------------------- the menu's physical covers (journal, settings case)
+const LEATHER = ['#12050a', '#2a0c10', '#461814', '#64261c', '#843a26', '#a45232', '#c06e44'];
+const CLOTH = { red: ['#1a0408', '#4a0c14', '#7a1a1e', '#a82a26', '#cc4a36', '#e87a56'], teal: ['#04140f', '#0a3028', '#145246', '#20786a', '#3aa08c', '#7acab2'], blue: ['#060818', '#101a44', '#1c2e70', '#2c4aa0', '#4a6ec8', '#8aa6ec'], gold: ['#1c0e04', '#4a2a0a', '#7a4a12', '#ad7826', '#d8a63a', '#f2d36c'] };
+/** a gilt-tooled leather book cover: pebbled leather lit from above, a double gilt fillet with corner fleurons, a cast
+ *  brass apple boss in the middle and brass corner caps; w x h art px */
+export function cover(w, h, { seed = 3, boss = true } = {}) {
+  const P = new Pix(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const n = vnoise(x, y, 46, seed) * 0.6 + vnoise(x, y, 11, seed + 2) * 0.4; const peb = h2(x >> 1, y >> 1, seed) > 0.82 ? -0.6 : 0; const e = Math.min(x, y, w - 1 - x, h - 1 - y); const vig = Math.max(0, 1 - e / 20) ** 2;
+    P.set(x, y, e === 0 ? '#0a0306' : e === 1 ? LEATHER[1] : LEATHER[band(3.7 + (n - 0.5) * 1.5 + (1 - y / h) * 0.55 - vig * 1.6 + peb, x, y, 1, 6)]);
+  }
+  const G = CLOTH.gold; for (const [o, k] of [[8, 4], [11, 3]]) { for (let x = o; x < w - o; x++) { P.set(x, o, G[k + 1]); P.set(x, h - 1 - o, G[k - 1]); } for (let y = o; y < h - o; y++) { P.set(o, y, G[k]); P.set(w - 1 - o, y, G[k - 1]); } }
+  for (const [cx, cy] of [[11, 11], [w - 12, 11], [11, h - 12], [w - 12, h - 12]]) for (let d = -3; d <= 3; d++) { P.set(cx + d, cy, G[5 - Math.abs(d) > 2 ? 5 : 4]); P.set(cx, cy + d, G[4]); }
+  for (const [x0, y0, fx, fy] of [[0, 0, 1, 1], [w - 1, 0, -1, 1], [0, h - 1, 1, -1], [w - 1, h - 1, -1, -1]]) brassShape(P, x0, y0, 9, 9, (x, y) => Math.min(sdBox(x, y, 4, 1.8, 4, 1.8, 0.5), sdBox(x, y, 1.8, 4, 1.8, 4, 0.5)), BRASS, { fx, fy });
+  if (boss) { const cx = (w / 2) | 0, cy = (h * 0.44) | 0; // a cast apple boss with a leaf
+    brassShape(P, cx - 12, cy - 12, 25, 25, (x, y) => { const a = sdCircle(x, y, 8.6, 13.5, 8.3), b = sdCircle(x, y, 16.4, 13.5, 8.3), notch = sdCircle(x, y, 12.5, 4.2, 3.2); return Math.max(Math.min(a, b), -notch); }, BRASS, { face: (x, y) => (Math.hypot(x - 8, y - 10) < 2.2 ? 6 : x + y < 24 ? 5 : 4) });
+    brassShape(P, cx - 1, cy - 14, 9, 7, (x, y) => sdBox(x, y, 4.5, 3.5, 3.6, 1.6, 1.4), BRASS); }
+  return P.done();
+}
+/** a walnut instrument-case lid: figured grain, a brass edge, cast corner brackets and a central brass name plate */
+export function lid(w, h, { seed = 5 } = {}) {
+  const P = new Pix(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const g = vnoise(x * 0.25, y * 2.2, 9, seed) * 0.7 + vnoise(x, y, 40, seed + 1) * 0.3; const e = Math.min(x, y, w - 1 - x, h - 1 - y);
+    P.set(x, y, e === 0 ? '#0a0507' : e <= 3 ? BRASS[e === 1 ? 5 : e === 2 ? 4 : 2] : WALNUT[band(2.6 + (g - 0.5) * 2.6 + (1 - y / h) * 0.6 - Math.max(0, 1 - e / 14) ** 2 * 1.2, x, y, 0, 5)]); }
+  cornerPiece(P, 0, 0, 1, 1, BRASS); cornerPiece(P, w - 1, 0, -1, 1, BRASS); cornerPiece(P, 0, h - 1, 1, -1, BRASS); cornerPiece(P, w - 1, h - 1, -1, -1, BRASS);
+  const pw = Math.min(96, w - 60), ph = 24, px = ((w - pw) / 2) | 0, py = ((h - ph) / 2) | 0; brassShape(P, px, py, pw, ph, (x, y) => sdBox(x, y, pw / 2, ph / 2, pw / 2 - 1, ph / 2 - 1, 4), BRASS, { face: (x, y) => (y < 7 ? 6 : y < 12 ? 5 : 4) });
+  rivet(P, px + 5, py + 12, BRASS); rivet(P, px + pw - 6, py + 12, BRASS);
+  for (const x of [(w * 0.3) | 0, (w * 0.7) | 0]) brassShape(P, x - 6, h - 9, 13, 9, (X, Y) => sdBox(X, Y, 6.5, 4.5, 5.5, 3.5, 1.5), BRASS); // the hasps
+  return P.done();
+}
+/** a cloth index tab (a thumb-tab sticking out of the pages): woven cloth with a gilt top edge; w x h art px */
+export function tab(w, h, color = 'red') {
+  const P = new Pix(w, h); const R = CLOTH[color] || CLOTH.red;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = (y < 3 && (x < 3 - y || x > w - 4 + y)); if (c) continue; const e = Math.min(x, w - 1 - x, y);
+    P.set(x, y, e === 0 ? '#140608' : y === 1 ? R[5] : y === 2 ? R[4] : R[band(3.1 - y / h * 1.4 + ((x + (y >> 1)) % 3 === 0 ? -0.5 : 0) + (x < 4 ? 0.5 : x > w - 5 ? -0.6 : 0), x, y, 1, 4)]); }
+  return P.done();
+}
+/** a keyboard / gamepad focus walker over a panel's controls: arrows (WASD) move, left / right adjust, Enter / Space act;
+ *  the focus ring shows only once keys are used (the pointer hides it again) */
+export class Nav {
+  constructor() { this.items = []; this.i = 0; this.kbd = false; this._mv = () => { if (this.kbd) { this.kbd = false; this.paint(); } }; addEventListener('pointermove', this._mv); }
+  set(items, i = 0) { this.items = items.filter((x) => x && x.el); this.i = Math.max(0, Math.min(this.items.length - 1, i)); this.paint(); return this; }
+  get cur() { return this.items[this.i]; }
+  focus(i) { const n = this.items.length; if (!n) return; this.i = ((i % n) + n) % n; this.paint(); try { this.cur.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* */ } audio.play('ui_hover', { vol: 0.22 }); this.cur.onFocus?.(); }
+  paint() { for (const it of this.items) it.el.classList.toggle('lf-focus', this.kbd && it === this.cur); }
+  key(code) {
+    if (!this.items.length) return false; const was = this.kbd; this.kbd = true; if (!was) { this.paint(); if (/Arrow|Key[WASD]/.test(code)) return true; } const c = this.cur;
+    if (code === 'ArrowUp' || code === 'KeyW') { this.focus(c.up ? c.up() : this.i - 1); return true; }
+    if (code === 'ArrowDown' || code === 'KeyS') { this.focus(c.down ? c.down() : this.i + 1); return true; }
+    if (code === 'ArrowLeft' || code === 'KeyA') { if (c.left) c.left(); else this.focus(this.i - 1); return true; }
+    if (code === 'ArrowRight' || code === 'KeyD') { if (c.right) c.right(); else this.focus(this.i + 1); return true; }
+    if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === ' ') { c.go?.(); return true; }
+    return false;
+  }
+  dispose() { removeEventListener('pointermove', this._mv); this.items = []; }
+}
+
 export class Scholar {
   constructor() {
     css(); this.root = document.createElement('div'); this.root.className = 'lf-ui'; document.body.appendChild(this.root); this.panels = [];
@@ -226,6 +310,14 @@ export class Scholar {
     b.addEventListener('pointerenter', () => { if (!b.classList.contains('lf-off')) audio.play('ui_hover', { vol: 0.3 }); });
     b.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (b.classList.contains('lf-off')) { audio.play('ui_error', { vol: 0.35 }); return; } b.classList.add('lf-press'); audio.play(sound, { vol: 0.6 }); setTimeout(() => b.classList.remove('lf-press'), 120); fn?.(b); });
     return b;
+  }
+  /** THE BACK PLAQUE: the same cast brass plaque, the same place (top left), on every menu page; fn runs on press */
+  back(fn, { night = false, label = 'Back' } = {}) {
+    const b = this.el('div', 'lf-back' + (night ? ' lf-night' : ''), null, this.root); const w = 64; b.style.backgroundImage = `url(${plaque(w, { night }).toDataURL()})`; b.style.width = `calc(var(--k) * ${w}px)`;
+    const ar = icon('back', { ramp: night ? SILVER : BRASS }); this.add(ar, b); this.el('span', '', label, b); b.classList.add('lf-gone'); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('lf-gone')));
+    b.addEventListener('pointerenter', () => audio.play('ui_hover', { vol: 0.3 }));
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (b.classList.contains('lf-gone')) return; b.classList.add('lf-press'); audio.play('ui_back', { vol: 0.6 }); setTimeout(() => b.classList.remove('lf-press'), 140); fn?.(); });
+    b.hide = () => { b.classList.add('lf-gone'); setTimeout(() => b.remove(), 350); }; return b;
   }
   hoverSound(e, name = 'ui_hover', vol = 0.25) { e.addEventListener('pointerenter', () => audio.play(name, { vol })); return e; }
   add(c, parent) { this.fit(c); parent?.appendChild(c); return c; }

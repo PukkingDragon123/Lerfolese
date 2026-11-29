@@ -24,6 +24,7 @@ import { Spring } from '../core/tween.js';
 import { audio } from '../core/audio.js';
 import { mulberry32 } from '../core/util.js';
 import { Scholar, icon, bar } from '../ui2d/scholar.js';
+import { pushBack } from '../ui3d/worldkit.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
@@ -88,9 +89,8 @@ export class StarsScene extends UIScreen {
   // ---------------------------------------------------------------- the 2D star chart: header, and the reading card of the hovered / chosen figure
   buildUI() {
     const UI = this.UI; const m = save.meta; const all = this.sky.cons; const lit = all.filter((c) => c.state === 2).length, wait = all.filter((c) => c.state === 1).length;
-    const H = (this.headP = UI.panel({ w: 206, h: 58, theme: 'night', anchor: 'top-left', mx: 8, my: 8, seed: 3, pad: 9 })); UI.show(H, false); const row = UI.el('div', '', null, H.inner); Object.assign(row.style, { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' });
+    const H = (this.headP = UI.panel({ w: 206, h: 58, theme: 'night', anchor: 'top-left', mx: 8, my: 34, seed: 3, pad: 9 })); UI.show(H, false); this.relBack = pushBack(() => this.leave(true)); setTimeout(() => { if (!this.leaving) this.backB = UI.back(() => this.leave(), { night: true }); }, 500); const row = UI.el('div', '', null, H.inner); Object.assign(row.style, { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' });
     const tl = UI.el('div', '', null, row); UI.el('div', 'lf-title lf-big', 'Stars', tl); UI.el('div', 'lf-body lf-soft', `${lit} of ${all.length} lit${wait ? `  -  ${wait} waiting` : ''}`, tl).style.whiteSpace = 'nowrap'; void m;
-    const b = UI.button('Return', () => this.leave(), { parent: row, w: 62, night: true, sound: 'ui_back' }); b.style.marginTop = UI.px(2);
     this.cardP = null; setTimeout(() => { UI.show(H, true); }, 900);
   }
   card(c) {
@@ -122,7 +122,7 @@ export class StarsScene extends UIScreen {
     rev.position.copy(V(0, -0.42, 0.5).unproject(this.camera).sub(this.camera.position).normalize().multiplyScalar(2.6).add(this.camera.position)); rev.scale.setScalar(0.01); this.scene.add(rev); this.reveals.push({ g: rev, t: 0, base: rev.position.clone() });
     const lit = this.sky.cons.filter((x) => x.state === 2).length, wait = this.sky.cons.filter((x) => x.state === 1).length; const sub = this.headP.inner.querySelector('.lf-body'); if (sub) sub.textContent = `${lit} of ${this.sky.cons.length} lit${wait ? `  -  ${wait} waiting` : ''}`;
   }
-  leave() { if (this.leaving) return; this.leaving = { t: 0 }; audio.play('whoosh_soft', { vol: 0.6 }); audio.play('transition_whoosh', { vol: 0.5, delay: 0.3 }); this.card(null); this.UI.show(this.headP, false); this.rift.show.target = 0; }
+  leave(fromHistory = false) { if (this.leaving) return; this.leaving = { t: 0 }; if (!fromHistory) this.relBack?.(); this.relBack = null; this.backB?.hide(); this.backB = null; audio.play('whoosh_soft', { vol: 0.6 }); audio.play('transition_whoosh', { vol: 0.5, delay: 0.3 }); this.card(null); this.UI.show(this.headP, false); this.rift.show.target = 0; }
   // ---------------------------------------------------------------- input
   pickC() { if (this.claiming || this.leaving || this.intro) return -1; return this.sky.pick(this.input.ndc, this.camera); }
   onMove() { const i = this.pickC(); if (i !== this.hovI) { this.hovI = i; this.sky.hover = i; const c = this.sky.cons[i]; if (c) { audio.play(c.state === 1 ? 'chime_soft' : 'magic_sparkle', { vol: 0.25 }); this.card(c); this.setRift(c); } else { this.card(null); this.setRift(null); } this.engine.renderer.domElement.style.cursor = i >= 0 ? 'pointer' : ''; } }
@@ -163,5 +163,5 @@ export class StarsScene extends UIScreen {
     this.acc += dt * 5; const r = this.rnd; while (this.acc > 1) { this.acc--; const z = -(1.5 + r() * 6); const p = cam.localToWorld(V((r() - 0.5) * -z * 1.6, (r() - 0.5) * -z * 0.9, z)); this.motes.spawn({ pos: [p.x, p.y, p.z], vel: [(r() - 0.5) * 0.05, (r() - 0.5) * 0.05, 0], wobble: 0.2, life: 3 + r() * 3, sprite: r() < 0.8 ? 'm1' : 'dust', color: r() < 0.5 ? '#c8d0ff' : '#e8d8ff', bright: 0.8 + r() * 0.5, twinkle: 2 + r() * 3, fadeIn: 0.3 }); }
     this.motes.px = Math.max(2, Math.round(this.engine.renderer.getDrawingBufferSize(this._bs || (this._bs = new THREE.Vector2())).y / 320)); this.motes.update(dt, t, this.engine.renderer); this.updateUI(dt);
   }
-  dispose() { this.engine.renderer.domElement.style.cursor = ''; this.UI?.dispose(); this._env?.dispose(); this.motes?.dispose(); this.sky?.dispose(); super.dispose(); }
+  dispose() { this.relBack?.(); this.relBack = null; this.engine.renderer.domElement.style.cursor = ''; this.UI?.dispose(); this._env?.dispose(); this.motes?.dispose(); this.sky?.dispose(); super.dispose(); }
 }
