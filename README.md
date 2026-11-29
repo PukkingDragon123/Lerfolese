@@ -55,3 +55,9 @@ Act II (the Trojan War) and Act III (Mount Olympus: Zeus, Poseidon, Hades) come 
 ## Credits
 
 See [CREDITS.md](CREDITS.md). Audio, fonts and third-party models are all freely licensed (CC0, CC BY, OFL, Apache 2.0 or MIT), with attribution in `assets/audio/CREDITS.md` and `assets/models/CREDITS.md`.
+
+## Desktop (Windows) build
+Lerfolese also ships as a desktop app (Electron). It opens fullscreen; F11 or Alt+Enter toggles windowed mode.
+- Download: GitHub, Actions tab, "Windows build", newest run, artifact **Lerfolese-Windows** (installer + portable .exe).
+- Run from source: `npm install`, then `npm start` (or `npm run start:windowed`).
+- Build locally on Windows: `npm run dist:win` (output in `dist/`).

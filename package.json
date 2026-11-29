@@ -1,0 +1,29 @@
+{
+  "name": "lerfolese",
+  "productName": "Lerfolese",
+  "version": "0.9.0",
+  "description": "Lerfolese - a Greek-myth science roguelike deckbuilder.",
+  "main": "electron/main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:windowed": "electron . --windowed",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:linux": "electron-builder --linux AppImage --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.lerfolese.game",
+    "productName": "Lerfolese",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["index.html", "electron/**", "src/**", "styles/**", "vendor/**", "assets/**", "build/icon.png", "CREDITS.md", "!**/*.b64.json"],
+    "asar": true,
+    "win": { "target": ["nsis", "portable"], "icon": "build/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "Lerfolese" },
+    "portable": { "artifactName": "Lerfolese-${version}-portable.exe" },
+    "linux": { "target": ["AppImage"], "icon": "build/icon.png", "category": "Game" }
+  }
+}
