@@ -79,9 +79,10 @@ const GradeShader = {
     uHarmony: { value: 0.0 }, uHueLight: { value: 0.1 }, uHueShadow: { value: 0.7 }, uSatTarget: { value: 0.42 }, uSatPull: { value: 0.0 },
     uVib: { value: 0.3 }, uSel: { value: new THREE.Vector3(0.15, 0.1, 0.12) },
     uRipC: { value: new THREE.Vector2(0.5, 0.5) }, uRipR: { value: 0 }, uRipK: { value: 0 },
+    uRift: { value: 0 }, uRiftK: { value: 0 }, uRiftG: { value: 0 }, uRiftS: { value: 1.7 }, uRiftC: { value: new THREE.Vector2(0.5, 0.55) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSat, uContrast, uVignette, uGrain, uCA, uFlash, uWarmth, uRolloff, uToe, uHarmony, uHueLight, uHueShadow, uSatTarget, uSatPull, uVib; uniform vec3 uSel; uniform vec3 uLift, uGain, uGamma, uVigColor, uFlashColor; uniform vec2 uRes; uniform vec2 uRipC; uniform float uRipR, uRipK; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSat, uContrast, uVignette, uGrain, uCA, uFlash, uWarmth, uRolloff, uToe, uHarmony, uHueLight, uHueShadow, uSatTarget, uSatPull, uVib; uniform vec3 uSel; uniform vec3 uLift, uGain, uGamma, uVigColor, uFlashColor; uniform vec2 uRes; uniform vec2 uRipC; uniform float uRipR, uRipK; uniform vec2 uRiftC; uniform float uRift, uRiftK, uRiftG, uRiftS; varying vec2 vUv;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   vec3 rgb2hsv(vec3 c){ vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
   vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0); return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
@@ -90,6 +91,27 @@ const GradeShader = {
     vec2 off = cc * dist * uCA * 8.0;
     // a time ripple (the golden apple lets time go): a ring that refracts the frame as it races outward
     vec2 uv0 = vUv; float ring = 0.0; if (uRipK > 0.0) { float asp = uRes.x / max(uRes.y, 1.0); vec2 rd = (vUv - uRipC) * vec2(asp, 1.0); float rr = length(rd); ring = exp(-pow((rr - uRipR) * 14.0, 2.0)) * uRipK; uv0 -= (rd / max(rr, 1e-4)) * ring * 0.022 / vec2(asp, 1.0); }
+    // THE TIME RIFT (battle start / each planning turn): the frame cracks like glass from a point between the fighters:
+    // jagged radial fractures and broken concentric breaks, each shard slipped a hair (refraction), gold light leaking
+    // through the cracks. uRift = how far the tear has run, uRiftK = shard slip, uRiftG = gold leak. Cheap: no texture taps.
+    float rLine = 0.0, rGlow = 0.0, rFac = 0.0, rIn = 0.0;
+    if (uRift > 0.001) {
+      float asp = uRes.x / max(uRes.y, 1.0); vec2 rd = (vUv - uRiftC) * vec2(asp, 1.45); float rr = length(rd) + 1e-4;
+      float an = atan(rd.y, rd.x) / 6.2831853 + 0.5; float N = 11.0; float aN = an * N;
+      // radial fractures: straight runs with sharp kinks (piecewise-linear offsets per crack line), never smooth curves
+      float kq = rr * 7.0; float kn = floor(kq), kf = fract(kq); float j0 = floor(aN), j1 = j0 + 1.0;
+      float w0 = (mix(fract(sin(mod(j0, N) * 91.7 + kn * 13.1 + uRiftS) * 4375.5), fract(sin(mod(j0, N) * 91.7 + (kn + 1.0) * 13.1 + uRiftS) * 4375.5), kf) - 0.5) * 0.55;
+      float w1 = (mix(fract(sin(mod(j1, N) * 91.7 + kn * 13.1 + uRiftS) * 4375.5), fract(sin(mod(j1, N) * 91.7 + (kn + 1.0) * 13.1 + uRiftS) * 4375.5), kf) - 0.5) * 0.55;
+      float e0 = aN - (j0 + w0), e1 = (j1 + w1) - aN; float si = e0 < 0.0 ? j0 - 1.0 : (e1 < 0.0 ? j1 : j0); float sf = clamp(e0 / max(1e-3, e0 + e1), 0.0, 1.0);
+      float de = min(abs(e0), abs(e1)) * rr * 6.2831853 / N;
+      // the cross breaks: straight chords between neighbouring fractures (a polygonal web, staggered per sector, only near the impact)
+      float rp = rr * cos((sf - 0.5) * 6.2831853 / N); float lr = log(rp * 9.0 + 1.0) * 2.1 + 0.8 * fract(sin(mod(si, N) * 17.3 + uRiftS) * 431.7); float ri = floor(lr), rf = fract(lr);
+      float hs = fract(sin(dot(vec2(mod(si, N), ri), vec2(12.99, 78.23)) + uRiftS) * 43758.55); float hs2 = fract(hs * 7.31 + 0.17);
+      rIn = (1.0 - smoothstep(uRift * 1.5 - 0.04, uRift * 1.5, rr)) * smoothstep(0.012, 0.05, rr);
+      float dr = (step(0.5, fract(hs * 3.7)) > 0.5 && rr < 0.42) ? min(rf, 1.0 - rf) * (rp * 9.0 + 1.0) / 18.9 : 1.0; float dd = min(de, dr);
+      rLine = (1.0 - smoothstep(0.0008, 0.0024, dd)) * rIn; rGlow = exp(-dd * 80.0) * rIn * (0.5 + 0.5 * hs); rFac = (hs - 0.5) * rIn;
+      uv0 += (vec2(hs, hs2) - 0.5) * 0.011 * uRiftK * rIn;
+    }
     vec3 col; col.r = texture2D(tDiffuse, uv0 + off).r; col.g = texture2D(tDiffuse, uv0).g; col.b = texture2D(tDiffuse, uv0 - off).b; col += vec3(1.0, 0.86, 0.5) * ring * 0.12;
     // camcorder grade (from R.O.O.M.): highlight roll-off, lift/gamma/gain, a soft toe that keeps blacks velvety
     col = mix(col, col / (1.0 + col * 0.35) * 1.35, uRolloff);
@@ -112,6 +134,7 @@ const GradeShader = {
     float g = hash(vUv * uRes + fract(uTime * 7.13) * 91.7) - 0.5;
     col += g * uGrain * (1.0 - l * 0.5);
     col += (hash(vUv * uRes * 1.37 + 3.1) - 0.5) / 255.0;
+    if (uRift > 0.001) { col *= 1.0 + rFac * 0.16 * uRiftK; col = mix(col, col * vec3(0.94, 0.99, 1.07), 0.6 * uRiftK); col += vec3(1.0, 0.74, 0.3) * (rLine * 1.0 + rGlow * 0.26) * uRiftG + vec3(1.0, 0.95, 0.8) * rLine * 0.3 * uRiftG; } // facets, a cool frozen tint, gold leaking
     col = mix(col, uFlashColor, uFlash);
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }`,
@@ -141,9 +164,9 @@ const RaysShader = {
 //                    On the way out it unfurls from the centre outward.
 // uT: 0 = clear .. 1 = fully covered; uPhase: 0 closing, 1 opening (the motion differs, the coverage is symmetric).
 const WipeShader = {
-  uniforms: { uT: { value: 0 }, uPhase: { value: 0 }, uStyle: { value: 0 }, uCenter: { value: new THREE.Vector2(0.5, 0.5) }, uAspect: { value: 1.7 }, uRes: { value: new THREE.Vector2(1280, 720) }, uColor: { value: new THREE.Color(0x120d1c) }, uTime: { value: 0 }, uMode: { value: 0 } },
+  uniforms: { tFreeze: { value: null }, uFreeze: { value: 0 }, uT: { value: 0 }, uPhase: { value: 0 }, uStyle: { value: 0 }, uCenter: { value: new THREE.Vector2(0.5, 0.5) }, uAspect: { value: 1.7 }, uRes: { value: new THREE.Vector2(1280, 720) }, uColor: { value: new THREE.Color(0x120d1c) }, uTime: { value: 0 }, uMode: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-  fragmentShader: `uniform float uT, uPhase, uStyle, uAspect, uTime, uMode; uniform vec2 uCenter, uRes; uniform vec3 uColor; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tFreeze; uniform float uFreeze; uniform float uT, uPhase, uStyle, uAspect, uTime, uMode; uniform vec2 uCenter, uRes; uniform vec3 uColor; varying vec2 vUv;
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
   float fbm5(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + vec2(1.7, 9.2); a *= 0.5; } return s; }
@@ -161,7 +184,27 @@ const WipeShader = {
     return D; }
   void main(){
     vec2 uv = vUv; float T = clamp(uT, 0.0, 1.0); vec2 q = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5);
-    if (uStyle < 0.5) {
+    if (uStyle > 1.5) {
+      // ================= PERSONA (the default): the outgoing frame FREEZES and is sliced into slanted strips that get
+      // shoved aside while ink / gold / ivory bands slam across from alternating sides (staggered, sharp leading edges,
+      // a gold rule on each edge, engraved hatching); the bands then shear off the other way over the new scene.
+      float sl = uv.y + (uv.x - 0.5) * 0.3; float nb = 7.0; float bi = floor(sl * nb + 1.0); float bf = fract(sl * nb + 1.0);
+      float hb = h21(vec2(bi, 3.7)); float dir = mod(bi, 2.0) < 0.5 ? 1.0 : -1.0; float d0 = hb * 0.32;
+      float xe = (dir > 0.0 ? uv.x : 1.0 - uv.x) - (bf - 0.5) * 0.09;
+      float pr = uPhase < 0.5 ? clamp((T - d0) / 0.62, 0.0, 1.0) : clamp(((1.0 - T) - d0) / 0.62, 0.0, 1.0); pr = 1.0 - pow(1.0 - pr, 3.0);
+      float edge = uPhase < 0.5 ? pr * 1.32 - 0.16 - xe : xe - (pr * 1.32 - 0.16); // > 0: covered
+      float kind = h21(vec2(bi, 9.1)); vec3 ink = vec3(0.05, 0.04, 0.07), gold = vec3(0.89, 0.71, 0.33), ivory = vec3(0.95, 0.92, 0.84), blood = vec3(0.5, 0.09, 0.11);
+      vec3 bc = kind > 0.86 ? gold : kind > 0.74 ? ivory : kind > 0.66 ? blood : ink;
+      bc *= 0.92 + 0.08 * step(0.5, fract((uv.x * uAspect + uv.y * 0.62) * 90.0)); // engraved hatching
+      bc = mix(bc, gold * 1.1, (1.0 - smoothstep(0.0, 0.012, abs(bf - 0.03))) * (kind > 0.66 ? 0.0 : 0.9)); // a gold hairline along each band
+      float lead = 1.0 - smoothstep(0.0, 0.014, abs(edge)); bc = mix(bc, gold * 1.25, lead * step(0.0, edge)); // the bright leading edge
+      vec4 o = vec4(0.0);
+      if (uFreeze > 0.5 && uPhase < 0.5) { vec2 fu = uv + vec2(-dir * pr * 0.06, 0.0); vec3 fr = texture2D(tFreeze, clamp(fu, 0.001, 0.999)).rgb; fr = mix(fr, fr * vec3(0.8, 0.84, 0.95), T); o = vec4(fr, 1.0); }
+      if (edge > 0.0) o = vec4(bc, 1.0);
+      if (uPhase < 0.5 && T > 0.985) o = vec4(ink, 1.0);
+      if (o.a <= 0.0) discard;
+      gl_FragColor = o;
+    } else if (uStyle < 0.5) {
       // ================= CLOUDS: three parallax decks of real cumulus. Each deck's density is domain-warped billow noise
       // at six octaves (fractal cauliflower edges at every scale, so no round lobes or circles), and coverage is a bias
       // that sweeps across from the deck's entering side, so the leading edge follows the clouds' own contours (never a
@@ -445,14 +488,17 @@ export class Engine {
 
   // scene-change transition: covers the screen (clouds or galaxy), runs fn, uncovers. center in 0..1 screen coords
   // (the galaxy's vortex). style: 'cloud' (default) | 'galaxy'; color / mode are kept for old callers (ignored).
-  async wipe(fn, { center = [0.5, 0.5], color = 0x120d1c, dur = null, mode = 0, style = 'cloud' } = {}) {
-    const u = this.wipeMat.uniforms; u.uCenter.value.set(center[0], 1 - center[1]); u.uColor.value.set(color); u.uMode.value = mode; u.uStyle.value = style === 'galaxy' ? 1 : 0;
-    const d = dur ?? (style === 'galaxy' ? 0.85 : 0.72); this.wipeActive = true; this.wipeStyle = style;
-    u.uPhase.value = 0; await tweens.to(u.uT, { value: 1 }, Math.max(0.6, d), { ease: 'inOutQuad' });
+  async wipe(fn, { center = [0.5, 0.5], color = 0x120d1c, dur = null, mode = 0, style = 'persona' } = {}) {
+    if (style === 'cloud') style = 'persona'; // (UI remake) the default scene change is the angular Persona wipe; the galaxy stays where it is used
+    const u = this.wipeMat.uniforms; u.uCenter.value.set(center[0], 1 - center[1]); u.uColor.value.set(color); u.uMode.value = mode; u.uStyle.value = style === 'galaxy' ? 1 : style === 'persona' ? 2 : 0;
+    const d = dur ?? (style === 'galaxy' ? 0.85 : style === 'persona' ? 0.5 : 0.72); this.wipeActive = true; this.wipeStyle = style; const P = style === 'persona';
+    if (P) { this._wantFreeze = true; u.uFreeze.value = 0; window.__game && import('./audio.js').then(({ audio }) => { audio.play('transition_whoosh', { vol: 0.45, rate: 1.25 }); audio.play('card_snap', { vol: 0.35, delay: 0.16, rate: 0.8 }); }).catch(() => {}); }
+    u.uPhase.value = 0; await tweens.to(u.uT, { value: 1 }, P ? d : Math.max(0.6, d), { ease: P ? 'linear' : 'inOutQuad' });
     if (fn) await fn();
     await this.warmup(); // never a loading frame: the transition stays closed (and keeps animating) until the new scene's shaders are compiled and it has drawn
     await tweens.wait(0.1);
-    u.uPhase.value = 1; await tweens.to(u.uT, { value: 0 }, Math.max(0.65, d * 1.08), { ease: 'inOutQuad' });
+    u.uPhase.value = 1; u.uFreeze.value = 0; if (P) window.__game && import('./audio.js').then(({ audio }) => audio.play('whoosh_soft', { vol: 0.4, rate: 1.3 })).catch(() => {});
+    await tweens.to(u.uT, { value: 0 }, P ? d * 1.1 : Math.max(0.65, d * 1.08), { ease: P ? 'linear' : 'inOutQuad' });
     this.wipeActive = false;
   }
 
@@ -540,7 +586,10 @@ export class Engine {
     if (this.uiVisible) { lfxSet(LFX_UI); this.renderer.clearDepth(); this.renderer.render(this.ui.scene, this.ui.camera); }
     if (this.wipeActive) {
       const wu = this.wipeMat.uniforms; wu.uTime.value = this.time;
-      if (this.pixelOn || this.wipeStyle === 'galaxy') { wu.uRes.value.copy(this.wipeArt); const cc = this.renderer.getClearAlpha(); this._cc ??= new THREE.Color(); this.renderer.getClearColor(this._cc); this.renderer.setRenderTarget(this.wipeRT); this.renderer.setClearColor(0x000000, 0); this.renderer.clear(); this.renderer.render(this.wipeScene, this.wipeCam); this.renderer.setClearColor(this._cc, cc);
+      if (this._wantFreeze) { this._wantFreeze = false; try { // the Persona wipe's freeze-frame: this very frame, copied before the bands draw over it
+        const sz = this.renderer.getDrawingBufferSize(this._fsz ||= new THREE.Vector2()); if (!this.freezeTex || this.freezeTex.image.width !== sz.x || this.freezeTex.image.height !== sz.y) { this.freezeTex?.dispose(); this.freezeTex = new THREE.FramebufferTexture(sz.x, sz.y); }
+        this.renderer.copyFramebufferToTexture(this.freezeTex); wu.tFreeze.value = this.freezeTex; wu.uFreeze.value = 1; } catch (e) { wu.uFreeze.value = 0; } }
+      if ((this.pixelOn || this.wipeStyle === 'galaxy') && this.wipeStyle !== 'persona') { wu.uRes.value.copy(this.wipeArt); const cc = this.renderer.getClearAlpha(); this._cc ??= new THREE.Color(); this.renderer.getClearColor(this._cc); this.renderer.setRenderTarget(this.wipeRT); this.renderer.setClearColor(0x000000, 0); this.renderer.clear(); this.renderer.render(this.wipeScene, this.wipeCam); this.renderer.setClearColor(this._cc, cc);
         this.renderer.setRenderTarget(null); const u = this.wipeUpMat.uniforms; u.tArt.value = this.wipeRT.texture; u.uOff.value.set(0, 0); this.renderer.render(this.wipeUpScene, this.upCam); }
       else { this.renderer.getDrawingBufferSize(wu.uRes.value); this.renderer.clearDepth(); this.renderer.render(this.wipeScene, this.wipeCam); }
     }

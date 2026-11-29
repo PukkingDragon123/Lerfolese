@@ -43,7 +43,9 @@ const SHORT = { gaze: 'Petrifies 2 cards', steal: 'Steals your top used card', a
 class Echo {
   constructor(L, e) {
     this.L = L; this.e = e; this.uid = e.uid; this.small = !!(e.def.isHead || e.def.minion); this.t = Math.random() * 2; this.k = new Spring(0, 9, 0.9); this.hl = new Spring(0, 10, 0.8); this.key = '';
-    this.num = new FloatText(null, { font: 'big', align: 'center', lighten: false, depth: 0.12 }); this.sub = new FloatText(null, { font: 'tiny', align: 'center', lighten: false }); this.lab = new FloatText(null, { font: 'tiny', align: 'center', lighten: false });
+    // (UI remake) the apple's prediction on Persona plates: the number slanted on a plate coloured by what is coming (blood: a blow,
+    // steel: a guard, gold: a boon, violet: a curse), the detail on a small ink strip, the move's name on a gold tag
+    this.num = new FloatText(null, { font: 'big', align: 'center', lighten: false, depth: 0.12, italic: 0.14 }); this.sub = new FloatText(null, { font: 'tiny', align: 'center', plate: 'ink' }); this.lab = new FloatText(null, { font: 'tiny', align: 'center', plate: 'gold' });
     for (const T of [this.num, this.sub, this.lab]) L.S.ui.root.add(T.group);
     this.hand = clockHand(); L.S.ui.root.add(this.hand);
     this.ghost = null; this.mat = null; this.wantGhost = !this.small;
@@ -60,9 +62,10 @@ class Echo {
     const key = sc ? JSON.stringify(sc) : ''; if (key === this.key) return; this.key = key; this.sc = sc;
     if (!sc) { this.num.hide(); this.sub.hide(); this.lab.hide(); this.k.target = 0; return; }
     const big = this.small ? 'head' : 'big';
-    this.num.set([[[sc.num, sc.col]]], { fonts: [big] }); this.num.show(); this.num.pop.kick(3);
+    const plate = { attack: 'blood', guard: 'steel', buff: 'gold', curse: 'violet', special: 'violet' }[sc.kind] || 'ink';
+    this.num.set([[[sc.num, plate === 'gold' ? '#1a1018' : '#fff4e2']]], { fonts: [big], plate }); this.num.show(); this.num.pop.kick(3);
     if (sc.sub) { this.sub.set([[[sc.sub, sc.subCol || COL.none]]], { fonts: ['tiny'] }); this.sub.show(); } else this.sub.hide();
-    this.lab.set([[[(sc.label || '').toUpperCase(), '#efe4cf']]], { fonts: ['tiny'] }); this.k.target = 1; this.t = 0;
+    this.lab.set([[[(sc.label || '').toUpperCase(), '#1a1018']]], { fonts: ['tiny'] }); this.k.target = 1; this.t = 0;
   }
   // the loop: appear, perform, hold, fade (2.8 s), so the echo reads as a glimpse of the future, never a second foe
   update(dt, show, focus) {

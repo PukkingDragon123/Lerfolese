@@ -1,6 +1,7 @@
 // Spoils: gold flies into the jar and the foes' own curios are laid out (no card rewards: cards come from merging).
 import * as THREE from 'three';
-import { Signboard, Strip } from '../ui3d/objects.js';
+import { FloatText } from '../ui3d/floatlabel.js';
+import { Backdrop } from '../ui3d/persona.js';
 import { uiPos } from '../ui3d/craft.js';
 import { UIScreen, tabletopWorld } from '../ui3d/widgets.js';
 import { CloudButton as Button3D, CloudPanel as Panel } from '../ui3d/instruments.js'; // buttons are soft clouds
@@ -13,7 +14,7 @@ import { audio } from '../core/audio.js';
 
 // a curio on display: the detailed 3D model floating over a marble pedestal (rarity aura, astral rune band, glints;
 // idle spin and bob, lifts and brightens on hover, spins up when taken). Small tokens (map inventory) float bare.
-const RAR_INK = { common: '#5a4a3a', uncommon: '#1e6a4a', rare: '#4e2e9e', legendary: '#8a5a08' };
+const RAR_INK = { common: '#8a7a64', uncommon: '#1e6a4a', rare: '#4e2e9e', legendary: '#b8862e' };
 export class ItemToken {
   constructor(id, { size = 2.2 } = {}) {
     this.id = id; const g = (this.group = new THREE.Group()); const ped = size >= 2;
@@ -31,18 +32,20 @@ export class RewardScene extends UIScreen {
     this.engine.setFx({ bloom: [0.6, 0.6, 0.75], tilt: { focus: 0.5, width: 0.22, amount: 2.5 }, grade: { warmth: 0.6, vignette: 0.55 } });
     this.engine.add(this); this.pushInput(); audio.playMusic('event');
     const W = this.W, H = this.H;
-    this.title = new Signboard([enc.kind === 'guardian' ? 'The Piece Is Taken' : rewards.loot ? 'Spoils of Battle' : 'Spoils of Science'], { hang: 2 }); this.title.group.scale.setScalar(Math.min(1.2, W * 1.1 / this.title.w)); uiPos(this.title.group, 0, H - 1.45, 3); this.root.add(this.title.group);
-    this.pouch = new Pouch(); this.pouch.group.position.set(-W + 2.6, H - 2.2, 2); this.root.add(this.pouch.group); this.shownGold = run.gold - rewards.gold; this.pouch.set(this.shownGold);
-    this.goldTag = new Strip([[[`+${rewards.gold} gold`, '#7a4a14']]], { maxW: 8 }); uiPos(this.goldTag.group, -W + 6.4, H - 4.4, 2); this.root.add(this.goldTag.group);
+    // (UI remake) Persona layout: slanted gold / blood bands sweep across the table, the title slams in on an ink plate top-left
+    this.bd = new Backdrop({ dim: 0.25, main: false }); this.bd.group.position.z = 0.5; this.root.add(this.bd.group);
+    this.title = new FloatText([[enc.kind === 'guardian' ? 'The Piece Is Taken' : rewards.loot ? 'Spoils of Battle' : 'Spoils of Science', '#f0cf7a']], { font: 'title', plate: 'ink', italic: 0.14, accent: '#a3262a', anchor: 'left' }); this.root.add(this.title.group); this.title.place(-W + 0.8, H - 1.5, 3); setTimeout(() => this.title.show(), 140);
+    this.pouch = new Pouch(); this.pouch.group.position.set(-W + 2.0, H - 4.4, 2); this.root.add(this.pouch.group); this.shownGold = run.gold - rewards.gold; this.pouch.set(this.shownGold);
+    this.goldTag = new FloatText([[`+${rewards.gold} GOLD`, '#1a1018']], { font: 'head', plate: 'gold', italic: 0.1, anchor: 'left' }); this.goldTag.place(-W + 3.7, H - 3.9, 2); this.root.add(this.goldTag.group); setTimeout(() => this.goldTag.show(), 380);
     tweens.run(1.2, (e) => { this.pouch.set(Math.round(this.shownGold + rewards.gold * e)); }, { delay: 0.4 }); for (let i = 0; i < 8; i++) audio.play('coin_single', { delay: 0.4 + i * 0.12, vol: 0.6, minGap: 0 });
     this.picked = false; this.items = [];
     // only what the foes carried: gold and their curios, laid out on the table and pocketed. NO CARDS: new cards come
     // only from merging (Discoveries, in battle) and from events.
-    this.lbl = new Strip([[[rewards.items.length ? 'The foes carried:' : 'The foes carried only gold.', '#2a160c']]], { maxW: 16 }); uiPos(this.lbl.group, 0, 3.6, 3.5); this.root.add(this.lbl.group);
+    this.lbl = new FloatText([[rewards.items.length ? 'THE FOES CARRIED' : 'THE FOES CARRIED ONLY GOLD', '#efe6d2']], { font: 'body', plate: 'ink', italic: 0.1 }); this.lbl.place(0, 3.6, 3.5); this.root.add(this.lbl.group); setTimeout(() => this.lbl.show(), 300);
     const n = rewards.items.length; rewards.items.forEach((id, i) => {
       const t = new ItemToken(id, { size: 2.6 }); t.group.position.set((i - (n - 1) / 2) * 4.2, 0.6, 3); this.root.add(t.group); this.items.push(t);
       if (!run.items.includes(id)) run.items.push(id); const j = this.game.journal; j.items[id] = (j.items[id] || 0) + 1;
-      const nm = new Strip([[[ITEMS[id]?.name || id, '#7a4a14']]], { maxW: 3.9, tacks: 1 }); uiPos(nm.group, (i - (n - 1) / 2) * 4.2, -1.9, 3.4); this.root.add(nm.group); (this.names ||= []).push(nm);
+      const nm = new FloatText([[(ITEMS[id]?.name || id).toUpperCase(), '#f0cf7a']], { font: 'body', plate: 'ink', accent: RAR_INK[rarityOf(id)] }); nm.place((i - (n - 1) / 2) * 4.2, -1.9, 3.4); this.root.add(nm.group); (this.names ||= []).push(nm); setTimeout(() => nm.show(), 520 + i * 90);
       audio.play('magic_shimmer', { delay: 0.6 + i * 0.3 });
     });
     this.game.saveJournal(); this.itemTaken = true; this.picked = true; this.lootMode = true;
@@ -56,12 +59,12 @@ export class RewardScene extends UIScreen {
     const j = this.game.journal; j.items[hit.id] = (j.items[hit.id] || 0) + 1; this.game.saveJournal();
     for (const t of this.items) if (t !== hit) tweens.to(t.group.scale, { x: 0.01, y: 0.01, z: 0.01 }, 0.4, { ease: 'inBack' });
     tweens.to(hit.group.position, { x: -this.W + 5, y: this.H - 2 }, 0.8, { ease: 'inOutCubic' }).then(() => tweens.to(hit.group.scale, { x: 0.01, y: 0.01, z: 0.01 }, 0.3));
-    this.itemLbl.set([[[`${ITEMS[hit.id].name}!`, '#7a4a14']]]);
+    this.itemLbl?.set([[[`${ITEMS[hit.id].name}!`, '#7a4a14']]]);
     return true;
   }
   onMove() { const hit = this.ray(this.items.map((t) => t.hit))[0]?.object.userData.item; for (const t of this.items) { const h = t === hit; if (h && !t.hover) { audio.play('chime_soft', { vol: 0.5 }); this.tip.show(t.tipLines(), Math.max(-this.W + 4, t.group.position.x - 5), t.group.position.y + 3, 8); } if (!h && t.hover) this.tip.hide(); t.hover = h; } }
   leave() { if (this.leaving) return; this.leaving = true; if (this.enc?.kind === 'guardian') this.game.areaComplete(); else this.game.afterNode(); }
-  update(dt, t) { this.world.update(dt, t); this.updateUI(dt); const pp = this.ptr(3); this.pouch.update(dt, pp); for (const it of this.items) it.update(dt, t); this.title.update(dt, null, t); this.goldTag.update(dt, pp); this.lbl.update(dt, pp); this.itemLbl?.update(dt, pp); for (const n of this.names || []) n.update(dt, pp); }
+  update(dt, t) { this.world.update(dt, t); this.updateUI(dt); const pp = this.ptr(3); this.pouch.update(dt, pp); this.bd.update(dt); for (const it of this.items) it.update(dt, t); this.title.update(dt); this.goldTag.update(dt); this.lbl.update(dt); for (const n of this.names || []) n.update(dt); }
 }
 
 export function cardTip(c) {

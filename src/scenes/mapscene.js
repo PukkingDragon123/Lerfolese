@@ -68,7 +68,7 @@ export class MapScene extends UIScreen {
   buildHUD() {
     const W = this.W, H = this.H; const r = this.run;
     const A = AREAS[r.area] || AREAS.wilderness; this.runHud = new BattleHUD({ mode: 'map', sub: `LOOP ${roman(r.loop)} &middot; ${A.chapter.toUpperCase()} &middot; ${Math.max(0, (r.pos ? this.map.nodes[r.pos]?.row ?? -1 : -1) + 1)}/${this.map.rows}` }); this.runHud.setVitals(r.player.hp, r.player.maxHp, 0, r.gold);
-    this.items = r.items.map((id, i) => { const t = new ItemToken(id, { size: 1.5 }); t.group.position.set(-W + 1.6 + i * 1.7, H - 6.7, 2); this.root.add(t.group); return t; });
+    this.items = []; // (UI remake) the curios ride in the backpack on the HUD (click it for the spoils view)
     this.addButton(new Button3D('Journal', () => this.openJournal(), { w: 3.6, h: 1.1, size: 50, color: 'purple' }), W - 3.9, H - 4.4, 2); // clouds need more air between them
     this.addButton(new Button3D(`Deck (${r.deck.length})`, () => this.openDeck(), { w: 3.6, h: 1.1, size: 46 }), W - 3.9, H - 6.5, 2);
     this.addButton(new Button3D('Menu', () => this.game.toMenu(), { w: 3.6, h: 1.1, size: 50, color: 'red' }), W - 3.9, H - 8.6, 2);

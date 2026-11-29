@@ -16,6 +16,7 @@ import { BASICS, POWERS, KEYWORDS, describeCard, cardRarity, FORM_NAME, KIND_LAB
 import { computeMove, flatten, describeAttack } from '../game/combos.js';
 import { audio } from '../core/audio.js';
 import { uiRig } from './craft.js';
+import { pushBack } from './persona.js';
 
 const Z = 16, K = (40 - Z) / 40; // the overlay floats at depth Z; its children are laid out in screen-plane units
 const ease = { out: (x) => 1 - Math.pow(1 - x, 3), back: (x) => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }, io: (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2) };
@@ -91,7 +92,7 @@ export class CardInspect {
     for (const [m, ro, z] of [[this.shadowQ, 53, -0.9], [this.frameI, 53, -0.86], [this.frameG, 53, -0.84], [this.pic, 54, -0.8]]) { m.renderOrder = ro; m.position.z = z; m.frustumCulled = false; root.add(m); }
     // the floating words
     this.words = []; this.buildWords(); audio.play('card_whoosh'); audio.play('whoosh_heavy', { vol: 0.5 }); if (book) setTimeout(() => this.open && !this.closing && audio.play('book_open'), 260);
-    this.handler = this.game.input.push(this.input()); this.upd = this.E.add({ update: (dt) => this.update(dt) }); this.punch = 1;
+    this.handler = this.game.input.push(this.input()); this.upd = this.E.add({ update: (dt) => this.update(dt) }); this.punch = 1; this.unback = pushBack(() => this.close(true)); // the browser / Android Back closes it
     return this;
   }
   buildWords() {
@@ -119,7 +120,7 @@ export class CardInspect {
     const S = this;
     return { modal: true, click() { S.close(); return true; }, key(e) { if (['Escape', 'Backspace', 'Space', 'Enter', 'BrowserBack'].includes(e.code)) S.close(); return true; }, move() { return true; }, dragstart() { return true; }, drag() { return true; }, dragend() { return true; }, wheel() { return true; }, longpress() { return true; } };
   }
-  close() { if (!this.open || this.closing) return; if (this.t < 0.25) return; this.closing = true; this.ct = 0; audio.play(this.cover ? 'book_close' : 'card_whoosh'); audio.play('whoosh_soft', { vol: 0.5 }); }
+  close(force = false) { if (!this.open || this.closing) return; if (this.t < 0.25 && !force) return; this.unback?.(); this.unback = null; this.closing = true; this.ct = 0; audio.play(this.cover ? 'book_close' : 'card_whoosh'); audio.play('whoosh_soft', { vol: 0.5 }); }
   update(dt) {
     if (!this.open) return; const rdt = Math.min(0.05 * (window.__ff || 1), dt); if (this.freeze != null) this.t = this.freeze; else if (!this.closing) this.t += rdt; else this.ct += rdt;
     // the reverse transition runs the same timeline backwards, faster
@@ -153,7 +154,7 @@ export class CardInspect {
   winCorners() { const v = this.view; const cv = v.body.extra.cv; const host = cv || v.pivot; host.updateMatrixWorld(true); const W = CARD_W, H = CARD_H; const x0 = (PIC_WIN.x / 120 - 0.5) * W, x1 = ((PIC_WIN.x + PIC_WIN.w) / 120 - 0.5) * W, y1 = (0.5 - PIC_WIN.y / 168) * H, y0 = (0.5 - (PIC_WIN.y + PIC_WIN.h) / 168) * H; const out = []; const p = new THREE.Vector3();
     for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { p.set(x, y, 0.01); host.localToWorld(p); this.root.worldToLocal(p); out.push([p.x, p.y]); } return out; }
   dispose() {
-    if (!this.open) return; this.open = false; this.game.input.remove(this.handler); this.E.remove(this.upd); if (this.src?.group) this.src.group.visible = true;
+    if (!this.open) return; this.open = false; this.unback?.(); this.unback = null; this.game.input.remove(this.handler); this.E.remove(this.upd); if (this.src?.group) this.src.group.visible = true;
     this.view.dispose(); for (const p of this.pages) p.m.dispose(); this.firstPage?.material.map?.dispose(); this.big?.dispose(); this.E.ui.scene.remove(this.root); this.root.remove(this.view.group);
     for (const G of [this.dim, this.slash, this.ivory, this.shards, this.pic, this.frameG, this.frameI, this.shadowQ, ...this.words.filter((w) => !w.children.includes(this.titleT?.parent))]) G.traverse((o) => { if (!o.isMesh || o.geometry?.userData?.shared || o.parent === this.titleT) return; o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { if (m.map?.isCanvasTexture) m.map.dispose(); m.dispose(); } });
     this.opts.onClose?.();

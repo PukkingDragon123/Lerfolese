@@ -8,6 +8,8 @@ import { sprite } from '../gfx/sprites.js';
 import { hash2 } from '../gfx/art/core.js';
 import { Spring } from '../core/tween.js';
 import { ink } from './objects.js';
+import { vecText } from './craft.js';
+import { SlantPlate } from './persona.js';
 
 const round = Math.round;
 const faceZ = (m) => { m.rotation.x = Math.PI / 2; return m; }; // lathe axis (Y) -> toward the camera
@@ -180,34 +182,36 @@ export class LawTag extends Body {
 // ================================================================ ENEMY BOARD: walnut tally board under a foe + parchment intent flag above it
 const ST_INK = { burn: '#a83a10', wet: '#1e5a8a', venom: '#3e6a22', weak: '#5a3a8a', vulnerable: '#9e2218', strength: '#8a1a1c', stun: '#8a6a10', prone: '#8a6a10', evade: '#1e6a5a', blind: '#4e2e7e', dizzy: '#9e2218' };
 export class EnemyBoard {
+  // PERSONA NAMEPLATE (UI remake): a slanted ink plate with gold sides and a blood accent slab: the name in small gold
+  // Alagard, a slanted HP gauge (the predicted loss hatched pale), the count, a steel Block shield, status chips. It shears
+  // in on spawn and jolts (with a white flash) when the foe is hurt. (plain fights keep the parchment intent flag)
   constructor(name) {
-    this.name = name; this.group = new THREE.Group(); this.board = new Body(); this.board.tiltK = 0; this.group.add(this.board.group);
-    this.tex = new SurfTex(80, 26); this.mesh = mesh(slab(5, 26 / PX, 0.22, { cut: 0.14, bevel: 0.07 }), [frontMat(this.tex.tex), sideMat('walnut')], this.board.pivot, { ink: 0.045 });
-    for (const s of [-1, 1]) { const r = mesh(turned([[0.025, 0], [0.025, 0.5]], 12), plainMat('rope'), this.board.pivot); r.position.set(s * 1.9, 26 / PX / 2 - 0.1, -0.06); }
+    this.name = name; this.group = new THREE.Group(); this.plate = new SlantPlate({ w: 4.3, h: 1.12, kind: 'ink', accent: '#8e1f24', depth: 0.1, accOff: [0.14, -0.12] }); this.group.add(this.plate.group); this.plate.enter(0.1);
     this.flag = new Body(); this.flag.tiltK = 0; this.group.add(this.flag.group); this.flagTex = new SurfTex(68, 26);
     this.flagGeo = new THREE.PlaneGeometry(68 / PX, 26 / PX, 16, 4); this.flagMesh = mesh(this.flagGeo, paperMat(), this.flag.pivot); this.flagMesh.material.map = this.flagTex.tex; this.flagMesh.position.x = 68 / PX / 2 + 0.06; this.flagBase = Float32Array.from(this.flagGeo.attributes.position.array);
     const pole = mesh(turned([[0.05, -1.25], [0.05, 0.85], [0.1, 0.9], [0.11, 0.97], [0.06, 1.04], [0.001, 1.06]], 28), plainMat('walnut'), this.flag.pivot, { ink: 0.025 }); pole.position.y = -0.05; void pole;
-    this.flag.group.visible = false; this.hpKey = ''; this.key = ''; this.vis = true; this.bob = Math.random() * 6; this.show = new Spring(0, 12, 0.5); this.show.target = 1;
+    this.flag.group.visible = false; this.hpKey = ''; this.key = ''; this.vis = true; this.bob = Math.random() * 6;
   }
-  /** the forecast: how much HP this foe will have after the coming turn (null = none); shown as cracked, paled wax */
+  /** the forecast: how much HP this foe will have after the coming turn (null = none); shown hatched on the gauge */
   setForecast(hpAfter) { const h = hpAfter == null ? null : Math.max(0, hpAfter); if (h === this.fcHp) return; this.fcHp = h; if (this.hp != null) { this.hpKey = ''; this.setHP(this.hp, this.max, this.block, this.st); } }
   setHP(hp, max, block, st) {
     const keys = Object.keys(st || {}).filter((k) => st[k] && typeof st[k] !== 'object'); const fh = this.fcHp != null && this.fcHp < hp ? this.fcHp : null; const key = `${hp}/${max}/${block}/${keys.map((k) => k + st[k]).join(',')}/${fh}`; if (key === this.hpKey) return;
-    const hurt = this.hp != null && hp < this.hp; this.hpKey = key; this.hp = hp; this.max = max; this.block = block; this.st = st; if (hurt) { this.board.kick(0.7); }
-    const H = keys.length ? 36 : 26; if (this.tex.h !== H) { this.tex.dispose(); this.tex = new SurfTex(80, H); this.mesh.material[0].map = this.tex.tex; this.mesh.material[0].needsUpdate = true; this.mesh.geometry = slab(5, H / PX, 0.22, { cut: 0.14, bevel: 0.07 }); this.mesh.position.y = -(H - 26) / PX / 2; }
-    this.tex.paint((S) => {
-      wood(S, 0, 0, 80, H, RAMP.walnut, { seed: this.name.length, base: 2, knots: 1, quiet: true }); S.bevel(null, { lit: 2, dark: -2 });
-      inscribe(S, this.name.toUpperCase(), 4, 9, 'tiny', 'paint', { ramp: RAMP.ivory });
-      // HP channel: carved groove with red wax poured to the current value, notches every tenth
-      const X0 = 4, X1 = 41, Y0 = 12, Y1 = 22; const f = Math.max(0, hp / max); const xf = X0 + round((X1 - X0) * f);
-      for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const edge = y === Y0 || y === Y1 || x === X0 || x === X1; if (edge) { S.setT(x, y, y === Y1 || x === X1 ? 4 : 0); continue; } if (x < xf) S.set(x, y, RAMP.wax, y === Y0 + 1 ? 4 : y === Y1 - 1 ? 1 : (x + y) % 9 === 0 ? 4 : 3); else S.setT(x, y, y === Y0 + 1 ? 0 : 1); }
-      for (let i = 1; i < 10; i++) { const x = X0 + round((X1 - X0) * i / 10); S.setT(x, Y0, 0); S.setT(x, Y1, 1); if (x >= xf) S.setT(x, Y0 + 1, 0); }
-      if (xf > X0 + 1 && xf < X1) for (let y = Y0 + 1; y < Y1; y++) S.set(xf, y, RAMP.wax, y < Y1 - 2 ? 2 : 1);
-      if (fh != null) { const xa = X0 + round((X1 - X0) * Math.max(0, fh / max)); for (let y = Y0 + 1; y < Y1; y++) for (let x = Math.max(X0 + 1, xa); x < xf; x++) S.set(x, y, RAMP.parch, (x - y) % 3 === 0 ? 3 : 6); } // the predicted loss: paled, hatched wax
-      const txt = fh != null ? `${Math.max(0, hp)}→${fh}` : `${Math.max(0, hp)}/${max}`; const nf = measure(txt, 'num') > 35 ? 'tiny' : 'num'; inscribe(S, txt, 43 + Math.max(0, round((35 - measure(txt, nf)) / 2)), nf === 'num' ? 22 : 20, nf, 'paint', { ramp: RAMP.ivory });
-      if (block > 0) { const bx = 64, by = 1; for (let y = 0; y < 10; y++) for (let x = 0; x < 14; x++) { const u = Math.abs(x - 6.5) / 7, v = y / 10; if (u > 1 - Math.max(0, v - 0.55) * 1.6) continue; S.set(bx + x, by + y, RAMP.iron, y === 0 || u > 0.82 ? 4 : 2); } inscribe(S, String(block), bx + 7 - round(measure(String(block), 'tiny') / 2), by + 8, 'tiny', 'paint', { color: '#f2ecd8' }); }
-      let x = 4; for (const k of keys) { const t = `${k.slice(0, 4).toUpperCase()} ${st[k] === true ? '' : st[k]}`.trim(); const w = measure(t, 'tiny') + 6; if (x + w > 78) break;
-        for (let y = 25; y < 34; y++) for (let xx = x; xx < x + w; xx++) S.set(xx, y, RAMP.parch, y === 25 ? 6 : y === 33 ? 3 : xx === x || xx === x + w - 1 ? 4 : 5); inscribe(S, t, x + 3, 32, 'tiny', 'ink', { color: ST_INK[k] || '#2a1a14' }); x += w + 2; }
+    const prev = this.hp; const hurt = prev != null && hp < prev; this.hpKey = key; this.hp = hp; this.max = max; this.block = block; this.st = st; if (hurt) this.plate.hit(Math.min(1.4, 0.45 + (prev - hp) / 16));
+    this.plate.resize(4.3, keys.length ? 1.5 : 1.12);
+    this.plate.paint((g, W, H, P) => {
+      const name = this.name.toUpperCase();
+      const nx = P.skewAt(9) + 8; vecText(g, name, nx, 10.5, 'body', { color: '#f0cf7a', outline: '#07050a' });
+      // the gauge: a slanted channel, crimson to the current HP, the predicted loss hatched ivory, tenth notches, a gold frame
+      const y0 = 14, y1 = 22, xa = P.skewAt(y1) + 7, xb = W - 44, sk = 3; const f = Math.max(0, Math.min(1, hp / max)); const xf = xa + (xb - xa) * f;
+      const quad = (x0, x1, c) => { g.beginPath(); g.moveTo(x0 + sk, y0); g.lineTo(x1 + sk, y0); g.lineTo(x1, y1); g.lineTo(x0, y1); g.closePath(); if (c) { g.fillStyle = c; g.fill(); } };
+      quad(xa, xb, '#140a0e'); const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, hp <= max * 0.3 ? '#ff6a4a' : '#e0473a'); gr.addColorStop(1, '#7a141c'); if (xf > xa + 0.5) quad(xa, xf, gr);
+      if (fh != null) { const xc = xa + (xb - xa) * Math.max(0, fh / max); g.save(); quad(xc, xf, 'rgba(241,232,212,0.28)'); g.clip(); g.strokeStyle = 'rgba(255,246,220,0.75)'; g.lineWidth = 0.8; for (let x = xc - 10; x < xf + 10; x += 2.6) { g.beginPath(); g.moveTo(x, y1); g.lineTo(x + 7, y0); g.stroke(); } g.restore(); }
+      g.strokeStyle = 'rgba(7,5,10,0.8)'; g.lineWidth = 0.6; for (let i = 1; i < 10; i++) { const x = xa + (xb - xa) * i / 10; g.beginPath(); g.moveTo(x + sk, y0); g.lineTo(x + sk * 0.6, y0 + 3); g.stroke(); }
+      g.fillStyle = 'rgba(255,230,190,0.35)'; g.fillRect(xa + sk, y0, Math.max(0, xf - xa), 1.2); quad(xa, xb); g.strokeStyle = '#d8ac52'; g.lineWidth = 0.75; g.stroke();
+      const txt = fh != null ? `${Math.max(0, hp)}-${fh}` : `${Math.max(0, hp)}/${max}`; vecText(g, txt, W - P.skewAt(y1) * 0.5 - 6, 22, 'num', { color: fh != null ? '#ffd0b8' : '#f3ead6', outline: '#07050a', align: 'right' });
+      if (block > 0) { const bx = W - 30, by = 1.5; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 14, by); g.lineTo(bx + 14, by + 6); g.lineTo(bx + 7, by + 11.5); g.lineTo(bx, by + 6); g.closePath(); const sg = g.createLinearGradient(0, by, 0, by + 11); sg.addColorStop(0, '#5a8ab0'); sg.addColorStop(1, '#1a344c'); g.fillStyle = sg; g.fill(); g.strokeStyle = '#cfeaff'; g.lineWidth = 0.8; g.stroke(); vecText(g, String(block), bx + 7, by + 8, 'tiny', { color: '#ffffff', outline: '#0a1420', align: 'center' }); }
+      let x = P.skewAt(32) + 8; for (const k of keys) { const t = `${k.slice(0, 4).toUpperCase()} ${st[k] === true ? '' : st[k]}`.trim(); const w = measure(t, 'tiny') + 7; if (x + w > W - 4) break; const c = ST_INK[k] || '#4a3a5a';
+        g.beginPath(); g.moveTo(x + 2, 26); g.lineTo(x + w + 2, 26); g.lineTo(x + w, 34); g.lineTo(x, 34); g.closePath(); g.fillStyle = c; g.fill(); g.strokeStyle = 'rgba(255,236,200,0.6)'; g.lineWidth = 0.5; g.stroke(); vecText(g, t, x + 4, 32.5, 'tiny', { color: '#fff4e0', outline: '#07050a' }); x += w + 3; }
     });
   }
   setIntent(it, value, hits) {
@@ -225,13 +229,13 @@ export class EnemyBoard {
     });
   }
   update(dt, x, y, yTop, t = performance.now() / 1000) {
-    if (!this.vis) return; this.bob += dt; this.show.update(dt); this.board.updateBody(dt, null); this.flag.updateBody(dt, null);
-    this.board.group.position.set(x, y - 26 / PX / 2, 1); this.board.pivot.rotation.z += Math.sin(t * 1.1 + this.bob) * 0.012;
+    if (!this.vis) return; this.bob += dt; this.plate.update(dt); this.flag.updateBody(dt, null);
+    this.group.position.set(0, 0, 0); this.plate.group.position.set(x, y - this.plate.h / 2, 1); this.plate.group.rotation.z = Math.sin(t * 1.1 + this.bob) * 0.006;
     this.flag.group.position.set(x - 2.0, yTop + 0.35 + Math.sin(this.bob * 2.2) * 0.08, 1.5);
-    const a = this.flagGeo.attributes.position; const b = this.flagBase; for (let i = 0; i < a.count; i++) { const u = (b[i * 3] + 68 / PX / 2) / (68 / PX); a.setZ(i, Math.sin(t * 5 + u * 4 + this.bob) * 0.12 * u); a.setY(i, b[i * 3 + 1] - u * u * 0.08); } a.needsUpdate = true;
+    if (this.flag.group.visible) { const a = this.flagGeo.attributes.position; const b = this.flagBase; for (let i = 0; i < a.count; i++) { const u = (b[i * 3] + 68 / PX / 2) / (68 / PX); a.setZ(i, Math.sin(t * 5 + u * 4 + this.bob) * 0.12 * u); a.setY(i, b[i * 3 + 1] - u * u * 0.08); } a.needsUpdate = true; }
   }
-  setVisible(b) { if (this.vis === b) return; this.vis = b; this.group.visible = b; }
-  dispose() { this.tex.dispose(); this.flagTex.dispose(); this.group.parent?.remove(this.group); }
+  setVisible(b) { if (this.vis === b) return; this.vis = b; this.group.visible = b; if (b) this.plate.enter(0.02); }
+  dispose() { this.plate.dispose(); this.flagTex.dispose(); this.group.parent?.remove(this.group); }
 }
 
 // ================================================================ NUMBER CHIPS: painted wooden chips that pop out and tumble (damage / heal)

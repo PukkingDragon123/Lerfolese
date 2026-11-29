@@ -19,8 +19,8 @@ import { inspectCard } from '../ui3d/cardinspect.js'; // cards remake: click a c
 import { warmCardPictures } from '../gfx/cardscene.js';
 import { Pile } from '../ui3d/kit.js';
 import { hud, BattleHUD, chapterTitle } from '../ui3d/hud.js';
-import { FloatNumbers, FloatSpeech, FloatText } from '../ui3d/floatlabel.js';
-import { PlateTip } from '../ui3d/instruments.js'; // battle tooltips sit on brass-and-ivory plates (no clouds in battle)
+import { FloatNumbers, FloatSpeech } from '../ui3d/floatlabel.js';
+import { cutIn, PTip, TimeRift } from '../ui3d/persona.js'; // UI remake: Persona cut-ins, compact slanted tips, the time rift
 import { Flex } from '../gfx/ragdoll.js';
 import { ShotCam, Prepare, dilemmaScene, dilemmaReply, chooseCards, Tutorial } from './battlecine.js';
 import { uiRig } from '../ui3d/craft.js';
@@ -61,10 +61,10 @@ export class BattleScene {
     for (const e of this.battle.enemies) this.addEnemyView(e);
     this.held = new HeldLayer(this); // PLACE -> MERGE -> End Turn RELEASES (prepared objects wait in the air)
     // the artifacts that bend the arithmetic hang as leather tags on the HUD (they twitch when they trigger)
-    this.artTags = {}; for (const id of run.items) { const d = ITEMS[id]; if (!d || !(d.math || ['talaria', 'aegis', 'greaves', 'ram'].includes(id))) continue; this.hudB.addLaw(d.name, d.text); this.artTags[id] = this.hudB.laws?.[this.hudB.laws.length - 1]; }
+    // (UI remake) the artifacts live in the backpack on the HUD; it hops with the curio's name when one triggers
     this.intents = this.plain ? null : new IntentLayer(this); this.thinkK = 0; // foes' thought bubbles; the camera's 'thinking' zoom
     { const names = [...new Set(this.battle.enemies.filter((e) => !e.def.isHead && !e.def.minion).map((e) => e.def.name))]; this.hudB.setObjective(`Defeat ${names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names.at(-1) : names[0] || 'the foe'}`); }
-    this.engine.setWorld(this.scene, this.camera);
+    this.engine.setWorld(this.scene, this.camera); this.rift = this.plain ? null : new TimeRift(this); // THE TIME RIFT: the planning turn's time stop, made visible
     this.engine.setFx({ rays: this.stage?.sunPos ? { pos: this.stage.sunPos, strength: 0.22, thresh: 0.86, decay: 0.955, density: 0.85, tint: 0xffc890 } : null, exposure: EXPOSURE.battle, bloom: [0.22, 0.5, 0.9], tilt: false, ao: 1.15, grade: GRADE_BATTLE });
     this.handler = this.input.push(this.makeInput());
     this.heatUI = this.plain ? null : new HeatLayer(this); // APPLE HEAT (rules agent): the thermometer (click = vent) and the apples' glow
@@ -173,7 +173,7 @@ export class BattleScene {
     this.drawPile = new Pile('DRAW', cardBackTex()); this.discardPile = new Pile('USED', cardBackTex()); ui.root.add(this.drawPile.group, this.discardPile.group);
     hud.attach(this.engine, this.input); hud.clear();
     const enc = this.encounter; this.hudB = new BattleHUD({ floor: (this.runData.stats.floors || 0) + 1, kind: enc.kind, onEnd: () => this.endTurn(), plain: !!enc.tutorial });
-    this.tooltip = new PlateTip({ maxW: 13 }); this.preview = new PlateTip({ maxW: 12 });
+    this.tooltip = new PTip({ maxW: 12 }); this.preview = new PTip({ maxW: 12 });
     this.barks = []; this.numbers = new FloatNumbers(ui.scene);
     this.layoutUI(); this.onResize = () => this.layoutUI();
   }
@@ -358,9 +358,9 @@ export class BattleScene {
     const d = BASICS[c.id]; const P = POWERS[c.id]; const text = (d ? [...cardRules(d, c.up > 0), ...(d.launch ? ['LAUNCH'] : [])] : P ? [...(P.text || [])] : []).join(' ');
     const kws = Object.keys(KEYWORDS).filter((k) => new RegExp(`(^|[^A-Za-z])${k.replace(/[{}]/g, '\\$&')}`, 'i').test(text)).filter((k, i, a) => a.findIndex((x) => KEYWORDS[x][0] === KEYWORDS[k][0]) === i).slice(0, 3); // (one tip per keyword; the inspect view has the rest)
     if (!kws.length || s.slot.cards.length > 1) { this.tooltip.hide(); return; }
-    const L = []; for (const k of kws) L.push([[KEYWORDS[k][0] + '  ', '#8c1a30'], [KEYWORDS[k][1], '#2a160c']]);
-    const b = s.base || { x: 0, y: 0 }; const right = b.x < this.ui.W * 0.35; const x = clamp(b.x + (right ? 8.2 : -8.2), -this.ui.W + 6.5, this.ui.W - 6.5);
-    this.tooltip.show(L, x, Math.min(this.ui.H - 3, b.y + 2.6), 9.5, { maxW: 11 });
+    const panels = kws.map((k) => [[[KEYWORDS[k][0], '#f0cf7a']], [[KEYWORDS[k][1], '#efe6d2']]]); // one slanted ink panel per keyword, name in gold
+    const b = s.base || { x: 0, y: 0 }; const right = b.x < this.ui.W * 0.35; const x = clamp(b.x + (right ? 6.6 : -6.6), -this.ui.W + 4.5, this.ui.W - 4.5);
+    this.tooltip.show(null, x, Math.min(this.ui.H - 3, b.y + 2.8), 9.5, { maxW: 10, panels });
   }
   /** CARD INSPECT: the slot's card (or its merged spell) flies up into a held framing; its power plays as a full 3D scene */
   inspectSlot(s) {
@@ -400,7 +400,8 @@ export class BattleScene {
     // time flows again: a ripple races out from the golden apple, colour returns, the hanging dust drifts on; then it all plays out
     if (this.plain) { audio.play('whoosh_soft', { vol: 0.5 }); await tweens.wait(0.2); } // plain: just throw
     else { const ap = new THREE.Vector3(); this.hudB.bell.group.getWorldPosition(ap); ap.project(this.engine.ui.camera); this.engine.ripple([ap.x * 0.5 + 0.5, ap.y * 0.5 + 0.5], 1.2, 1);
-    audio.play('clockwork', { vol: 0.6 }); audio.play('whoosh_heavy', { vol: 0.4, delay: 0.1 }); await tweens.wait(0.4); }
+    audio.play('clockwork', { vol: 0.6 }); audio.play('whoosh_heavy', { vol: 0.4, delay: 0.1 }); await (this.rift?.seal() || tweens.wait(0.4)); // the rift REVERSES: shards fly home, the cracks seal, time flows
+    cutIn({ title: 'Time Flows', sub: 'THE FOES ACT', kind: 'foe', small: true, hold: 0.3 }); }
     try { await this.battle.endTurn(); } finally { this.busy = false; } this.afterAction();
   }
   // THE RESULT: what time actually did, next to what the apple predicted (they match: the rules are deterministic)
@@ -417,8 +418,8 @@ export class BattleScene {
   async finish() {
     if (this.done) return; this.done = true; const won = this.battle.phase === 'won';
     this.battle.finish(); await tweens.wait(0.6);
-    if (won) { audio.play('sting_victory'); this.prof.act('cheer'); this.bark('player', vpick(PLAYER_BARKS.win), 2.5); this.hudB.setEnd(false); await this.showBanner('Victory', 'THE WILDS GROW QUIET', '', 1.1); }
-    else { audio.stopMusic(1); audio.play('sting_defeat'); await this.showBanner('The Universe Resets', 'THE JOURNAL REMEMBERS', 'dread', 1.3); }
+    this.rift?.seal(); if (won) { audio.play('sting_victory'); this.prof.act('cheer'); this.bark('player', vpick(PLAYER_BARKS.win), 2.5); this.hudB.setEnd(false); await this.showBanner('Victory', 'THE WILDS GROW QUIET', 'victory', 1.1); }
+    else { audio.stopMusic(1); audio.play('sting_defeat'); await this.showBanner('The Universe Resets', 'THE JOURNAL REMEMBERS', 'defeat', 1.3); }
     await tweens.wait(0.5); await this.tutorialHook('finish', won);
     this.resolve({ won, kind: this.encounter.kind, enemies: this.encounter.enemies });
   }
@@ -431,13 +432,8 @@ export class BattleScene {
     await this.showBanner(chapterTitle(foes), note, kind === 'guardian' ? 'dread' : '', 0.9);
   }
   // a banner in big floating letters (Alagard 32), springing up mid-screen, then folding away
-  async showBanner(title, sub = '', kind = '', hold = 0.7) {
-    audio.play('transition_whoosh', { vol: 0.5 }); const col = kind === 'dread' ? '#ff8a7a' : kind === 'arc' ? '#d8b8ff' : '#ffe6a8';
-    const T = new FloatText([[title, col]], { font: 'title', align: 'center', lighten: false }); if (T.w > this.ui.W * 1.8) T.set([[title, col]], { font: 'head' }); /* long chapter titles step down a size */ const U = sub ? new FloatText([[sub, '#d8ccb4']], { font: 'head', align: 'center', lighten: false }) : null;
-    this.ui.scene.add(T.group); T.place(0, this.ui.H * 0.42, 10); T.show(); if (U) { this.ui.scene.add(U.group); U.place(0, this.ui.H * 0.42 - 1.7, 10); setTimeout(() => U.show(), 120); }
-    const up = { update: (dt) => { T.update(dt); U?.update(dt); } }; this.engine.add(up);
-    await tweens.wait(0.45 + hold); T.hide(); U?.hide(); setTimeout(() => { this.engine.remove(up); T.dispose(); U?.dispose(); }, 500);
-  }
+  // a Persona cut-in: slanted ink / gold bands slam across, the title shoots in, a gold sub-tag snaps under it (persona.js)
+  async showBanner(title, sub = '', kind = '', hold = 0.7) { await cutIn({ title, sub, kind: kind || 'chapter', hold }); }
   bark(who, text, life = 2.4, important = false) {
     if (!text) return; if (!important && (this.barks.some((b) => !b.note.dropped) || Math.random() < 0.45)) return; // spoken lines kept rare and short
     for (const o of this.barks) if (o.who === who) o.note.drop(); // one line per speaker
@@ -507,9 +503,11 @@ export class BattleScene {
         audio.play('glass_clink'); audio.play('magic_shimmer', { delay: 0.1 }); S.prof.act('cast'); S.bark('player', vpick(['Two of everything. Narcissus would be jealous.', 'A reflection with mass. Unsettling.', 'Mirror, mirror: hit him twice.']), 1.8); await tweens.wait(0.4);
       },
       async cloned(copy, src) { audio.play('string_pluck', { vol: 0.6 }); S.bark('player', `An echo of ${BASICS[src.cards[0].id]?.name || 'that'}. Again!`, 1.6); await tweens.wait(0.15); },
-      artifact(id) { S.wear?.trigger(id); const t = S.artTags?.[id]; if (t) { t.kick?.(1.6); t.pop?.kick?.(3); } if (!String(id).startsWith('law:')) audio.play('chime_soft', { vol: 0.35, minGap: 0.2 }); },
+      artifact(id) { S.wear?.trigger(id); if (!String(id).startsWith('law:')) { S.hudB.ping?.(id); audio.play('chime_soft', { vol: 0.35, minGap: 0.2 }); } },
       async battleStart(B) { S.syncHand(); for (const e of B.enemies) S.refreshEnemy(e); await S.chapterCard(B); await tweens.wait(0.25); const lead = B.enemies.find((e) => !e.def.isHead); if (lead) S.bark(lead, vpick(lead.def.barks.start), 2.6); await tweens.wait(0.8); S.bark('player', vpick(PLAYER_BARKS.start), 2.4); await S.tutorialHook('battleStart', B); },
-      async playerTurn(B) { S.shotCam.release(2.2); S.syncHand(); for (const e of B.enemies) S.refreshEnemy(e); S.hudB.setTurn(B.turn); if (B.turn === 1 && !S.plain) S.showBanner('Time Stops', 'PLAN · PREDICT · RING THE APPLE'); audio.play('clockwork', { vol: 0.35 }); if (B.player.hp < B.player.maxHp * 0.3) S.bark('player', vpick(PLAYER_BARKS.low)); await S.tutorialHook('playerTurn', B); },
+      async playerTurn(B) { S.shotCam.release(2.2); S.syncHand(); for (const e of B.enemies) S.refreshEnemy(e); S.hudB.setTurn(B.turn);
+        if (!S.plain && !B.over) { S.rift?.crack(B.turn === 1); if (B.turn === 1) S.showBanner('Time Stops', 'PLAN · PREDICT · RING THE APPLE', 'player'); else cutIn({ title: `Turn ${roman(B.turn)}`, sub: 'TIME STANDS STILL', kind: 'player', small: true, hold: 0.35 }); } // time freezes: the frame cracks (big on the first turn)
+        audio.play('clockwork', { vol: 0.35 }); if (B.player.hp < B.player.maxHp * 0.3) S.bark('player', vpick(PLAYER_BARKS.low)); await S.tutorialHook('playerTurn', B); },
       async drew(slots) { S.syncHand(); audio.play('card_slide', { vol: 0.8 }); for (let i = 0; i < Math.min(slots.length, 6); i++) audio.play('card_slide', { delay: i * 0.07, vol: 0.6 }); await tweens.wait(0.12); },
       async reshuffle() { audio.play('card_shuffle'); },
       async petrified(cards) { audio.play('stone_grind'); S.syncHand(); S.bark('player', 'My cards! They are... gravel now.'); await tweens.wait(0.4); },
@@ -653,7 +651,7 @@ export class BattleScene {
   }
 
   dispose() {
-    this.input.remove(this.handler); this.engine.remove(this); this.prepT?.dispose(); this.tut?.dispose(); for (const b of this.barks || []) b.note.dispose(); this.camera.fov = this.baseFov;
+    this.input.remove(this.handler); this.engine.remove(this); this.prepT?.dispose(); this.rift?.dispose(); this.tut?.dispose(); for (const b of this.barks || []) b.note.dispose(); this.camera.fov = this.baseFov;
     this.ui.scene.remove(this.ui.root); this.heatUI?.dispose(); this.heatUI = null; this.hudB.dispose(); this.tooltip.dispose(); this.preview.dispose(); hud.clear(); for (const [, v] of this.hand.views) this.ui.scene.remove(v.group);
     this.numbers.clear(); this.battle = null;
   }

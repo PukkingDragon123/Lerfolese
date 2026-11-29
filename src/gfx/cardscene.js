@@ -214,12 +214,15 @@ const ISAAC = { state: 'none', P: null, poses: new Map(), gen: 0, owner: null };
 export function warmCardPictures() {
   if (ISAAC.state !== 'none') return; ISAAC.state = 'loading';
   Promise.all([import('../models/minis.js'), import('../models/professor.js')]).then(async ([{ bake }, { createProfessor }]) => {
-    const P = createProfessor(); ISAAC.P = P; if (P.ctrl) P.ctrl.visible = false; if (P.ghost) P.ghost.visible = false; const dt = 1 / 60; const step = (s) => { for (let t = 0; t < s; t += dt) P.update(dt); };
-    const snap = async (name) => { await new Promise((r) => setTimeout(r, 0)); P.root.updateMatrixWorld(true); const parts = bake(P.root); const g = new THREE.Group(); for (const p of parts) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = true; g.add(m); } const h = P.handWorld ? P.handWorld(1, V()) : V(0.3, 1.2, 0.2); ISAAC.poses.set(name, { g, hand: h }); ISAAC.gen++; };
+    // (no stall) the rig is stepped in time slices of a few ms, yielding a frame between them, and each pose is baked in its own frame
+    const idle = () => new Promise((r) => { if (typeof requestAnimationFrame === 'function' && !document.hidden) requestAnimationFrame(() => r()); else setTimeout(r, 16); });
+    await idle(); await idle(); const P = createProfessor(); ISAAC.P = P; if (P.ctrl) P.ctrl.visible = false; if (P.ghost) P.ghost.visible = false; const dt = 1 / 60;
+    const step = async (s) => { let t0 = performance.now(); for (let t = 0; t < s; t += dt) { P.update(dt); if (performance.now() - t0 > 5) { await idle(); t0 = performance.now(); } } };
+    const snap = async (name) => { await idle(); P.root.updateMatrixWorld(true); const parts = bake(P.root); const g = new THREE.Group(); for (const p of parts) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = true; g.add(m); } const h = P.handWorld ? P.handWorld(1, V()) : V(0.3, 1.2, 0.2); ISAAC.poses.set(name, { g, hand: h }); ISAAC.gen++; };
     for (const f of ['satyr', 'kobalos', 'boar']) loadFig(f);
-    step(1.2); await snap('idle');
-    for (const a of ['throw', 'hurl', 'spin', 'gravity', 'timestop']) { step(1.4); const I = P.act(a, { object: true }) ?? IMPACT[a]; step(I * 0.55); await snap(a + '_w'); step(I * 0.45 + 0.1); await snap(a + '_s'); }
-    step(1.6); P.act('think'); step(0.9); await snap('think'); step(2.4);
+    await step(1.2); await snap('idle');
+    for (const a of ['throw', 'hurl', 'spin', 'gravity', 'timestop']) { await step(1.4); const I = P.act(a, { object: true }) ?? IMPACT[a]; await step(I * 0.55); await snap(a + '_w'); await step(I * 0.45 + 0.1); await snap(a + '_s'); }
+    await step(1.6); P.act('think'); await step(0.9); await snap('think'); await step(2.4);
     ISAAC.state = 'ready'; ISAAC.gen++;
   }).catch((e) => { console.warn('card pictures: isaac', e); ISAAC.state = 'failed'; });
 }

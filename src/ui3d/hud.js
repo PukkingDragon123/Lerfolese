@@ -8,6 +8,7 @@ import { Bell, LawTag, EnemyBoard, roman } from './hudparts.js';
 import { Hourglass, CoinJar, PlateTip } from './instruments.js';
 import { TimeApple } from './timeapple.js';
 import { FloatTip, FloatText } from './floatlabel.js';
+import { Backpack, SpoilsView } from './backpack.js';
 import { audio } from '../core/audio.js';
 
 const _v = new THREE.Vector3();
@@ -27,7 +28,7 @@ class Hud {
   feed(text, kind = '') { if (kind === 'arc') this.toast(plain(text)); }
   // a caption in floating letters (a gold initial, then pale bone), dropping in under the top edge, folding away after a beat
   toast(text) {
-    this.attach(window.__game?.engine); const tx = String(text); const T = new FloatText([[tx[0] || '', '#ffcc6a'], [tx.slice(1), '#f2ead8']], { font: 'body', align: 'center', lighten: false }); this.root.add(T.group); T.show();
+    this.attach(window.__game?.engine); const tx = String(text); const T = new FloatText([[tx[0] || '', '#ffcc6a'], [tx.slice(1), '#f2ead8']], { font: 'body', align: 'center', lighten: false, plate: 'ink' }); this.root.add(T.group); T.show();
     const s = { T, t: 0, life: 2.8, y: this.H + 1 }; this.slips.push(s); audio.play('page_turn', { vol: 0.2, minGap: 120 });
     while (this.slips.filter((x) => x.life > 0).length > 3) { const o = this.slips.find((x) => x.life > 0); o.life = 0; }
     return s;
@@ -77,7 +78,8 @@ export class BattleHUD {
     this.root = new THREE.Group(); this.root.name = 'battle-hud'; this.engine.ui.scene.add(this.root);
     this.area = area; this.floor = floor; this.kind = kind; this.sub = sub ? plain(sub) : null; this.turn = 1; this.objective = foes.length ? `Defeat ${foes.join(' & ')}` : '';
     this.gauge = new Hourglass(); this.pouch = new CoinJar(); this.root.add(this.gauge.group, this.pouch.group); // Integrity sand-glass (Block shield on its pillar), gold jar
-    this.note = new FloatText(null, { font: 'body', align: 'right', anchor: 'right', anchorY: 'top' }); this.root.add(this.note.group); this.note.show(); // the chapter heading, in floating letters
+    this.note = new FloatText(null, { font: 'body', align: 'right', anchor: 'right', anchorY: 'top', plate: 'ink', italic: 0.1, accent: kind === 'elite' || kind === 'guardian' ? '#a3262a' : '#b88a34' }); this.root.add(this.note.group); this.note.show(); // floor / turn on a small slanted plate
+    this.pack = new Backpack(); this.root.add(this.pack.group); this.pack.setCount(window.__game?.run?.items?.length || 0); // the bag: click for the run's spoils
     if (mode !== 'map') {
       this.bell = isPlain ? new Bell() : new TimeApple(); this.root.add(this.bell.group); // End Turn: the golden apple that lets time go (plain, the prologue: a wooden bell stand, 'Throw!')
       this.laws = []; this.lawTip = new PlateTip({ maxW: 12 });
@@ -90,7 +92,8 @@ export class BattleHUD {
     const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this._W = W;
     uiPos(this.gauge.group, -W + 2.3 * k, H - 3.25 * k, 1); this.gauge.group.scale.setScalar(1.0 * k);
     uiPos(this.pouch.group, -W + 6.2 * k, H - 2.5 * k, 1.2); this.pouch.group.scale.setScalar(0.9 * k);
-    this.note.place(W - 0.5 * k, H - 0.45 * k, 1.5);
+    this.note.place(W - 0.4 * k, H - 0.4 * k, 1.5);
+    uiPos(this.pack.group, -W + 9.6 * k, H - 2.45 * k, 1.4); this.pack.group.scale.setScalar(0.9 * k);
     if (this.mode === 'map') return;
     uiPos(this.bell.group, W - 3.0 * k, -H + 3.2 * k, 1.2); this.bell.group.scale.setScalar(0.85 * k); this.layoutForecast?.();
     this.layoutLaws();
@@ -100,8 +103,8 @@ export class BattleHUD {
   writeNote() {
     const L = [];
     const sub = this.sub || `Floor ${roman(this.floor)} · Turn ${roman(this.turn)}${this.kind !== 'battle' && this.kind !== 'normal' ? ` · ${this.kind === 'guardian' ? 'Guardian' : 'Elite'}` : ''}`;
-    L.push([[sub, this.kind === 'elite' || this.kind === 'guardian' ? '#8f2a2e' : '#5a3622']]); // a short label only (floor, turn); no paragraphs
-    this.note.set(L, { fonts: ['head'] }); this.note.pop.kick(3); if (this._W != null) this.layout();
+    L.push([[sub.toUpperCase(), this.kind === 'elite' || this.kind === 'guardian' ? '#ffb8a0' : '#f0cf7a']]); // a short label only (floor, turn); no paragraphs
+    this.note.set(L, { fonts: ['body'] }); this.note.pop.kick(3); if (this._W != null) this.layout();
   }
   _set(k, v, fn) { if (this.v[k] !== v) { this.v[k] = v; fn(v); } }
   setVitals(hp, max, block, gold) { this.gauge.set(hp, max, this.mode === 'map' ? 0 : block); this.pouch.set(gold); }
@@ -112,7 +115,7 @@ export class BattleHUD {
   ringEnd() { this.bell?.ring(); }
   /** THE HYPOTHESIS readout over the golden apple: what ringing it will do (exact), in three short crisp lines */
   setForecast(fc, B) {
-    if (!this.bell) return; if (!this.fcT) { this.fcT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08 }); this.root.add(this.fcT.group); }
+    if (!this.bell) return; if (!this.fcT) { this.fcT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08, plate: 'ink' }); this.root.add(this.fcT.group); }
     if (!fc) { this.fcT.hide(); this._fcK = ''; return; }
     const you = fc.you, lose = Math.max(0, you.hp0 - you.hp), dealt = fc.dealt || 0, heat = fc.heat0 !== fc.heat ? `Heat ${fc.heat0}→${fc.heat}` : '';
     let rows, fonts;
@@ -126,7 +129,7 @@ export class BattleHUD {
   }
   /** THE RESULT, after time flowed: a short stamp where the hypothesis was (the experiment, checked) */
   showResult(rows) {
-    if (!this.bell) return; if (!this.resT) { this.resT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08 }); this.root.add(this.resT.group); }
+    if (!this.bell) return; if (!this.resT) { this.resT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08, plate: 'ink' }); this.root.add(this.resT.group); }
     this.resT.set(rows, { fonts: ['tiny', 'head'] }); this.resT.show(); this.resT.pop.kick(5); this.resLife = 2.8; const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this.resT.place(this.edgeX(this.resT, W, k), -H + 6.25 * k, 1.3); this.resT.group.scale.multiplyScalar(0.9 * k);
   }
   layoutForecast() { if (!this.fcT || !this.bell) return; const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this.fcT.place(this.edgeX(this.fcT, W, k), -H + 6.25 * k, 1.3); this.fcT.group.scale.multiplyScalar(0.9 * k); }
@@ -137,10 +140,12 @@ export class BattleHUD {
   wellHit() { return false; } wellUI() { return [0, 0]; } setWellHot() {}
   /** UI-plane position of an instrument (for coins / sand flying to it): 'hp' | 'gold' */
   instrumentUI(which) { (which === 'gold' ? this.pouch : this.gauge).group.getWorldPosition(_v); return [_v.x, _v.y]; }
-  addLaw(name, tip) { const l = new LawTag(plain(name), plain(tip)); this.root.add(l.group); this.laws.push(l); this.layoutLaws(); audio.play('pin', { vol: 0.5 }); }
+  addLaw() {} // (UI remake) the artifacts live in the backpack now; ping(id) when one triggers
+  ping(id) { this.pack?.ping(id); }
+  openSpoils() { const r = window.__game?.run; if (!r || this._spoils) return; this.pack.squash(1); this.pack.open.kick(9); audio.play('pouch_jingle', { vol: 0.5 }); this._spoils = new SpoilsView(window.__game, { items: r.items, gold: r.gold, onClose: () => { this._spoils = null; } }).open(); }
   plate(name) { const p = new EnemyBoard(name); this.root.add(p.group); this.plates.add(p); return p; }
   move() {
-    const inst = [this.gauge.hit, this.pouch.hit]; const hit = this.ray([...(this.bell?.hit || []), ...inst, ...(this.laws || []).map((l) => l.hit)]); const o = hit?.object;
+    const inst = [this.gauge.hit, this.pouch.hit, this.pack.hit]; const hit = this.ray([...(this.bell?.hit || []), ...inst, ...(this.laws || []).map((l) => l.hit)]); const o = hit?.object; this.pack.hover = o === this.pack.hit;
     const g = o === this.gauge.hit, j = o === this.pouch.hit; if ((g && !this.gauge.hover) || (j && !this.pouch.hover)) audio.play(j ? 'coin_single' : 'ui_hover', { vol: 0.25 }); this.gauge.hover = g; this.pouch.hover = j;
     if (!this.bell) return;
     const bell = !!o?.userData.bell || this.bell.hit.includes(o), law = o?.userData.law || null;
@@ -150,18 +155,19 @@ export class BattleHUD {
   }
   click() {
     if (hud.chapterCard?._done) { hud.skipChapter(); return true; }
-    const hit = this.ray([...(this.bell?.hit || []), this.gauge.hit, this.pouch.hit]); if (!hit) return;
+    const hit = this.ray([...(this.bell?.hit || []), this.gauge.hit, this.pouch.hit, this.pack.hit]); if (!hit) return;
+    if (hit.object === this.pack.hit) { this.openSpoils(); return true; }
     if (hit.object === this.gauge.hit) { this.gauge.flip(); return true; }
     if (hit.object === this.pouch.hit) { this.pouch.shakeIt(); return true; }
-    if (this.bell.hit.includes(hit.object)) { if (this.bell.enabled) this.onEnd?.(); else { this.bell.rz.kick(4); audio.play('ui_error'); } return true; }
+    if (this.bell?.hit.includes(hit.object)) { if (this.bell.enabled) this.onEnd?.(); else { this.bell.rz.kick(4); audio.play('ui_error'); } return true; }
   }
   update(dt) {
     const p = hud.pointer(2);
-    this.gauge.update(dt, p); this.pouch.update(dt, p); this.note.update(dt);
+    this.gauge.update(dt, p); this.pouch.update(dt, p); this.note.update(dt); this.pack.setCount(window.__game?.run?.items?.length || 0); this.pack.update(dt, p);
     if (this.mode !== 'map') { this.bell.update(dt, p); for (const l of this.laws) l.update(dt, p); this.fcT?.update(dt); if (this.resT) { this.resLife -= dt; if (this.resLife <= 0) this.resT.hide(); this.resT.update(dt); } }
   }
   dispose() {
-    this.engine.remove(this); this.engine.ui.scene.remove(this.root); if (this.handler) window.__game.input.remove(this.handler); this.lawTip?.dispose?.(); disposeTree(this.root);
+    this.engine.remove(this); this._spoils?.dispose(); this.pack.dispose(); this.engine.ui.scene.remove(this.root); if (this.handler) window.__game.input.remove(this.handler); this.lawTip?.dispose?.(); disposeTree(this.root);
     for (const p of this.plates) p.dispose(); this.plates.clear();
   }
 }

@@ -64,6 +64,7 @@ export class Audio {
     const file = def.files[Math.floor(Math.random() * def.files.length)];
     const go = (buf) => {
       if (!buf) return;
+      if (o.reverse) buf = this._rev(buf); // the same licensed sample played backwards (the time rift sealing: a rewind)
       const src = this.ctx.createBufferSource(); src.buffer = buf;
       const v = o.variance ?? 0.06;
       src.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() * 2 - 1) * v);
@@ -76,6 +77,7 @@ export class Audio {
     const b = this.buffers.get(file);
     if (b !== undefined) go(b); else this._load(file).then(go);
   }
+  _rev(buf) { this.revs ||= new WeakMap(); let r = this.revs.get(buf); if (r) return r; r = this.ctx.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate); for (let c = 0; c < buf.numberOfChannels; c++) r.copyToChannel(buf.getChannelData(c).slice().reverse(), c); this.revs.set(buf, r); return r; }
   playMusic(name, opts = {}) {
     if (name === this.musicName && this.music) return;
     if (!this.ctx) { this._pendingMusic = { name, opts }; return; }
