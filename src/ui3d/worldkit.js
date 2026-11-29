@@ -41,7 +41,7 @@ export function pushBack(fn) {
 const SIDE_OF = { brass: 'brass', scrap: 'parch', wax: 'wax', iron: 'iron', leather: 'leather', walnut: 'walnut' };
 const STYLE_OF = { brass: 'engraved', iron: 'engraved', scrap: 'inked', wax: 'gilded', leather: 'gilded', walnut: 'gilded' };
 /** canvas px per art pixel: enough that the lettering is drawn at least at device resolution on screen */
-export function texMul() { const E = eng(); const sp = (window.innerHeight || 720) / (2 * (E?.uiH || 10)); const dpr = Math.min(3, window.devicePixelRatio || 1); return clamp(Math.ceil((sp * dpr * 1.3) / 16), 2, COARSE ? 5 : 6); }
+export function texMul() { const E = eng(); const sp = (window.innerHeight || 720) / (2 * (E?.uiH || 10)); const dpr = Math.min(3, window.devicePixelRatio || 1); return clamp(Math.ceil((sp * dpr * 2.5) / 16), 4, COARSE ? 8 : 10); } // >= 2.5x the on-screen size
 export class Tag {
   constructor({ w = 2, h = 0.7, kind = 'brass', depth = null, shape = 'rect', seed = (Math.random() * 97) | 0, mul = null } = {}) {
     this.kind = kind; this.shape = shape; this.seed = seed; this.mul = mul; this.depth = depth ?? (kind === 'scrap' ? 0.03 : 0.12);
@@ -61,12 +61,12 @@ export class Tag {
   /** the face: the object's own pixel art (plus pix(S) on top), then text(T) lettering crisp over it */
   paint(pix = null, text = null) {
     const S = new Surf(this.aw, this.ah); const A = this.aw, B = this.ah, k = this.kind, sd = this.seed;
-    if (k === 'brass') { brass(S, 0, 0, A, B, { seed: sd, patina: 0.3 }); S.bevel(null, { lit: 2, dark: -2 }); if (B >= 9 && A >= 16) for (const [x, y] of [[1, 1], [A - 4, 1], [1, B - 4], [A - 4, B - 4]]) rivet(S, x, y); }
+    if (k === 'brass') { brass(S, 0, 0, A, B, { seed: sd, patina: 0.3 }); if (A > 8 && B > 6) S.rect(2, 2, A - 4, B - 4, RAMP.brass, 4); S.bevel(null, { lit: 2, dark: -2 }); /* a polished, clean field under the engraving */ if (B >= 9 && A >= 16) for (const [x, y] of [[1, 1], [A - 4, 1], [1, B - 4], [A - 4, B - 4]]) rivet(S, x, y); }
     else if (k === 'iron') { S.rect(0, 0, A, B, RAMP.iron, (x, y) => 2 + (((x + y * 3 + sd) % 13) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -2 }); if (B >= 9) for (const [x, y] of [[1, 1], [A - 4, 1], [1, B - 4], [A - 4, B - 4]]) rivet(S, x, y, RAMP.iron); }
     else if (k === 'wax') { S.rect(0, 0, A, B, RAMP.wax, (x, y) => 2 + (((x * 7 + y * 13 + sd) % 11) === 0 ? 1 : 0) - (((x * 5 + y * 3 + sd) % 17) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -1 }); }
     else if (k === 'leather') leather(S, 0, 0, A, B, { seed: sd, ramp: RAMP.leather, base: 2, stitch: B >= 10 ? 2 : 1 });
     else if (k === 'walnut') { wood(S, 0, 0, A, B, RAMP.walnut, { seed: sd, base: 2, knots: 1, quiet: true }); S.bevel(null, { lit: 2, dark: -2 }); }
-    else agedParchment(S, 0, 0, A, B, { seed: sd, torn: 0, tone: 3 });
+    else agedParchment(S, 0, 0, A, B, { seed: sd, torn: 0, tone: 3, calm: 2 });
     pix?.(S, this); const g = this.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); g.imageSmoothingEnabled = false; g.drawImage(S.toCanvas(), 0, 0, this.cv.width, this.cv.height);
     this._g = g; text?.(this); this._g = null; this.tex.needsUpdate = true;
   }
@@ -74,9 +74,9 @@ export class Tag {
   letter(str, x = 0, y = 0, cap = 0.3, { color = null, align = 'center', style = STYLE_OF[this.kind] || 'inked', maxW = null } = {}) {
     const g = this._g; if (!g || !str) return 0; str = fixG(str); const k = this.ppu; let px = (cap * k) / 0.6875; g.font = `${px.toFixed(1)}px Alagard`; const mw = (maxW ?? this.w - 0.2) * k; let w = g.measureText(str).width; if (w > mw) { px *= mw / w; g.font = `${px.toFixed(1)}px Alagard`; w = mw; }
     g.textAlign = align; g.textBaseline = 'alphabetic'; const X = (this.w / 2 + x) * k, Y = (this.h / 2 - y) * k + px * 0.6875 * 0.5; g.lineJoin = 'round';
-    if (style === 'engraved') { g.fillStyle = 'rgba(255,240,190,0.6)'; g.fillText(str, X, Y + px * 0.07); g.fillStyle = color || '#2a1606'; g.fillText(str, X, Y); }
+    if (style === 'engraved') { g.fillStyle = color || '#140a02'; g.fillText(str, X, Y); }
     else if (style === 'gilded') { g.lineWidth = px * 0.2; g.strokeStyle = '#140806'; g.strokeText(str, X, Y + px * 0.04); g.fillStyle = color || '#efc35a'; g.fillText(str, X, Y); g.save(); g.beginPath(); g.rect(0, Y - px * 0.69, this.cv.width, px * 0.2); g.clip(); g.fillStyle = '#fff3b8'; g.fillText(str, X, Y); g.restore(); }
-    else { g.fillStyle = color || '#1e120a'; g.fillText(str, X, Y); g.globalAlpha = 0.25; g.fillText(str, X + px * 0.03, Y + px * 0.02); g.globalAlpha = 1; }
+    else { g.fillStyle = color || '#120a04'; g.fillText(str, X, Y); }
     return w / k;
   }
   enter(delay = 0) { this.on = true; this._delay = delay; this.drop.value = 1; this.drop.vel = 0; this.drop.target = 1; this._in = false; }

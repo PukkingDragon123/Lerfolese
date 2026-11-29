@@ -75,7 +75,9 @@ export function lightInk(c) {
 // REMAKE (smaller, crisper text): screen px per font px. Text is vector Alagard at device resolution, so the scale is
 // continuous; ~30% smaller than the old whole-pixel steps, with a floor that keeps 'tiny' legible on a 390 px tall phone
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-export function pxPerTexel() { return Math.max(COARSE ? 1.45 : 1.35, (window.innerHeight || 720) / 680); }
+export function pxPerTexel() { return Math.max(COARSE ? 1.6 : 1.5, (window.innerHeight || 720) / 640); }
+/** canvas texels per layout px for text: at least 2.5x the on-screen size (crisp under trilinear sampling) */
+export const textK = () => Math.min(COARSE ? 6 : 8, Math.max(4, Math.ceil(pxPerTexel() * Math.min(3, window.devicePixelRatio || 1) * 2.5)));
 /** UI units per font pixel on the z = 0 UI plane */
 export function uiTexel(engine) { const E = engine || window.__game?.engine; const sp = (window.innerHeight || 720) / (2 * (E?.uiH || 10)); return pxPerTexel() / sp; }
 const normLines = (lines) => { const arr = Array.isArray(lines) && (typeof lines[0] === 'string' || Array.isArray(lines[0]?.[0]) || lines[0] == null || (Array.isArray(lines[0]) && typeof lines[0][0] !== 'string')) ? lines : [lines]; return arr.map((l) => (typeof l === 'string' ? [[l, null]] : Array.isArray(l) && typeof l[0] === 'string' ? [l] : l || [['', null]])); };
@@ -83,15 +85,15 @@ function ftPaint(lines, { font = 'body', color = '#f2ead8', align = 'left', font
   const L = normLines(lines); const metrics = L.map((runs, i) => { const f = FONT[(fonts && fonts[i]) || font]; const w = runs.reduce((k, [t]) => k + measure(String(t ?? ''), f), 0); return { f, w, lh: f.lineH + lineGap }; });
   const H0 = metrics.reduce((k, m) => k + m.lh, 0); const skew = 0; const pad = plate ? 5 : 4, padX = plate ? 9 : 4;
   const W = Math.max(8, ...metrics.map((m) => m.w)) + padX * 2 + 3, H = H0 + pad * 2 + 2;
-  const HK = hiK(); const face = hiCanvas(W, H, HK); const side = hiCanvas(W, H, HK); // vector Alagard at device resolution
+  const HK = textK(); const face = hiCanvas(W, H, HK); const side = hiCanvas(W, H, HK); // vector Alagard at 2.5x+ its screen size
   const g = face.getContext('2d'), gs = side.getContext('2d'); let y = pad, shown = 0; const multi = L.length > 1;
   L.forEach((runs, i) => { const { f, w, lh } = metrics[i]; const sx = 0; let x = (align === 'center' ? Math.round(W / 2 - w / 2) : align === 'right' ? W - padX - 3 - w : padX) + sx; const base = y + (f.base ?? 9) + 1;
     const head = multi && i === 0 && (f === FONT.head || f === FONT.title);
     for (const [t0, c] of runs) { let t = String(t0 ?? ''); if (shown + t.length > chars) t = t.slice(0, Math.max(0, chars - shown)); shown += String(t0 ?? '').length; if (!t) { x += measure(String(t0 ?? ''), f); continue; }
       const col = plate || onPlate ? plateInk(c, plate || onPlate, head) : c ? (lighten ? lightInk(c) : c) : color;
       const draw = (ctx, o) => { if (italic) { ctx.save(); ctx.translate(x, base); ctx.transform(1, 0, -italic, 1, 0, 0); ctx.translate(-x, -base); } drawPixelText(ctx, t, x, base, f, o); if (italic) ctx.restore(); };
-      const inked = plate && LIGHT.has(plateKind(plate)); if (!inked) draw(gs, { color: FT_STY.side, outline: FT_STY.side }); else { g.save(); g.globalAlpha = 0.35; draw(g, { color: plateKind(plate) === 'brass' ? '#fff0b8' : '#f0d6a0' }); g.restore(); } // engraved / inked: a faint lit lip under the letters
-      if (inked) { g.save(); g.translate(0, -0.6); draw(g, { color: col }); g.restore(); } else draw(g, { color: col, outline: FT_STY.ink });
+      const inked = plate && LIGHT.has(plateKind(plate)); if (!inked) draw(gs, { color: FT_STY.side, outline: FT_STY.side }); // (inked / engraved letters: no halo, no lip: solid dark ink on a clean ground)
+      if (inked) draw(g, { color: col }); else draw(g, { color: col, outline: FT_STY.ink });
       // a lit top row on every glyph (thick metal catching the key light)
       if (!inked) { g.save(); g.beginPath(); g.rect(0, base - (f.cap ?? 8) - 1, W, 1); g.clip(); draw(g, { color: '#fffbe8' }); g.restore(); }
       x += measure(String(t0 ?? ''), f); }
@@ -118,31 +120,33 @@ export const plateKind = (k) => OLD_KIND[k] || k;
 const LIGHT = new Set(['scrap', 'brass']);
 /** aged parchment in pixel art: a mid-tone ground with fine grain, fibres, a few foxing spots and a darker worn (optionally
  *  torn) edge; calm enough to letter on. Surf painter: agedParchment(S, x0, y0, w, h, { seed, torn, tone }) */
-export function agedParchment(S, x0, y0, w, h, { seed = 1, torn = 1, tone = 3 } = {}) {
+export function agedParchment(S, x0, y0, w, h, { seed = 1, torn = 1, tone = 3, calm = 0 } = {}) {
   const R = RAMP.parch; const hs = (x, y, s) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
   const tear = (u, s) => (torn ? Math.floor(hs(Math.floor(u / 2), s, seed) * (torn + 1.4)) : 0);
   const inM = (x, y) => x >= x0 && y >= y0 && x < x0 + w && y < y0 + h && x - x0 >= tear(y, 1) && x0 + w - 1 - x >= tear(y, 2) && y - y0 >= tear(x, 3) && y0 + h - 1 - y >= tear(x, 4);
+  const band = Math.max(3, calm + 1); const inner = (x, y) => { if (!calm) return false; for (let k = 1; k <= band; k++) if (!inM(x - k, y) || !inM(x + k, y) || !inM(x, y - k) || !inM(x, y + k)) return false; return true; };
   for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { if (!inM(x, y)) continue; let e = 9; for (let k = 1; k <= 3; k++) if (!inM(x - k, y) || !inM(x + k, y) || !inM(x, y - k) || !inM(x, y + k)) { e = k; break; }
+    if (inner(x, y)) { S.set(x, y, R, tone + 1); continue; } // a clean, lighter ground under the letters
     const r = hs(x, y, seed); let t = tone + (r > 0.94 ? 1 : 0) - (r < 0.06 ? 1 : 0) + (Math.sin(x * 0.11 + seed) + Math.sin(y * 0.13 + x * 0.05) > 1.5 ? -1 : 0); if (e === 1) t = tone - 2; else if (e === 2) t = Math.min(t, tone - 1); S.set(x, y, R, t); }
-  for (let i = 0; i < (w * h) / 40; i++) { const x = x0 + Math.floor(hs(i, 1, seed) * w), y = y0 + Math.floor(hs(i, 2, seed) * h); const len = 2 + Math.floor(hs(i, 3, seed) * 3); for (let k = 0; k < len; k++) if (inM(x + k, y)) S.shift(x + k, y, hs(i, 4, seed) > 0.5 ? -1 : 1); } // fibres
-  for (let i = 0; i < Math.max(1, (w * h) / 1600); i++) { const cx = x0 + 2 + Math.floor(hs(i, 7, seed) * (w - 4)), cy = y0 + 2 + Math.floor(hs(i, 8, seed) * (h - 4)); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [-1, 0], [1, 1]]) if (inM(cx + dx, cy + dy) && hs(cx + dx, cy + dy, 9) > 0.3) S.shift(cx + dx, cy + dy, -1); } // foxing
+  for (let i = 0; i < (w * h) / 40; i++) { const x = x0 + Math.floor(hs(i, 1, seed) * w), y = y0 + Math.floor(hs(i, 2, seed) * h); const len = 2 + Math.floor(hs(i, 3, seed) * 3); for (let k = 0; k < len; k++) if (inM(x + k, y) && !inner(x + k, y)) S.shift(x + k, y, hs(i, 4, seed) > 0.5 ? -1 : 1); } // fibres (edge band only when calm)
+  for (let i = 0; i < Math.max(1, (w * h) / 1600); i++) { const cx = x0 + 2 + Math.floor(hs(i, 7, seed) * (w - 4)), cy = y0 + 2 + Math.floor(hs(i, 8, seed) * (h - 4)); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [-1, 0], [1, 1]]) if (inM(cx + dx, cy + dy) && !inner(cx + dx, cy + dy) && hs(cx + dx, cy + dy, 9) > 0.3) S.shift(cx + dx, cy + dy, -1); } // foxing
   return inM;
 }
 /** paint the pixel-art backing of a text plate into a hi-res context (layout px W x H) */
 export function paintBacking(g, W, H, kind = 'scrap', { seed = 7, shadow = false } = {}) {
   kind = plateKind(kind); const aw = Math.max(6, Math.round(W / 2)), ah = Math.max(5, Math.round(H / 2)); const S = new Surf(aw, ah);
-  if (kind === 'brass') { brass(S, 0, 0, aw, ah, { seed, patina: 0.3 }); S.bevel(null, { lit: 2, dark: -2 }); if (aw > 14) for (const [x, y] of [[1, 1], [aw - 4, 1], [1, ah - 4], [aw - 4, ah - 4]]) if (ah > 8) rivet(S, x, y); }
+  if (kind === 'brass') { brass(S, 0, 0, aw, ah, { seed, patina: 0.3 }); if (aw > 8 && ah > 6) S.rect(2, 2, aw - 4, ah - 4, RAMP.brass, 4); S.bevel(null, { lit: 2, dark: -2 }); if (aw > 14) for (const [x, y] of [[1, 1], [aw - 4, 1], [1, ah - 4], [aw - 4, ah - 4]]) if (ah > 8) rivet(S, x, y); }
   else if (kind === 'wax') { S.rect(0, 0, aw, ah, RAMP.wax, (x, y) => 2 + (((x * 7 + y * 13 + seed) % 11) === 0 ? 1 : 0) - (((x * 5 + y * 3 + seed) % 17) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -1 }); }
   else if (kind === 'iron') { S.rect(0, 0, aw, ah, RAMP.iron, (x, y) => 2 + (((x + y * 3 + seed) % 13) === 0 ? 1 : 0)); S.bevel(null, { lit: 2, dark: -2 }); if (ah > 8) for (const [x, y] of [[1, 1], [aw - 4, 1], [1, ah - 4], [aw - 4, ah - 4]]) rivet(S, x, y, RAMP.iron); }
   else if (kind === 'leather') { leather(S, 0, 0, aw, ah, { seed, ramp: RAMP.amethyst, base: 2, stitch: ah > 7 ? 1 : 0 }); }
-  else { agedParchment(S, 0, 0, aw, ah, { seed, torn: Math.min(2, Math.floor(ah / 6)), tone: 3 }); }
+  else { agedParchment(S, 0, 0, aw, ah, { seed, torn: Math.min(2, Math.floor(ah / 6)), tone: 3, calm: 2 }); }
   S.inkEdge('#1a0e0a'); const c = S.toCanvas();
   g.save(); g.imageSmoothingEnabled = false; if (shadow) { g.globalAlpha = 0.42; g.filter = 'brightness(0)'; } g.drawImage(c, 0, 0, W, H); g.restore();
 }
 /** text colour on a backing: inked dark on parchment / brass (light inks darkened, hue kept), lifted light on wax / iron / leather */
 export function plateInk(c, kind = 'scrap', head = false) {
   kind = plateKind(kind); const col = new THREE.Color(c || (LIGHT.has(kind) ? '#24160c' : '#f3e6c8')); const hsl = {}; col.getHSL(hsl);
-  if (LIGHT.has(kind)) { if (hsl.l <= 0.32) return '#' + col.getHexString(); if (hsl.s < 0.25 || (hsl.h > 0.08 && hsl.h < 0.16)) return head ? '#5a1210' : '#24160c'; col.setHSL(hsl.h, Math.min(0.85, hsl.s), 0.24); return '#' + col.getHexString(); }
+  if (LIGHT.has(kind)) { if (hsl.l <= 0.32) { if (hsl.l > 0.1 && hsl.s < 0.6) col.setHSL(hsl.h, hsl.s, Math.max(0.06, hsl.l * 0.6)); return '#' + col.getHexString(); } if (hsl.s < 0.25 || (hsl.h > 0.08 && hsl.h < 0.16)) return head ? '#4a0806' : '#120a04'; col.setHSL(hsl.h, Math.min(0.85, hsl.s), 0.2); return '#' + col.getHexString(); }
   return lightInk(c || '#f3e6c8');
 }
 export class FloatText {
@@ -162,7 +166,7 @@ export class FloatText {
     for (const m of [this.sideM, this.faceM]) { m.castShadow = false; m.receiveShadow = false; m.renderOrder = 20; this.pivot.add(m); }
     for (const m of [this.plateM, this.accM]) if (m) { this.pivot.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } this.plateM = this.accM = null;
     if (this.opts.plate) { // the physical backing (pixel art) and its soft contact shadow, offset below it
-      const HK = hiK(); const seed = (this.opts.seed ?? (lines ? JSON.stringify(lines).length : 7)) % 97; const pc = hiCanvas(P.W, P.H, HK); paintBacking(pc.getContext('2d'), P.W, P.H, this.opts.plate, { seed }); const ac = hiCanvas(P.W, P.H, HK); paintBacking(ac.getContext('2d'), P.W, P.H, this.opts.plate, { seed, shadow: true });
+      const HK = textK(); const seed = (this.opts.seed ?? (lines ? JSON.stringify(lines).length : 7)) % 97; const pc = hiCanvas(P.W, P.H, HK); paintBacking(pc.getContext('2d'), P.W, P.H, this.opts.plate, { seed }); const ac = hiCanvas(P.W, P.H, HK); paintBacking(ac.getContext('2d'), P.W, P.H, this.opts.plate, { seed, shadow: true });
       this.plateM = new THREE.Mesh(geo(), ftMat(ftTex(pc), this.U, 0)); this.plateM.material.emissiveIntensity = 0.42; this.plateM.position.z = -this.opts.depth * 1.5; this.plateM.renderOrder = 19;
       this.accM = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: ftTex(ac), transparent: true, depthWrite: false, toneMapped: false })); this.accOff = [k * 3, -k * 4]; this.accM.position.set(this.accOff[0], this.accOff[1], -this.opts.depth * 3.5); this.accM.renderOrder = 18;
       for (const m of [this.plateM, this.accM]) { m.castShadow = false; m.receiveShadow = false; this.pivot.add(m); } this.acc ||= new Spring(0, 7, 0.22);
