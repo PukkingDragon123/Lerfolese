@@ -7,6 +7,7 @@ import { audio } from './core/audio.js';
 import { save } from './core/save.js';
 import { tweens } from './core/tween.js';
 import { setForgeRenderer } from './gfx/cardart.js';
+import { initCardPictures } from './gfx/cardscene.js';
 import { newRun, restoreRun, serializeRun, encounterFor, battleRewards, attachRun, nextAct, floorOf, AREAS } from './game/run.js';
 import { BattleScene } from './scenes/battlescene.js';
 
@@ -22,7 +23,7 @@ class Game {
     this.input.onFirstInteract = () => { audio.unlock(); };
     if (!this.engine.testMode) this.engine.setQuality(this.settings.quality || 'auto'); // MOBILE: phones / low-end hardware start on the low preset; 'auto' then governs resolution by frame rate
     mobileShell(this);
-    setForgeRenderer(this.engine.renderer);
+    setForgeRenderer(this.engine.renderer); initCardPictures(this.engine); // the cards' living 3D pictures (one shared renderer, pooled targets)
     this.engine.start(() => {});
     window.__game = this;
   }
@@ -44,7 +45,7 @@ class Game {
     bootMsg('Tuning gravity strings…', 40); await audio.init();
     bootMsg('Convincing the gods…', 80);
     bootGone();
-    if (q.get('scene')) { const k = q.get('scene'); if (k === 'studies') return this.toStudies(); if (k === 'stars' || k === 'hall') return this.toStars(); if (k === 'sky') return this.toSky(); if (k === 'gallery') return this.toGallery(); if (k === 'won') { this.run = newRun(1234); attachRun(this.run, this.journal); return this.gameWon(); } /* debug: ?scene=won (the run-end unlock reveal; it records a win) */ return this.toMenu({ from: k === 'loading-end' || k === 'intro' ? 'loading' : null }); } // debug: ?scene=tower|intro|studies|stars (&grant=all: mark achievements earned) (old: sky|gallery)
+    if (q.get('scene')) { const k = q.get('scene'); if (k === 'studies') return this.toStudies(); if (k === 'stars' || k === 'hall') return this.toStars(); if (k === 'sky') return this.toSky(); if (k === 'gallery') return this.toGallery(); if (k === 'cards') return import('./ui3d/cardinspect.js').then((m) => m.cardShowcase(this)); /* debug: ?scene=cards (&inspect=id) the three forms + the inspect */ if (k === 'won') { this.run = newRun(1234); attachRun(this.run, this.journal); return this.gameWon(); } /* debug: ?scene=won (the run-end unlock reveal; it records a win) */ return this.toMenu({ from: k === 'loading-end' || k === 'intro' ? 'loading' : null }); } // debug: ?scene=tower|intro|studies|stars (&grant=all: mark achievements earned) (old: sky|gallery)
     if (q.get('battle')) return this.debugBattle(q.get('battle').split(','), q.get('kind') || 'normal');
     if (q.get('chess')) return this.debugChess(q.get('chess')); // story: ?chess=pawn|knight|bishop|rook|queen|king (&beat=1: the story beat after it; &finale=1: the finale; &map=1: that act's map)
     if (q.get('prologue')) { this.journal.seenPrologue = false; return this.newRun(); } // story: ?prologue=1 (&beat=...)

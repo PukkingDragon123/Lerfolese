@@ -275,3 +275,27 @@ export function stat(id, up, key) {
   if (up && d.up && d.up[key] !== undefined) return d.up[key];
   return d[key];
 }
+
+// ------------------------------------------------------------------ RARITY = PHYSICAL FORM (cards remake)
+// common = a loose sheet of PAPER, uncommon = a bound BOOK (folio), rare = a GRIMOIRE; merged Moves are SPELLS (a
+// gilded codex leaf). Purely visual: it never changes a rule.
+const UNCOMMON = new Set(['pendulum', 'lever', 'magnet', 'buoyancy', 'pressure', 'sound', 'hypothesis', 'recycle', 'scratchpad', 'paper_plane', 'impulse', 'third_reaction',
+  'echo', 'looking_glass', 'resonance', 'catalyst', 'amplifier', 'keystone', 'domino', 'earth', 'bellows', 'crucible', 'quench']);
+export const FORM_NAME = { paper: 'Leaf', book: 'Folio', grimoire: 'Grimoire', spell: 'Spell' };
+export function cardRarity(card) {
+  if (!card) return 'paper'; if (card.type === 'move') return 'spell'; if (card.type === 'power') return 'grimoire';
+  const d = BASICS[card.id]; if (!d || card.petrified) return 'paper';
+  if (d.mutantOf && card.id !== 'spin') return 'grimoire';
+  return UNCOMMON.has(card.id) ? 'book' : 'paper';
+}
+
+// the game's keywords, short and plain (Slay-the-Spire tooltips on the raised card)
+export const KEYWORDS = {
+  LAUNCH: ['LAUNCH', 'At End Turn the object flies at its target.'], MERGE: ['MERGE', 'Drop it on a placed object: mix it into the spell.'], PLACE: ['PLACE', 'Drag Matter into the air. It waits there.'],
+  SELF: ['SELF', 'Drop it on Isaac to use it on yourself.'], EAT: ['EAT', 'Drop it on Isaac: he eats it and heals.'], BLOCK: ['BLOCK', 'Soaks blows until your next turn.'], '{blk}': ['BLOCK', 'Soaks blows until your next turn.'],
+  HEAT: ['HEAT', 'Friction warms the apple: 3+ Burns, 6+ ×1.3, 9+ ×1.6. Over 10 it overheats.'], '{heat}': ['HEAT', 'Friction warms the apple: 3+ Burns, 6+ ×1.3, 9+ ×1.6.'],
+  BURN: ['BURN', 'Loses that much each turn, 1 less every time.'], ZAP: ['ZAP', 'Electric: ignores Block. ×2 on Wet foes.'], WET: ['WET', 'Zaps hit it twice as hard; Heat steams it.'],
+  WEAK: ['WEAK', 'Its blows deal 25% less.'], VENOM: ['VENOM', 'Loses that much each turn, 1 less every time.'], THORNS: ['THORNS', 'Whoever hits you takes that much.'],
+  FALLS: ['FALLS', 'A strike from above: never dodged.'], ALL: ['ALL', 'Hits every foe.'], DRAW: ['DRAW', 'Take cards from your draw pile.'], DISCARD: ['DISCARD', 'Put cards from your hand into the used pile.'],
+  SHOVE: ['SHOVE', 'The foe\'s next blow deals less.'], CARRY: ['CARRY', 'Overkill flies on into the next foe.'], '{hit}': ['HIT', 'One more strike of the full damage.'], '{kg}': ['KG × M/S', 'Damage is mass × velocity.'],
+};

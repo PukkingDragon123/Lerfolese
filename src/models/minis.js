@@ -26,7 +26,7 @@ const V3 = THREE.Vector3; const TAU = Math.PI * 2;
 const strHash = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100003; return h; };
 
 // ---------------------------------------------------------------- baking a posed creature rig into static figurine meshes
-function bake(root) {
+export function bake(root) {
   root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(); const byMat = new Map(); const loose = [];
   const v = new V3(), w = new V3(), q = new V3(), m = new THREE.Matrix4(), nm = new THREE.Matrix3();
   root.traverse((o) => {

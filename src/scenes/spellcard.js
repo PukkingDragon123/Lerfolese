@@ -13,6 +13,7 @@ import { drawPixelText, measure } from '../ui3d/craft.js';
 import { agePaper, RES } from '../gfx/cardart.js';
 import { BASICS } from '../game/data/cards.js';
 import { fmtMul } from './manifest.js';
+import { pictureFor } from '../gfx/cardscene.js'; // cards remake: the art is the spell's shared living picture (no rig per card)
 
 const PW = 120, PH = 168, CS = 4; // the face is pixel art at 120x168, blown up 4x with nearest filtering
 export const ART = { x: 8, y: 25, w: 104, h: 60 };
@@ -132,15 +133,14 @@ export class SpellCard {
     const info = pv && o.comps.length > 1 ? spellInfo(pv, o, B) : null; const key = info ? JSON.stringify(info) : '';
     if (key === this.key) return false; const first = !this.key; this.key = key; this.target = info ? 1 : 0; if (!info) return false;
     this.faceM.map?.dispose(); this.faceM.map = spellFace(info); this.faceM.needsUpdate = true;
-    if (!this.stage) { this.stage = takeStage(this.E.renderer); this.artM.map = this.stage.rt.texture; this.artM.needsUpdate = true; }
-    this.stage.set(attackStyle(pv.mv), pv.mv.art); this.flipT = first ? 0 : 0.35; return true;
+    const pk = pv.mv.key; if (pk !== this.picKey) { this.pic?.release(); this.pic = pictureFor({ type: 'move', name: pv.mv.name }, pv.mv); this.picKey = pk; } this.flipT = first ? 0 : 0.35; return true;
   }
   update(dt, x, y, z, hover) {
     this.t += dt; this.vis += (this.target - this.vis) * Math.min(1, dt * 7); this.hover = hover; this.group.visible = this.vis > 0.02;
     if (!this.group.visible) return; const s = this.vis * (hover ? 0.92 : 0.52); const kz = (40 - z) / 40;
     this.group.position.set(x * kz, y * kz, z + (hover ? 0.6 : 0)); this.group.scale.setScalar(s * kz);
     this.flipT = Math.max(0, (this.flipT || 0) - dt); this.pivot.rotation.set(Math.sin(this.t * 1.1) * 0.03, Math.sin(this.flipT / 0.35 * Math.PI) * 1.2 + Math.sin(this.t * 0.8) * 0.06, Math.sin(this.t * 0.9) * 0.02);
-    this.stage?.update(dt, hover ? 30 : 10);
+    if (this.pic) { this.pic.request(hover, true); const tx = this.pic.tex; if (tx && this.artM.map !== tx) { this.artM.map = tx; this.artM.color.set(0xffffff); this.artM.needsUpdate = true; } else if (!tx) this.artM.color.set(0x2a2230); }
   }
-  dispose() { this.group.parent?.remove(this.group); this.faceM.map?.dispose(); this.faceM.dispose(); this.artM.dispose(); if (this.stage) { giveStage(this.stage); this.stage = null; } }
+  dispose() { this.group.parent?.remove(this.group); this.faceM.map?.dispose(); this.faceM.dispose(); this.artM.dispose(); this.pic?.release(); this.pic = null; }
 }

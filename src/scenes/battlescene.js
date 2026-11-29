@@ -14,7 +14,9 @@ import { Critters } from '../gfx/critters.js';
 import { makeSun } from '../gfx/vfx.js';
 import { stageLights, ContactShadows, GRADE_BATTLE, EXPOSURE } from '../gfx/lighting.js';
 import { FX3D } from '../gfx/fx3d.js';
-import { HandView, cardBackTex } from '../ui3d/cards3d.js';
+import { HandView, cardBackTex, liveStats } from '../ui3d/cards3d.js';
+import { inspectCard } from '../ui3d/cardinspect.js'; // cards remake: click a card to hold it and see its power
+import { warmCardPictures } from '../gfx/cardscene.js';
 import { Pile } from '../ui3d/kit.js';
 import { hud, BattleHUD, chapterTitle } from '../ui3d/hud.js';
 import { FloatNumbers, FloatSpeech, FloatText } from '../ui3d/floatlabel.js';
@@ -29,7 +31,7 @@ import { tweens } from '../core/tween.js';
 import { audio } from '../core/audio.js';
 import { vpick, vrange, clamp, roman } from '../core/util.js';
 import { RNG } from '../core/util.js';
-import { POWERS, BASICS } from '../game/data/cards.js';
+import { POWERS, BASICS, KEYWORDS } from '../game/data/cards.js';
 import { HeldLayer, heldFx, loreLines, mathLines } from './manifest.js';
 import { cardRules } from '../gfx/cardart.js';
 import { ITEMS } from '../game/data/items.js';
@@ -167,7 +169,7 @@ export class BattleScene {
     ui.pointerPlane = (z = 4) => { const ndc = this.input.ndc; const cam = this.engine.ui.camera; const v = new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(cam).sub(cam.position).normalize(); const t = (z - cam.position.z) / v.z; return cam.position.clone().addScaledVector(v, t); };
     // shared UI light rig: key light + ambient + rim, and a shadow catcher behind the physical objects
     uiRig(this.engine);
-    this.hand = new HandView(ui);
+    this.hand = new HandView(ui); warmCardPictures();
     this.drawPile = new Pile('DRAW', cardBackTex()); this.discardPile = new Pile('USED', cardBackTex()); ui.root.add(this.drawPile.group, this.discardPile.group);
     hud.attach(this.engine, this.input); hud.clear();
     const enc = this.encounter; this.hudB = new BattleHUD({ floor: (this.runData.stats.floors || 0) + 1, kind: enc.kind, onEnd: () => this.endTurn(), plain: !!enc.tutorial });
@@ -296,9 +298,11 @@ export class BattleScene {
         if (S.held?.insp) { S.held.closeInspect(); return true; }
         const h = S.held?.pick(); if (h && !S.busy) { S._heldTip = null; S.held.inspect(h.uid); return true; }
         const s = S.hand.pick(S.rayUI(S.cardMeshes())); if (s && s.slot.cards.length > 1 && e.long) { S.battle.split(s.uid); S.syncHand(); return true; }
+        if (s && !e.long) { S.inspectSlot(s); return true; } // click a card: hold it up and see its power (cards remake)
       },
       longpress() { // touch: hold a merged card to split it (the desktop long click); hold anything else to read its tooltip (shown on touch-down)
         if (S.done) return; const s = S.hand.pick(S.rayUI(S.cardMeshes())); if (s && s.slot.cards.length > 1 && S.battle.phase === 'player' && !S.busy) { S.battle.split(s.uid); S.syncHand(); audio.play('paper_rustle'); return true; }
+        if (s) { S.inspectSlot(s); return true; } // touch: hold a card to see it
         const h = S.held?.pick(); if (h) { S._heldTip = null; S.showHeldTip(h); return true; } },
       key(e) { if (S.done) return; if (e.code === 'Space' || e.code === 'Enter') S.endTurn(); },
     };
@@ -352,11 +356,18 @@ export class BattleScene {
     void lines;
     // Slay-the-Spire keyword tips: beside the raised card, one short plate line per keyword it uses
     const d = BASICS[c.id]; const P = POWERS[c.id]; const text = (d ? [...cardRules(d, c.up > 0), ...(d.launch ? ['LAUNCH'] : [])] : P ? [...(P.text || [])] : []).join(' ');
-    const kws = Object.keys(KEYWORDS).filter((k) => new RegExp(`(^|[^A-Za-z])${k.replace(/[{}]/g, '\\$&')}`, 'i').test(text)).slice(0, 5);
+    const kws = Object.keys(KEYWORDS).filter((k) => new RegExp(`(^|[^A-Za-z])${k.replace(/[{}]/g, '\\$&')}`, 'i').test(text)).filter((k, i, a) => a.findIndex((x) => KEYWORDS[x][0] === KEYWORDS[k][0]) === i).slice(0, 3); // (one tip per keyword; the inspect view has the rest)
     if (!kws.length || s.slot.cards.length > 1) { this.tooltip.hide(); return; }
     const L = []; for (const k of kws) L.push([[KEYWORDS[k][0] + '  ', '#8c1a30'], [KEYWORDS[k][1], '#2a160c']]);
     const b = s.base || { x: 0, y: 0 }; const right = b.x < this.ui.W * 0.35; const x = clamp(b.x + (right ? 8.2 : -8.2), -this.ui.W + 6.5, this.ui.W - 6.5);
     this.tooltip.show(L, x, Math.min(this.ui.H - 3, b.y + 2.6), 9.5, { maxW: 11 });
+  }
+  /** CARD INSPECT: the slot's card (or its merged spell) flies up into a held framing; its power plays as a full 3D scene */
+  inspectSlot(s) {
+    const merged = s.slot.cards.length > 1; const mv = merged ? s.move || this.battle.moveOf(s.slot) : null; const top = s.views[s.views.length - 1];
+    const card = merged ? { type: 'move', up: 0, name: mv?.name || '', comps: s.slot.cards } : s.slot.cards[0];
+    this.tooltip.hide(); this.hand.hover = null; this.hand.layout(); audio.play('card_pick');
+    inspectCard(this.game, card, { from: top, move: mv, live: merged ? null : liveStats(this.battle, card) });
   }
   // hovering something held in the air: its Move, its target, how to aim and release it
   // hovering a foe: its nature (what it resists, what breaks it), so the merge can be planned against it
@@ -648,16 +659,6 @@ export class BattleScene {
   }
 }
 
-// the game's keywords, short and plain (Slay-the-Spire tooltips on the raised card)
-const KEYWORDS = {
-  LAUNCH: ['LAUNCH', 'At End Turn the object flies at its target.'], MERGE: ['MERGE', 'Drop it on a placed object: mix it into the spell.'], PLACE: ['PLACE', 'Drag Matter into the air. It waits there.'],
-  SELF: ['SELF', 'Drop it on Isaac to use it on yourself.'], EAT: ['EAT', 'Drop it on Isaac: he eats it and heals.'], BLOCK: ['BLOCK', 'Soaks blows until your next turn.'], '{blk}': ['BLOCK', 'Soaks blows until your next turn.'],
-  HEAT: ['HEAT', 'Friction warms the apple: 3+ Burns, 6+ ×1.3, 9+ ×1.6. Over 10 it overheats.'], '{heat}': ['HEAT', 'Friction warms the apple: 3+ Burns, 6+ ×1.3, 9+ ×1.6.'],
-  BURN: ['BURN', 'Loses that much each turn, 1 less every time.'], ZAP: ['ZAP', 'Electric: ignores Block. ×2 on Wet foes.'], WET: ['WET', 'Zaps hit it twice as hard; Heat steams it.'],
-  WEAK: ['WEAK', 'Its blows deal 25% less.'], VENOM: ['VENOM', 'Loses that much each turn, 1 less every time.'], THORNS: ['THORNS', 'Whoever hits you takes that much.'],
-  FALLS: ['FALLS', 'A strike from above: never dodged.'], ALL: ['ALL', 'Hits every foe.'], DRAW: ['DRAW', 'Take cards from your draw pile.'], DISCARD: ['DISCARD', 'Put cards from your hand into the used pile.'],
-  SHOVE: ['SHOVE', 'The foe\'s next blow deals less.'], CARRY: ['CARRY', 'Overkill flies on into the next foe.'], '{hit}': ['HIT', 'One more strike of the full damage.'], '{kg}': ['KG × M/S', 'Damage is mass × velocity.'],
-};
 function fieldDesc(f) {
   const d = { sapling: 'Grows into an apple tree: free Apples each turn', boulder: `Cover: absorbs ${f.params.guard} damage. Minotaurs hate it.`, rolling: 'Rolls into a foe each turn', puddle: 'Attackers get Wet. Zap it!', coil: 'Zaps the front foe each turn', campfire: 'Burn 2 to all foes each turn', well: 'Your hits +2 v. Nothing escapes.', whirl: 'Foes hit 3 weaker; wind damage', glass: 'Burns the biggest foe each turn', catapult: 'Load a Move: fires x2 next turn', rain: 'All foes Wet each turn', steam: 'All foes Blind', moon: 'Block 4 each turn; Gravity calls it down' };
   return d[f.type] || FIELD_INFO[f.type]?.name || '';
