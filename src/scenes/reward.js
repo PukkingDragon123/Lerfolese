@@ -42,7 +42,7 @@ export class RewardScene extends UIScreen {
     this.picked = false; this.items = [];
     // what the foes carried: gold and their curios, laid out on the table and pocketed; then a card pick (one of three,
     // or skip with Onward) on the row below. The curios sit a little higher when there are cards to choose.
-    const offer = rewards.cards || []; const iy = offer.length ? 1.9 : 0.6;
+    const offer = rewards.cards || []; const iy = offer.length ? 2.3 : 0.6;
     this.lbl = new FloatText([[rewards.items.length ? 'The foes carried:' : 'The foes carried only gold.', '#24160c']], { font: 'body', plate: 'scrap' }); this.lbl.place(0, iy + 3, 3.5); this.root.add(this.lbl.group); setTimeout(() => this.lbl.show(), 300);
     const n = rewards.items.length; rewards.items.forEach((id, i) => {
       const t = new ItemToken(id, { size: 2.6 }); t.group.position.set((i - (n - 1) / 2) * 4.2, iy, 3); this.root.add(t.group); this.items.push(t);
@@ -51,7 +51,7 @@ export class RewardScene extends UIScreen {
       audio.play('magic_shimmer', { delay: 0.6 + i * 0.3 });
     });
     this.game.saveJournal(); this.itemTaken = true; this.picked = true; this.lootMode = true;
-    if (offer.length) this.offerCards(offer, n ? -1.4 : 1.2);
+    if (offer.length) this.offerCards(offer, n ? -1.9 : 1.2);
     this.cont = this.addButton(new Button3D('Onward', () => this.leave(), { w: 4, h: 1.3, size: 60 }), 0, -H + 1.6, 2);
     this.enc = enc;
   }
