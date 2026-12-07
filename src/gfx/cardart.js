@@ -14,6 +14,7 @@ import { POWER_SUBJECTS } from './cards/powers.js';
 import { moveArt, backArt } from './cards/overlays.js';
 import { FONT, measure, wrapText, drawPixelText } from '../ui3d/craft.js';
 import { hasIcon, iconSnapshot, setIconRenderer } from './icon3d.js';
+import { drawOrnaments } from '../ui3d/cardmagic.js';
 
 export { CW, CH };
 export const CS = 4;
@@ -73,6 +74,7 @@ const AF = (px) => `${Math.round(px)}px Alagard`;
 function txt(g, s, x, y, px, col, o = {}) { g.font = AF(px); g.textAlign = o.align || 'center'; g.textBaseline = 'alphabetic'; if (o.track) g.letterSpacing = o.track + 'px';
   if (o.shadow) { g.fillStyle = o.shadow; g.fillText(s, x + Math.max(1, px * 0.05), y + Math.max(1, px * 0.06)); } if (o.stroke) { g.lineJoin = 'round'; g.lineWidth = o.sw || px * 0.14; g.strokeStyle = o.stroke; g.strokeText(s, x, y); }
   if (o.gold) { const gr = g.createLinearGradient(0, y - px * 0.7, 0, y); gr.addColorStop(0, GOLDS[4]); gr.addColorStop(0.45, GOLDS[3]); gr.addColorStop(0.55, GOLDS[2]); gr.addColorStop(1, GOLDS[3]); g.fillStyle = gr; } else g.fillStyle = col; g.fillText(s, x, y); if (o.track) g.letterSpacing = '0px'; }
+function rubric(g, s, cx, y, px) { const w = wOf(g, s, px); txt(g, s[0], cx - w / 2, y, px, '#9a1c14', { align: 'left' }); } // the rubricated capital (scribe's red)
 function wOf(g, s, px) { g.font = AF(px); return g.measureText(s).width; }
 const fitPx = (g, s, px, max, min = 0.5) => { const w = wOf(g, s, px); return w > max ? Math.max(px * min, Math.floor((px * max) / w)) : px; };
 function grain(g, W, H, r, cols, n, s = 1) { for (let i = 0; i < n; i++) { g.fillStyle = cols[Math.floor(r() * cols.length)]; g.fillRect(Math.floor(r() * W), Math.floor(r() * H), s, s); } }
@@ -107,28 +109,26 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   const ink = form === 'spell' ? { base: '#e8dcbc', key: '#ffb08a', num: '#a8c8ff', up: '#8ff08a', down: '#ff7a6a', faint: '#b8a8d8' } : { base: '#1a0f08', key: '#6e1410', num: '#16245a', up: '#14560e', down: '#8e0e14', faint: '#4a3018' };
   const P = form === 'paper' ? paperOutline(seed) : null; const WN = PIC_WIN; const wx = WN.x * U, wy = WN.y * U, ww = WN.w * U, wh = WN.h * U;
   // ---------------- the body of the face
-  if (form === 'paper') { g.save(); tracePath(g, P, U); g.clip(); g.fillStyle = up ? '#cfae78' : '#c4a26c'; g.fillRect(0, 0, W, H); mottle(g, W, H, r, 0.14); grain(g, W, H, r, ['rgba(120,90,50,0.10)', 'rgba(255,250,236,0.3)'], Math.floor(W * H / 60)); fibres(g, W, H, r, U); foxing(g, W, H, r, U);
+  if (form === 'paper') { g.save(); tracePath(g, P, U); g.clip(); g.fillStyle = up ? '#c4a068' : '#b8955c'; g.fillRect(0, 0, W, H); mottle(g, W, H, r, 0.03); grain(g, W, H, r, ['rgba(120,90,50,0.10)', 'rgba(255,250,236,0.3)'], Math.floor(W * H / 60)); fibres(g, W, H, r, U); foxing(g, W, H, r, U);
     const k2 = KIND_INK[kind]; g.globalAlpha = 0.08; g.fillStyle = k2; g.fillRect(0, 0, W, U * 3); g.globalAlpha = 1;
     tracePath(g, P, U); g.lineWidth = U * 3.2; g.strokeStyle = 'rgba(132,88,42,0.30)'; g.stroke(); g.lineWidth = U * 1.1; g.strokeStyle = 'rgba(96,58,24,0.45)'; g.stroke(); g.restore(); }
-  else if (form === 'book') { leather(g, W, H, r, LEATHER[kind] || LEATHER.matter, U); const T2 = (o, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(o, o, W - o * 2, H - o * 2); }; T2(U * 3.2, 'rgba(0,0,0,0.45)', U * 0.6); T2(U * 3.9, 'rgba(255,220,170,0.14)', U * 0.3); T2(U * 5.2, 'rgba(0,0,0,0.35)', U * 0.35);
+  else if (form === 'book') { leather(g, W, H, r, LEATHER[kind] || LEATHER.matter, U); const T2 = (o, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(o, o, W - o * 2, H - o * 2); }; T2(U * 7.4, 'rgba(0,0,0,0.28)', U * 0.35);
     for (const [x, y] of [[8, 8], [112, 8], [8, 160], [112, 160]]) lozenge(g, x * U, y * U, U * 1.6, 'rgba(0,0,0,0.35)', 'rgba(255,220,170,0.12)', U * 0.3); }
-  else if (form === 'grimoire') { leather(g, W, H, r, GRIM[kind] || GRIM.power, U, true); giltRect(g, U * 3, U * 3, W - U * 6, H - U * 6, Math.max(2, Math.round(U * 0.7))); g.strokeStyle = GOLDS[2]; g.lineWidth = Math.max(1, U * 0.3); g.strokeRect(U * 5.2, U * 5.2, W - U * 10.4, H - U * 10.4);
-    for (let i = 0; i < 26; i++) { const x = (8 + i * 4.1) * U; txt(g, 'ᚠᚢᚦᚨᚱᚲᚷᚹ'[i % 8], x, 164.6 * U, U * 3.2, 'rgba(232,192,98,0.55)'); } // the rune band
-    for (const [x, y, sx, sy] of [[6, 6, 1, 1], [114, 6, -1, 1], [6, 162, 1, -1], [114, 162, -1, -1]]) { g.strokeStyle = GOLDS[3]; g.lineWidth = U * 0.35; g.beginPath(); g.moveTo(x * U, (y + sy * 12) * U); g.quadraticCurveTo((x + sx * 6) * U, (y + sy * 6) * U, (x + sx * 12) * U, y * U); g.stroke(); lozenge(g, (x + sx * 4) * U, (y + sy * 4) * U, U * 1.3, GOLDS[2]); } }
-  else { g.fillStyle = '#1c1830'; g.fillRect(0, 0, W, H); mottle(g, W, H, r, 0.12, '0,0,20'); grain(g, W, H, r, ['rgba(200,180,255,0.06)', 'rgba(0,0,0,0.2)'], Math.floor(W * H / 40)); for (let i = 0; i < 90; i++) { g.fillStyle = r() < 0.3 ? 'rgba(240,230,200,0.6)' : 'rgba(150,140,190,0.4)'; g.fillRect(Math.floor(r() * W), Math.floor(r() * H), U * 0.4, U * 0.4); }
-    giltRect(g, U * 2.5, U * 2.5, W - U * 5, H - U * 5, Math.max(2, Math.round(U * 0.8))); g.strokeStyle = GOLDS[2]; g.lineWidth = U * 0.3; g.strokeRect(U * 5, U * 5, W - U * 10, H - U * 10); }
+  else if (form === 'grimoire') { leather(g, W, H, r, GRIM[kind] || GRIM.power, U, true); for (let i = 0; i < 2; i++) { g.strokeStyle = i ? 'rgba(255,220,170,0.08)' : 'rgba(0,0,0,0.4)'; g.lineWidth = U * 0.5; g.strokeRect(U * (9.6 + i * 0.5), U * (9.6 + i * 0.5), W - U * (19.2 + i), H - U * (19.2 + i)); } } // blind tooling inside the rune ring
+  else { g.fillStyle = '#1c1830'; g.fillRect(0, 0, W, H); mottle(g, W, H, r, 0.12, '0,0,20'); grain(g, W, H, r, ['rgba(200,180,255,0.06)', 'rgba(0,0,0,0.2)'], Math.floor(W * H / 40)); } // (the stars and gilt edge: the ornament plan)
   // ---------------- the picture window (left clear for the live 3D scene, or the still painted in)
-  if (form === 'paper') { g.strokeStyle = 'rgba(42,26,14,0.85)'; g.lineWidth = U * 0.55; g.strokeRect(wx - U * 1.4, wy - U * 1.4, ww + U * 2.8, wh + U * 2.8); g.lineWidth = U * 0.25; g.strokeRect(wx - U * 2.4, wy - U * 2.4, ww + U * 4.8, wh + U * 4.8);
+  if (form === 'paper') { g.strokeStyle = 'rgba(42,26,14,0.85)'; g.lineWidth = U * 0.55; g.strokeRect(wx - U * 1.4, wy - U * 1.4, ww + U * 2.8, wh + U * 2.8);
     for (const [x, y, sx, sy] of [[wx, wy, -1, -1], [wx + ww, wy, 1, -1], [wx, wy + wh, -1, 1], [wx + ww, wy + wh, 1, 1]]) { g.lineWidth = U * 0.6; g.beginPath(); g.moveTo(x + sx * U * 3.4, y - sy * U * 2); g.lineTo(x + sx * U * 3.4, y + sy * U * 3.4); g.lineTo(x - sx * U * 2, y + sy * U * 3.4); g.stroke(); } }
   else if (form === 'book') bevelFrame(g, wx, wy, ww, wh, U * 2, GOLDS[4], GOLDS[0], GOLDS[2]);
   else { bevelFrame(g, wx, wy, ww, wh, U * 2.6, GOLDS[4], GOLDS[0], GOLDS[2]); g.strokeStyle = GOLDS[1]; g.lineWidth = U * 0.4; g.strokeRect(wx - U * 1.3, wy - U * 1.3, ww + U * 2.6, wh + U * 2.6); for (const [x, y] of [[wx - U * 1.3, wy - U * 1.3], [wx + ww + U * 1.3, wy - U * 1.3], [wx - U * 1.3, wy + wh + U * 1.3], [wx + ww + U * 1.3, wy + wh + U * 1.3]]) lozenge(g, x, y, U * 1.2, GOLDS[4]); }
   { g.save(); if (form === 'paper') { tracePath(g, P, U); } else { g.beginPath(); g.rect(U * 0.5, U * 0.5, W - U, H - U); } g.lineWidth = U * 1.0; g.strokeStyle = '#0a0604'; g.stroke(); g.restore(); } // the thin black ink line round the leaf
   pixelate(c, U); // the body becomes real pixel art on the 120 x 168 art grid; text and picture stay crisp on top
+  if (form === 'paper') { g.save(); tracePath(g, P, U); g.clip(); drawOrnaments(g, form, U); g.restore(); } else drawOrnaments(g, form, U); // the illumination (gilt, fleurons, stars) on the same grid
   let keep = true; if (live3d) g.clearRect(wx, wy, ww, wh); else { const still = pictureStill(card, move, Math.round(WN.w * 2), Math.round(WN.h * 2)); keep = !!still?.userData?.final; if (still) { g.imageSmoothingEnabled = true; g.drawImage(still, wx, wy, ww, wh); g.imageSmoothingEnabled = false; } else { g.fillStyle = '#c8b894'; g.fillRect(wx, wy, ww, wh); } }
   // ---------------- the title
   const title = (isMove ? card.name || move.name : isPower ? def.short || def.name : def.name) + (up ? '+' : '');
-  if (form === 'paper') { const px = fitPx(g, title, U * 9.6, U * 84); txt(g, title, 64 * U, 15.2 * U, px, '#2a1a10', { shadow: 'rgba(120,80,40,0.25)' }); heatStamp(g, 11 * U, 10.5 * U, U * 6.4, def, kind, form, U); if (up) { lozenge(g, 110 * U, 11 * U, U * 2.6, '#c8963a', '#5a3a10', U * 0.4); lozenge(g, 110 * U, 11 * U, U * 1.1, '#fff0b0'); } }
-  else if (form === 'book') { pastedPanel(g, 16 * U, 4.6 * U, 92 * U, 14.2 * U, U, r); const px = fitPx(g, title, U * 8.8, U * 70); txt(g, title, 66 * U, 15 * U, px, '#2a1a10'); heatStamp(g, 23 * U, 11.7 * U, U * 5.2, def, kind, form, U); }
+  if (form === 'paper') { const px = fitPx(g, title, U * 9.6, U * 84); txt(g, title, 64 * U, 15.2 * U, px, '#2a1a10', { shadow: 'rgba(120,80,40,0.25)' }); rubric(g, title, 64 * U, 15.2 * U, px); heatStamp(g, 11 * U, 10.5 * U, U * 6.4, def, kind, form, U); if (up) { lozenge(g, 110 * U, 11 * U, U * 2.6, '#c8963a', '#5a3a10', U * 0.4); lozenge(g, 110 * U, 11 * U, U * 1.1, '#fff0b0'); } }
+  else if (form === 'book') { pastedPanel(g, 16 * U, 4.6 * U, 92 * U, 14.2 * U, U, r); const px = fitPx(g, title, U * 8.8, U * 70); txt(g, title, 66 * U, 15 * U, px, '#2a1a10'); rubric(g, title, 66 * U, 15 * U, px); heatStamp(g, 23 * U, 11.7 * U, U * 5.2, def, kind, form, U); }
   else { const gr = form === 'grimoire'; const px = fitPx(g, title, U * 9.6, U * (gr ? 72 : 86)); txt(g, title, (gr ? 67 : 64) * U, 15.4 * U, px, GOLDS[3], { gold: true, shadow: 'rgba(0,0,0,0.75)', stroke: 'rgba(30,14,4,0.8)', sw: U * 0.7 }); heatStamp(g, (gr ? 21 : 10.5) * U, (gr ? 12 : 10.5) * U, U * (gr ? 5.4 : 6), def, kind, form, U); g.fillStyle = GOLDS[2]; g.fillRect(28 * U, 18.2 * U, 72 * U, U * 0.35); }
   // ---------------- the text panel: type line, rules, footer
   const tp = { y0: 86, y1: 151 }; if (form === 'book') pastedPanel(g, 8 * U, 87 * U, 104 * U, 64 * U, U, r); if (form === 'grimoire') { pastedPanel(g, 9 * U, 88 * U, 102 * U, 62 * U, U, r, '#bf9c66'); giltRect(g, 9 * U, 88 * U, 102 * U, 62 * U, 2); }

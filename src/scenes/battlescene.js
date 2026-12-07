@@ -268,7 +268,7 @@ export class BattleScene {
       move() {
         if (S.done || S.hand.drag) return;
         const hits = S.rayUI(S.cardMeshes()); const s = S.hand.pick(hits);
-        if (s !== S.hand.hover) { S.hand.hover = s; S.hand.layout(); if (s) { audio.play('ui_hover', { vol: 0.5 }); S.showCardTip(s); } else S.tooltip.hide(); }
+        if (s !== S.hand.hover) { S.hand.hover = s; S.hand.layout(); if (s) { S.hand.hoverSfx(s); S.showCardTip(s); } else S.tooltip.hide(); }
         if (!s) { const h = S.held?.pick(); if (h || S._heldTip) S.showHeldTip(h); if (!h) S.showFoeTip(S.rayWorld()); }
         S.engine.canvas.classList.toggle('show-cursor', true);
       },
@@ -389,8 +389,10 @@ export class BattleScene {
 
   async playSlot(slotV, tgt) {
     this.busy = true; const uids = slotV.slot.cards.map((c) => c.uid);
+    try { const pv = this.battle.preview(slotV.uid, tgt); if (pv?.ok && pv.kind !== 'manifest') { // the card burns into gold and streams to its target (a placed one flies into its object instead)
+      const w = tgt.type === 'enemy' ? this.enemyViews.get(tgt.uid)?.hit.position : tgt.type === 'self' ? this.profHit.position : tgt.pos ? new THREE.Vector3(tgt.pos.x, tgt.pos.y, tgt.pos.z) : null; this.hand.markPlayed(uids, w ? this.engine.worldToUI(w) : null); } } catch (e) { console.warn('card play fx', e); }
     const ok = await this.battle.play(slotV.uid, tgt);
-    if (!ok) { audio.play('ui_error'); this.busy = false; this.syncHand(); return; }
+    if (!ok) { audio.play('ui_error'); this.hand.unplay(uids); this.busy = false; this.syncHand(); return; }
     this.syncHand(); this.busy = false; this.afterAction();
   }
   async endTurn() {

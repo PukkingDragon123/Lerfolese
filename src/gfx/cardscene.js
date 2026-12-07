@@ -42,7 +42,7 @@ const T = {
   wood: (k = 'oak') => ptex('wood:' + k, 32, 32, (g, w, h, r) => { const P = k === 'dark' ? ['#2e1a0e', '#4a2c16', '#62401e'] : ['#5a3a1e', '#7e5430', '#9a6c3e']; g.fillStyle = P[1]; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x++) { const v = Math.sin(x * 0.7 + r()); if (v > 0.5) { g.fillStyle = P[2]; g.fillRect(x, 0, 1, h); } } for (let i = 0; i < 40; i++) { g.fillStyle = P[0]; g.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1, 2 + Math.floor(r() * 4)); } for (let y = 0; y < h; y += 8) { g.fillStyle = P[0]; g.fillRect(0, y, w, 1); } }),
   paper: () => ptex('paper', 16, 16, (g, w, h, r) => { g.fillStyle = '#ece2c8'; g.fillRect(0, 0, w, h); dots(g, w, h, r, ['#d8ccae', '#f6eedc'], 50); g.fillStyle = '#9a8a6a'; for (let y = 3; y < h; y += 4) g.fillRect(2, y, w - 4, 1); }),
   ground: (k) => ptex('ground:' + k, 48, 48, (g, w, h, r) => {
-    const P = { grass: ['#6a6a24', '#82802e', '#9c923a', '#b8a44a', '#5a5420'], night: ['#1e2a2a', '#26362e', '#30443a', '#3e5446', '#18201e'], marble: ['#c8bca6', '#d8ceb8', '#e6dcc8', '#a89c86', '#b8ac96'], rock: ['#5a4e44', '#6e6052', '#847462', '#a08c74', '#463c34'], storm: ['#2e2a34', '#3a3640', '#4a4450', '#5e5664', '#221e28'], floor: ['#4a3e36', '#5a4c42', '#6a5a4c', '#7e6c5c', '#3a302a'], wood: ['#4a2e18', '#5e3c20', '#744a2a', '#8a5c34', '#3a2412'], sand: ['#9a8a5a', '#b0a06a', '#c4b47a', '#d6c68c', '#86784c'] }[k] || ['#6a6a24', '#82802e', '#9c923a', '#b8a44a', '#5a5420'];
+    const P = { grass: ['#6a6a24', '#82802e', '#9c923a', '#b8a44a', '#5a5420'], night: ['#1e2a2a', '#26362e', '#30443a', '#3e5446', '#18201e'], marble: ['#8e8a88', '#9e9894', '#aca69e', '#78746f', '#868079'], rock: ['#5a4e44', '#6e6052', '#847462', '#a08c74', '#463c34'], storm: ['#2e2a34', '#3a3640', '#4a4450', '#5e5664', '#221e28'], floor: ['#4a3e36', '#5a4c42', '#6a5a4c', '#7e6c5c', '#3a302a'], wood: ['#4a2e18', '#5e3c20', '#744a2a', '#8a5c34', '#3a2412'], sand: ['#9a8a5a', '#b0a06a', '#c4b47a', '#d6c68c', '#86784c'] }[k] || ['#6a6a24', '#82802e', '#9c923a', '#b8a44a', '#5a5420'];
     g.fillStyle = P[1]; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = Math.sin(x * 0.31 + y * 0.17) + Math.sin(x * 0.11 - y * 0.29) + r() * 1.2; g.fillStyle = P[v > 1.4 ? 3 : v > 0.6 ? 2 : v < -1.1 ? 4 : v < -0.3 ? 0 : 1]; g.fillRect(x, y, 1, 1); }
     if (k === 'marble') { g.fillStyle = P[2]; g.fillRect(0, 0, w, h); for (let ty = 0; ty < h; ty += 16) for (let tx = 0; tx < w; tx += 16) { g.fillStyle = P[Math.floor(r() * 3)]; g.fillRect(tx, ty, 16, 16); for (let i = 0; i < 3; i++) { let x = tx + r() * 16, y = ty; g.fillStyle = P[3]; while (y < ty + 16) { g.fillRect(Math.floor(x), Math.floor(y), 1, 1); x += (r() - 0.5) * 1.6; y += 1; } } } g.fillStyle = P[4]; for (let i = 0; i < w; i += 16) { g.fillRect(i, 0, 1, h); g.fillRect(0, i, w, 1); } }
     if (k === 'floor') { g.fillStyle = P[4]; for (let i = 0; i < w; i += 16) { g.fillRect(i, 0, 1, h); g.fillRect(0, i, w, 1); } }
@@ -64,6 +64,10 @@ const RAMP = () => gradientMap([0.46, 0.74, 1.0]); // clean cel terminators: thr
 function toon(key, o) { let m = MATS.get(key); if (!m) { m = new THREE.MeshToonMaterial({ gradientMap: RAMP(), ...o }); MATS.set(key, m); } return m; }
 function glowM(key, color, o = {}) { let m = MATS.get('g:' + key); if (!m) { m = new THREE.MeshBasicMaterial({ color, toneMapped: false, ...o }); MATS.set('g:' + key, m); } return m; }
 const addM = (key, color, op = 1) => glowM('a:' + key + op, color, { transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
+function goldM(side = THREE.FrontSide) { const k = 'gold:' + side; let m = MATS.get(k); if (m) return m;
+  const tx = ptex('goldcap', 48, 48, (g, w, h) => { const C = ['#3a2208', '#6e4410', '#a8701c', '#d8a232', '#f2cc58', '#fff0a8']; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nx = (x + 0.5) / w * 2 - 1, ny = 1 - (y + 0.5) / h * 2; const r2 = nx * nx + ny * ny; if (r2 > 1) continue; const nz = Math.sqrt(1 - r2);
+      const d = Math.max(0, -0.45 * nx + 0.62 * ny + 0.64 * nz); let i = Math.min(5, Math.floor(d * 5.2 + (ny > 0.35 ? 0.6 : 0))); if (ny < -0.55) i = Math.max(0, i - 2); if (r2 > 0.86) i = Math.max(0, i - 1); g.fillStyle = C[i]; if (ny > 0.5 && nz < 0.62) g.fillStyle = '#dfe8e4'; if (d > 0.97) g.fillStyle = '#ffffff'; g.fillRect(x, y, 1, 1); } });
+  m = new THREE.MeshMatcapMaterial({ matcap: tx, flatShading: true, side }); MATS.set(k, m); return m; }
 function facet(geo) { const g = geo.index ? geo.toNonIndexed() : geo; g.computeVertexNormals(); return g; }
 function jitter(geo, amt, seed, sy = 1) { const r = rng(seed); const p = geo.attributes.position; const k = new Map(); for (let i = 0; i < p.count; i++) { const id = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; if (!k.has(id)) k.set(id, [(r() - 0.5) * amt, (r() - 0.5) * amt * sy, (r() - 0.5) * amt]); const d = k.get(id); p.setXYZ(i, p.getX(i) + d[0], p.getY(i) + d[1], p.getZ(i) + d[2]); } return geo; }
 const GEO = new Map(); const geoC = (key, make) => { let g = GEO.get(key); if (!g) { g = make(); GEO.set(key, g); } return g; };
@@ -74,10 +78,10 @@ const box = (w, h, d) => geoC(`box${w},${h},${d}`, () => new THREE.BoxGeometry(w
 // ---------------------------------------------------------------- PROPS (sharp faceted low-poly, pixel textures)
 const PROPS = {
   apple(o = {}) { const k = o.kind || 'red'; const g = new THREE.Group();
-    const geo = geoC('apple', () => facet(jitter(lathe([[0.001, -0.15], [0.05, -0.155], [0.11, -0.13], [0.155, -0.07], [0.172, 0.0], [0.163, 0.07], [0.13, 0.12], [0.07, 0.14], [0.025, 0.11], [0.001, 0.095]], 9), 0.008, 7)));
-    const skin = k === 'ghost' ? toon('apple:ghost', { map: T.apple('ghost'), transparent: true, opacity: 0.45, depthWrite: false }) : k === 'hot' ? toon('apple:hot', { map: T.apple('hot'), emissive: 0x8a2a08 }) : toon('apple:' + k, { map: T.apple(k) });
-    mesh(geo, skin, g); mesh(geoC('stem', () => facet(new THREE.CylinderGeometry(0.012, 0.018, 0.1, 4))), toon('stem', { color: 0x4a2e16 }), g, 0, 0.15, 0).rotation.z = 0.25;
-    if (k !== 'rotten') { const lf = mesh(geoC('leaf', () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0.05, 0.035); s.lineTo(0.13, 0.02); s.lineTo(0.06, -0.025); s.closePath(); return new THREE.ShapeGeometry(s); }), toon('leaf', { color: k === 'gold' ? 0xc8a040 : 0x5a8a2a, side: THREE.DoubleSide }), g, 0.01, 0.17, 0); lf.rotation.set(0.3, 0.4, 0.2); }
+    const geo = geoC('apple2', () => facet(jitter(lathe([[0.001, -0.15], [0.03, -0.158], [0.075, -0.148], [0.118, -0.115], [0.15, -0.06], [0.168, 0.005], [0.17, 0.06], [0.155, 0.11], [0.12, 0.148], [0.072, 0.162], [0.036, 0.15], [0.012, 0.128], [0.001, 0.122]], 12), 0.004, 7)));
+    const skin = k === 'gold' ? goldM() : k === 'ghost' ? toon('apple:ghost', { map: T.apple('ghost'), transparent: true, opacity: 0.45, depthWrite: false }) : k === 'hot' ? toon('apple:hot', { map: T.apple('hot'), emissive: 0x8a2a08 }) : toon('apple:' + k, { map: T.apple(k) });
+    mesh(geo, skin, g); mesh(geoC('stem2', () => facet(new THREE.CylinderGeometry(0.01, 0.017, 0.11, 5).translate(0, 0.04, 0))), k === 'gold' ? goldM() : toon('stem', { color: 0x4a2e16 }), g, 0, 0.13, 0).rotation.z = 0.32;
+    if (k !== 'rotten') { const lf = mesh(geoC('leaf', () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0.05, 0.035); s.lineTo(0.13, 0.02); s.lineTo(0.06, -0.025); s.closePath(); return new THREE.ShapeGeometry(s); }), k === 'gold' ? goldM(THREE.DoubleSide) : toon('leaf', { color: 0x5a8a2a, side: THREE.DoubleSide }), g, 0.03, 0.175, 0); lf.rotation.set(0.3, 0.4, 0.2); }
     return g; },
   stone(o = {}) { const k = o.kind || 'stone', s = o.seed || 3; const g = new THREE.Group(); const geo = geoC('stone' + s, () => { const q = jitter(new THREE.IcosahedronGeometry(0.22, 1), 0.08, s); const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(-0.12, p.getY(i) * 0.78)); return facet(q); });
     mesh(geo, k === 'lava' ? toon('stone:lava', { map: T.stone('lava'), emissive: 0x6a1a04 }) : toon('stone:' + k, { map: T.stone(k) }), g); if (k === 'clod') { const top = mesh(geoC('clodtop', () => facet(new THREE.CylinderGeometry(0.14, 0.17, 0.05, 6))), toon('clodtop', { map: T.ground('grass') }), g, 0, 0.13, 0); top.rotation.y = 0.4; } return g; },
@@ -144,13 +148,13 @@ const prop = (k, o) => { const f = PROPS[k] || PROPS.apple; const g = f(o || {})
 
 // ---------------------------------------------------------------- SETS: painted sky, ground, scenery, light
 const SETS = {
-  orchard: { sky: ['#4a6c9c', '#7c9cc0', '#c8bea0', '#f2c67a'], hills: ['#8a9a6a', '#6a7e4e', '#56683e'], ground: 'grass', fog: '#c8be96', key: [0xffe0b0, 2.9], hemi: [0xa8c8ff, 0x6a5430, 1.2], rim: 0xffc070, trees: ['olive', 'oak'], cypress: true },
-  temple: { sky: ['#3a6aa8', '#6a9ad0', '#c8d8e0', '#f4e2b4'], hills: ['#9aa8b0', '#7a8a8e', '#6a7470'], ground: 'marble', fog: '#d8d4c4', key: [0xfff0d0, 3.0], hemi: [0xb8d0ff, 0x8a7a60, 1.3], rim: 0xffe0a0, columns: true, ruins: true },
-  cliff: { sky: ['#3a2c5a', '#8a4a6a', '#e07a5a', '#f8c07a'], hills: ['#7a5a6a', '#5a4258', '#46343e'], ground: 'rock', fog: '#c08a7a', key: [0xffc890, 3.0], hemi: [0xc8a0ff, 0x5a3a2a, 1.1], rim: 0xff9a60, crags: true },
-  pond: { sky: ['#5a84b4', '#8ab4d4', '#d8dcc0', '#f0d49a'], hills: ['#7a9a7a', '#5a7a5a', '#4a6a48'], ground: 'grass', fog: '#c8d0b0', key: [0xfff0c8, 2.7], hemi: [0xb0d8ff, 0x5a6a3a, 1.3], rim: 0xc8f0ff, water: true, trees: ['oak'] },
+  orchard: { sky: ['#3d74c6', '#6c9fdc', '#a9c9e6', '#dfeaee'], hills: ['#8eaa6a', '#6e9050', '#5a7a44'], ground: 'grass', fog: '#c9d8de', key: [0xfffaf2, 3.1], hemi: [0x9cc4ff, 0x6a7440, 1.35], rim: 0xe6f2ff, trees: ['olive', 'oak'], cypress: true },
+  temple: { sky: ['#356fc0', '#64a0dc', '#b4d2ea', '#e8f0f0'], hills: ['#93a9b6', '#768c98', '#64787e'], ground: 'marble', fog: '#d6e0e6', key: [0xfffaf4, 2.6], hemi: [0xa8c8ff, 0x7a7466, 1.2], rim: 0xeef6ff, columns: true, ruins: true },
+  cliff: { sky: ['#3e62b0', '#6e92cc', '#aabcdc', '#dfe4ec'], hills: ['#8a8aa0', '#6c6c88', '#585874'], ground: 'rock', fog: '#ccd2e0', key: [0xfff8f0, 3.1], hemi: [0xb4c8ff, 0x5e5448, 1.25], rim: 0xe0ecff, crags: true },
+  pond: { sky: ['#4a80c4', '#7cb2de', '#b8d8ea', '#e2eeee'], hills: ['#7aa07e', '#5a8060', '#4a6e50'], ground: 'grass', fog: '#cddcd8', key: [0xfffaf0, 2.9], hemi: [0xa8d4ff, 0x5a6a3a, 1.35], rim: 0xd8f4ff, water: true, trees: ['oak'] },
   storm: { sky: ['#1a1a2e', '#2e2c4a', '#4a4466', '#6a5a7a'], hills: ['#3a3448', '#2e2a3a', '#24202e'], ground: 'storm', fog: '#3a3648', key: [0xb8c0ff, 2.0], hemi: [0x6a6aa8, 0x2a2030, 1.2], rim: 0x9ab8ff, crags: true, dark: true },
-  forge: { sky: ['#140c0a', '#1e120e', '#2a1810', '#3a2014'], hills: null, ground: 'floor', fog: '#2a1a12', key: [0xffb070, 2.6], hemi: [0x8a5a3a, 0x2a1a10, 1.0], rim: 0xff7a30, wall: 'wall', anvil: true, dark: true },
-  study: { sky: ['#2a1e16', '#3a2a1e', '#4a3626', '#5a4230'], hills: null, ground: 'wood', fog: '#3a2a1e', key: [0xffe0b0, 2.6], hemi: [0xc8a878, 0x3a2414, 1.2], rim: 0xffd08a, wall: 'shelf' },
+  forge: { sky: ['#12141c', '#1a1c26', '#242632', '#2e2e3a'], hills: null, ground: 'floor', fog: '#22242e', key: [0xf2f4ff, 2.7], hemi: [0x8a94b0, 0x2a2622, 1.15], rim: 0xc8d8ff, wall: 'wall', anvil: true, dark: true },
+  study: { sky: ['#1e2028', '#2a2a32', '#36343c', '#423e44'], hills: null, ground: 'wood', fog: '#2e2c34', key: [0xf6f8ff, 2.8], hemi: [0xb8c4dc, 0x3a2e24, 1.3], rim: 0xe0eaff, wall: 'shelf' },
   night: { sky: ['#0c1028', '#18204a', '#2a3466', '#4a4a7a'], hills: ['#26304a', '#1e263a', '#161c2c'], ground: 'night', fog: '#2a3050', key: [0xb8c8ff, 2.2], hemi: [0x6a7ad0, 0x1a2030, 1.2], rim: 0xa8c0ff, stars: true, moon: true, trees: ['cypress'], dark: true },
   space: { sky: ['#06060e', '#0c0c1c', '#14142a', '#1c1a34'], hills: null, ground: null, fog: null, key: [0xfff0d8, 3.0], hemi: [0x6a6aa0, 0x1a1a2a, 0.9], rim: 0x9aa8ff, stars: true, planet: true, dark: true },
 };
@@ -161,13 +165,13 @@ function skyTex(name) {
   if (S.stars) for (let i = 0; i < 160; i++) { const x = Math.floor(r() * W), y = Math.floor(r() * hor * 1.05); g.fillStyle = r() < 0.2 ? '#f4ecd8' : r() < 0.5 ? '#9aa0c8' : '#5a6090'; g.fillRect(x, y, 1, 1); if (r() < 0.06) { g.fillStyle = 'rgba(240,232,210,0.5)'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } }
   if (name === 'space') for (let b = 0; b < 3; b++) { const y0 = 30 + r() * 120; for (let x = 0; x < W; x++) { const y = y0 + Math.sin(x * 0.02 + b) * 18; for (let k = 0; k < 10; k++) if (r() < 0.25) { g.fillStyle = ['rgba(120,90,150,0.22)', 'rgba(80,110,160,0.2)', 'rgba(170,120,110,0.16)'][b]; g.fillRect(x, Math.round(y + (r() - 0.5) * 26), 1, 1); } } }
   if (!S.dark || name === 'night') for (let i = 0; i < 5; i++) { // painterly stratus: flat bases, stepped lit tops (never round puffs)
-    const cx = r() * W, cy = 18 + r() * hor * 0.6, w = 50 + r() * 90; const lit = name === 'cliff' ? '#ffd8b0' : name === 'night' ? '#4a5480' : '#f8f0e0', mid = name === 'cliff' ? '#d88a7a' : name === 'night' ? '#323a66' : '#d8d8e0';
+    const cx = r() * W, cy = 18 + r() * hor * 0.6, w = 50 + r() * 90; const lit = name === 'night' ? '#4a5480' : '#fbfcfc', mid = name === 'night' ? '#323a66' : name === 'cliff' ? '#c4cadc' : '#d6dee8';
     for (let s = 0; s < 5; s++) { const sw = w * (1 - s * 0.17) * (0.8 + r() * 0.3), sx = cx - sw / 2 + (r() - 0.5) * 16; const sy = cy - s * 3; g.fillStyle = mid; g.fillRect(Math.round(sx), Math.round(sy), Math.round(sw), 3); g.fillStyle = lit; g.fillRect(Math.round(sx + 3), Math.round(sy), Math.round(sw * 0.6), 1); }
     g.fillStyle = mid; g.fillRect(Math.round(cx - w * 0.7), Math.round(cy + 3), Math.round(w * 0.3), 1); }
   if (S.hills) S.hills.forEach((col, li) => { const base = hor + 2, amp = 22 - li * 6, f = 0.012 + li * 0.01; g.fillStyle = col; for (let x = 0; x < W; x++) { const y = base - amp * (0.55 + 0.45 * Math.sin(x * f + li * 2.1 + Math.sin(x * f * 2.7) * 0.8)) - li * 2; g.fillRect(x, Math.round(y), 1, H - Math.round(y)); }
     if (S.cypress && li === 1) for (let i = 0; i < 7; i++) { const x = Math.floor(r() * W), h = 10 + r() * 12; const y = base - amp * 0.7; for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((1 - k / h) * 3 + (k < 3 ? -1 : 0))); g.fillRect(x - Math.floor(w / 2), Math.round(y - k), w, 1); } }
     if (S.columns && li === 0) for (let i = 0; i < 6; i++) { const x = 40 + i * 9; g.fillRect(x, base - 26, 3, 18); if (i === 0) g.fillRect(x - 2, base - 30, 6 * 9 + 2, 4); } });
-  if (name === 'forge' || name === 'study') { g.fillStyle = name === 'forge' ? 'rgba(255,120,40,0.18)' : 'rgba(255,220,150,0.12)'; for (let y = 0; y < H; y++) if (y % 2 === 0) g.fillRect(0, y, W, 1); }
+  if (name === 'forge' || name === 'study') { g.fillStyle = 'rgba(200,214,255,0.06)'; for (let y = 0; y < H; y++) if (y % 2 === 0) g.fillRect(0, y, W, 1); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; SKY.set(name, t); return t;
 }
 function dress(S, name, big) {
@@ -369,8 +373,8 @@ function archProp() { const g = new THREE.Group(); const m = toon('stone:marble'
 
 // ---------------------------------------------------------------- RECIPES: every card is a short line
 const R = {
-  apple: { set: 'orchard', beat: 'throw', obj: 'apple', isaac: 1, foe: 'satyr' },
-  force: { set: 'orchard', beat: 'throw', obj: 'apple', act: 'hurl', isaac: 1, foe: 'boar', arc: 0.15, chev: 1 },
+  apple: { set: 'orchard', beat: 'throw', obj: 'apple', isaac: 1, foe: 'satyr', cam: 'mid' },
+  force: { set: 'cliff', beat: 'throw', obj: 'apple', act: 'hurl', isaac: 1, foe: 'boar', arc: 0.15, chev: 1 },
   mass: { set: 'temple', beat: 'drop', obj: 'weight', scale: 1.6, foe: 'kobalos' },
   motion: { set: 'orchard', beat: 'throw', obj: 'apple', isaac: 1, foe: 'satyr', arc: 0.1 },
   stone: { set: 'cliff', beat: 'throw', obj: 'stone', act: 'hurl', isaac: 1, foe: 'kobalos', shards: [0x8a8478, 0xa8a092, 0xe8d8b0] },
@@ -397,7 +401,7 @@ const R = {
   momentum: { set: 'cliff', beat: 'roll', obj: 'boulder', grow: 1, foe: 'kobalos' },
   plasma: { set: 'storm', beat: 'zap', obj: 'hot', col: 0xd8a8ff, col2: 0xffa0d8 },
   prism: { set: 'temple', beat: 'beam', tool: 'prism' }, slinky: { set: 'study', beat: 'bounce', obj: 'apple', rainbow: 1 },
-  spin: { set: 'orchard', beat: 'throw', obj: 'apple', act: 'spin', isaac: 1, foe: 'satyr' },
+  spin: { set: 'pond', beat: 'throw', obj: 'apple', act: 'spin', isaac: 1, foe: 'satyr', noTrees: 1 },
   notebook: { set: 'study', beat: 'study', isaac: 1 }, hypothesis: { set: 'study', beat: 'study', isaac: 1, glyphs: ['?', 'if…', 'then', '∴', 'H₀'] },
   recycle: { set: 'study', beat: 'study', isaac: 1, paper: 1, glyphs: ['↺', '?'] }, scratchpad: { set: 'study', beat: 'study', isaac: 1, paper: 1, glyphs: ['x+y', '÷', '√2'] },
   paper_plane: { set: 'orchard', beat: 'throw', obj: 'plane', isaac: 1, foe: 'satyr', arc: 0.7 },
@@ -410,7 +414,7 @@ const R = {
   gravitation: { set: 'orchard', beat: 'drop', obj: 'apple', n: 3, isaac: 1 }, calculus: { set: 'study', beat: 'study', isaac: 1, glyphs: ['∫', 'dx', 'dy/dt', 'lim', '∞'] },
   thermo: { set: 'forge', beat: 'burn', extra: 'hot' }, orbit: { set: 'night', beat: 'orbit', isaac: 1, sat: 'planet', satS: 0.42, n: 1, rad: 1.0 },
 };
-const CAMS = { wide: [V(0.05, 1.35, 5.6), V(0.05, 0.85, 0)], mid: [V(0.1, 1.25, 4.6), V(0.1, 0.8, 0)], close: [V(0.15, 1.15, 3.4), V(0.15, 0.85, 0)] };
+const CAMS = { wide: [V(0.05, 1.12, 5.05), V(0.05, 0.92, 0)], mid: [V(0.1, 1.25, 4.6), V(0.1, 0.8, 0)], close: [V(0.15, 1.15, 3.4), V(0.15, 0.85, 0)] };
 function moveRecipe(mv) { const a = mv?.art || {}; const at = mv?.attack || {}; const ids = (mv?.comps || []).map((c) => baseOf(c.id)); const core = baseOf(a.core || 'apple');
   const act = mv?.special?.law || at.persist || ids.includes('inertia') ? 'timestop' : a.falling || at.fall ? 'gravity' : a.spin || at.hits > 1 ? 'spin' : (a.heavy || 0) >= 1 || ['stone', 'earth', 'bulwark', 'keystone', 'lodestone', 'pumice'].includes(core) ? 'hurl' : 'throw';
   const obj = core === 'stone' || core === 'earth' ? (a.hot ? 'lava' : 'stone') : core === 'mass' ? 'weight' : core === 'rotation' ? 'top' : core === 'inertia' ? 'ball' : a.core === 'golden_apple' ? 'golden' : a.core === 'rotten_apple' ? 'rotten' : a.hot ? 'hot' : 'apple';
