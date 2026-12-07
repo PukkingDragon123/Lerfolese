@@ -76,6 +76,8 @@
 - LOADING: the apple sits IN THE GARDEN (not space), shows loading PERCENT, worms are PHYSICAL, the apple just ROTS (does not grow into a tree).
 - FEEDBACK on cards pass (user rated 3/10, 2026-11-29): UI was weirdly WHITE (no bright white/ivory slabs), models ugly (books/paper need real structure), not physics-based enough, wants SHATTERING (world/time cracks), NO modern/clean UI, NO Persona. ALL UI textures and 3D UI models must be PIXEL ART. Text must be READABLE (high-res, high contrast, sane minimum size; "smaller" = less chrome, never illegible).
 - CARDS (user, newest): the card objects must look far more MAGICAL and BEAUTIFUL (enchanted paper/book/grimoire: gilt light, living glowing script, fine pixel motes, rich illuminated borders, real book structure) while keeping pixel-art textures, ink outlines and readable text.
+- LIGHTING (user, 2026-12, newest - overrides the warm-key wording in COLOUR + SHADERS): NO WARM/ORANGE LIGHTS. Clear, clean daylight (neutral-white sun, cool sky fill), no haze murk; beautiful and PAINTERLY, like a landscape painting: harmonious colour, soft colour variation, still vivid.
+- COMBAT PACING (user, 2026-12): NO ONE-SHOTS either way. Fights are back-and-forth: normals ~4-6 turns, elites ~6-9, bosses ~9-14; no single enemy blow should take more than ~25-30% of Isaac's max HP; the player's burst is capped so normal foes don't die to one play without a deliberate multi-turn setup.
 
 ## Workflow
 - ASK THE USER FIRST (short question with options) before any big or ambiguous change or before launching agents; the user pays for every token.
