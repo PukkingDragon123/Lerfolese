@@ -1,5 +1,5 @@
 // THE TOWER-TOP MENU. Sir Isaac stands on the prow of the SPIRAL OBSERVATORY (models/tower.js) on the RIGHT of the
-// frame at sunset, the hill TOWN (models/town.js) lamplit far below round the tower's foot, the river and the wild
+// frame in clear daylight, the hill TOWN (models/town.js) far below round the tower's foot, the river and the wild
 // land (models/vista.js) running out to the mountains. No title, very little text: the menu is the sky itself.
 //   - On the LEFT a left-aligned list floats in the air (Hades-like): Alagard rendered high-res as bevelled cast gold
 //     (ui3d/menuword.js, ui3d/cinetext.js): "Continue" (large, the primary) and "New Game", or "New Adventure" alone when
@@ -26,8 +26,8 @@
 //   - Click Isaac for a word from him and the credits.
 // The first visit after loading opens on an establishing shot: from low over the roofs on the far side, a rising arc
 // round the spiral tower past Isaac to the hero frame, then the words drop in (any click or key skips). Lighting is
-// natural: the low sun (just off the left of the frame) is the warm key, side-lighting the tower and catching the gold
-// lettering; the sunset sky is the cool image-based fill; the town's lamps come on one group at a time as dusk deepens.
+// natural (lighting, 2026-12: clear daylight, no warm light): a high neutral-white sun from the left is the key, lighting
+// the tower and catching the gold lettering; the blue day sky is the cool image-based fill; a few town lamps glow faintly.
 //   game.toMenu({ from: 'loading' | 'studies' | 'stars' | 'prologue' | null })  ->  new MenuScene(game).enter(opts)
 import * as THREE from 'three';
 import { UIScreen } from '../ui3d/widgets.js';
@@ -87,9 +87,9 @@ export class MenuScene extends UIScreen {
     this.envMap(sc);
     this.UI = new Scholar(); this.codex = new Codex(this.game, this.UI); this.settingsP = new SettingsPanel(this.game, this.UI); this.buildIcons(); this.mark = new FocusApple(this.engine); this.navI = 0;
     this.engine.setWorld(sc, this.camera);
-    this.engine.setFx({ bloom: [0.42, 0.5, 0.9], ao: 0.85, exposure: 1.0, rays: { pos: VZ.sunPos, strength: 0.32, tint: 0xffb46a, thresh: 0.82, decay: 0.958 }, // (visuals) painterly sunset: warm key, cool coloured shadows, gentle bloom only on the hottest lights
-      grade: { sat: 1.14, vib: 0.34, sel: [0.1, 0.14, 0.18], contrast: 1.09, vignette: 0.36, warmth: 0.12, lift: [0.004, 0.002, 0.022], gain: [1.03, 0.99, 0.95], rolloff: 0.2, toe: 0.01 }, atmo: { haze: '#f2c49a', hazeK: 0.16, start: 40, density: 0.004, sky: '#a8b4f0', shade: '#6a62e8', fogTop: -20, fogK: 0.0, micro: 0.5 }, ink: { fade: [25, 160], strength: 0.75 } });
-    // AMBIENT LIFE: the town's lamps and windows come on group by group as the dusk deepens (shared glow materials: restored on dispose)
+    this.engine.setFx({ bloom: [0.3, 0.5, 0.92], ao: 0.85, exposure: 1.0, rays: null, // (lighting, 2026-12) a bright clear-daylight painting: neutral sun, cool coloured shadows, bloom only on the hottest lights
+      grade: { sat: 1.1, vib: 0.32, sel: [0.1, 0.03, 0.16], contrast: 1.05, vignette: 0.16, warmth: -0.15, lift: [0.0, 0.006, 0.024], gain: [0.99, 1.0, 1.02], rolloff: 0.28, toe: 0.008 }, atmo: { haze: '#c4d4ee', hazeK: 0.18, start: 40, density: 0.004, sky: '#a8c4f2', gnd: '#8aa070', shade: '#6a7ae8', fogTop: -20, fogK: 0.0, micro: 0.5 }, ink: { fade: [25, 160], strength: 0.75 } });
+    // AMBIENT LIFE: the town's lamps and windows come on group by group, faint against the bright day (shared glow materials: restored on dispose)
     this.lamps = []; this.lifeT = from === 'studies' || from === 'stars' || from === 'hall' ? 99 : 0; TW.group.traverse((o) => { const m = o.material; if (o.isMesh && m?.isMeshBasicMaterial && m.toneMapped === false && !this.lamps.some((l) => l.m === m)) this.lamps.push({ m, c: m.color.clone(), at: 1.2 + this.lamps.length * 1.3 }); });
     this.engine.add(this); this.pushInput(); audio.setAmbSet(['wind']); audio.playMusic('menu');
     this.mode = 'hero'; this.skyT = 0; this.skyDir = 0;
@@ -113,17 +113,17 @@ export class MenuScene extends UIScreen {
     if (this._ip) return this._ip; const B = -BASE, a0 = Math.atan2(HERO.pos.x, HERO.pos.z), hAt = this.vista.hAt;
     const P = (da, r, y, ly) => { const x = Math.sin(a0 + da) * r, z = Math.cos(a0 + da) * r; return [V(x, Math.max(y, hAt(x, z) + 7), z), V(0, ly, 0)]; };
     return (this._ip = [P(1.75, 44, B + 9, B + 7), P(1.2, 33, B + 14, B + 12), P(0.62, 25, -9, -5), P(0.2, 22.5, -1, 0.6), [HERO.pos.clone(), HERO.look.clone()]]); }
-  envMap(sc) { // image-based light from the sunset sky itself, so brass, gold and stone pick up real reflections and sky fill
+  envMap(sc) { // image-based light from the day sky itself, so brass, gold and stone pick up real reflections and sky fill
     try { const pm = new THREE.PMREMGenerator(this.engine.renderer); const es = new THREE.Scene(); const sky = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), this.vista.sky.material); es.add(sky);
       const rt = pm.fromScene(es, 0.03, 0.1, 100); sc.environment = rt.texture; sc.environmentIntensity = 0.42; this._env = rt; pm.dispose(); } catch (e) { console.warn('env map', e); } }
   freshCount() { const m = save.meta; return ACHIEVEMENTS.filter((a) => m.achievements[a.id] && !(m.claimed || {})[a.id]).length + (save.CHALLENGES || []).filter((a) => m.achievements[a.id] && !(m.claimed || {})[a.id]).length; }
   lights(sc) {
-    const VZ = this.vista; const sun = new THREE.DirectionalLight(0xffb072, 3.6); sun.position.copy(VZ.sunDir).multiplyScalar(60); sun.target.position.set(0, -2, 0); sun.castShadow = true;
+    const VZ = this.vista; const sun = new THREE.DirectionalLight(0xfbfcff, 3.3); sun.position.copy(VZ.sunDir).multiplyScalar(60); sun.target.position.set(0, -2, 0); sun.castShadow = true;
     const s = sun.shadow; s.mapSize.set(2048, 2048); s.camera.left = -12; s.camera.right = 12; s.camera.top = 12; s.camera.bottom = -12; s.camera.near = 20; s.camera.far = 140; s.bias = -0.0004; s.normalBias = 0.03; sc.add(sun, sun.target); this.sun = sun;
-    sc.add(new THREE.HemisphereLight(0x8494d6, 0x5a3e2a, 1.45)); // the dusk sky above (a clear cool blue, so shadows read coloured, never grey), the warm land below
-    const bounce = new THREE.DirectionalLight(0x8a6ab0, 0.5); bounce.position.set(30, 18, 30); sc.add(bounce); // the violet eastern sky fills the faces turned from the sun
-    const face = new THREE.DirectionalLight(0xc8a0a8, 0.55); face.position.copy(HERO.pos).add(V(-2, 3, 2)); face.target.position.copy(this.tower.prow).add(V(0, 1, 0)); sc.add(face, face.target); // soft fill from the lit clouds behind us, so faces read
-    const land = new THREE.DirectionalLight(0xc0704a, 0.3); land.position.set(0, -30, -40); sc.add(land); // the sunlit land bounces a little warmth up
+    sc.add(new THREE.HemisphereLight(0x7aa8f0, 0x66804c, 1.3)); // the clear day sky above (blue, so shadows read cool and coloured, never grey), the green land below
+    const bounce = new THREE.DirectionalLight(0x8aa4ee, 0.5); bounce.position.set(30, 18, 30); sc.add(bounce); // the open blue sky fills the faces turned from the sun
+    const face = new THREE.DirectionalLight(0xdce6f6, 0.5); face.position.copy(HERO.pos).add(V(-2, 3, 2)); face.target.position.copy(this.tower.prow).add(V(0, 1, 0)); sc.add(face, face.target); // soft fill from the bright sky behind us, so faces read
+    const land = new THREE.DirectionalLight(0xa8bc90, 0.3); land.position.set(0, -30, -40); sc.add(land); // the sunlit land bounces a soft green up
   }
   // ---------------------------------------------------------------- the menu: cast gold words on the left, four instruments below
   camPt(nx, ny, d, cam = { pos: HERO.pos, look: HERO.look, fov: HERO.fov }) { const c = new THREE.PerspectiveCamera(cam.fov, this.engine.aspect, 0.1, 100); c.position.copy(cam.pos); c.lookAt(cam.look); c.updateMatrixWorld(); return V(nx, ny, 0.5).unproject(c).sub(c.position).normalize().multiplyScalar(d).add(c.position); }
@@ -317,7 +317,7 @@ export class MenuScene extends UIScreen {
   // ---------------------------------------------------------------- frame
   update(dt, t) {
     const T = this.tower, prof = this.prof, cam = this.camera; T.update(dt, t);
-    if (this.lifeT < 60) { this.lifeT += dt; for (const L of this.lamps) { const u = Math.max(0, Math.min(1, (this.lifeT - L.at) / 1.6)); const fl = u > 0 && u < 1 ? 0.75 + 0.25 * Math.sin(this.lifeT * 40 + L.at) : 1; L.m.color.copy(L.c).multiplyScalar((0.12 + 0.88 * u * u) * fl); } } this.vista.update(dt, t); this.town.update(dt, t); prof.update(dt);
+    if (this.lifeT < 60) { this.lifeT += dt; for (const L of this.lamps) { const u = Math.max(0, Math.min(1, (this.lifeT - L.at) / 1.6)); const fl = u > 0 && u < 1 ? 0.75 + 0.25 * Math.sin(this.lifeT * 40 + L.at) : 1; L.m.color.copy(L.c).multiplyScalar((0.12 + 0.23 * u * u) * fl); } /* (daylight) a few lamps lit, faint against the day */ } this.vista.update(dt, t); this.town.update(dt, t); prof.update(dt);
     const nd = this.input.ndc;
     // the sky: night falls and the astral cosmos reveals as we look up (and lifts again on the way back)
     if (this.skyDir) { this.skyT = Math.max(0, Math.min(1, this.skyT + this.skyDir * dt / (this.mode === 'skyback' ? 2.6 : 2.1))); if (this.skyT <= 0 && this.skyDir < 0) { if (this.mode === 'skyback') { audio.playMusic('menu', { fade: 2.0 }); audio.setAmbSet?.(['wind']); } this.skyDir = 0; this.mode = 'hero'; this.astral.showFigures = true; this.revealMenu(); } }
@@ -361,9 +361,9 @@ export class MenuScene extends UIScreen {
     { const want = this.mode === 'astral' && this.skyT > 0.9 && !this.chosen && this.skyDir >= 0; if (want && !this.astralBack) this.astralBack = this.UI.back(() => this.stepBack(), { night: true }); else if (!want && this.astralBack) { this.astralBack.hide(); this.astralBack = null; } }
     // Isaac: gazes over the land, glances at what you point at, looks up with you into the stars
     if (this.mode === 'astral' || this.skyT > 0.3) prof.lookAt(-0.3, 0.95); else { const tgt = hov?.word ? hov.word.group.position : null; if (tgt) { const p = tgt.clone().project(cam); prof.lookAt(p.x, p.y); } else if (hov?.icon) prof.lookAt(-0.8, -0.6); else prof.lookAt(-0.55 + nd.x * 0.3, 0.05 + nd.y * 0.2); }
-    // ambient: warm motes drifting in the low sunlight near the lens (stardust once we look up)
+    // ambient: bright motes drifting in the sunlight near the lens (stardust once we look up)
     this.acc += dt * 6; const r = this.rnd; while (this.acc > 1) { this.acc--; const z = -(1.2 + r() * 7); const p = cam.localToWorld(V((r() - 0.5) * -z * 1.6, (r() - 0.5) * -z * 0.9, z)); const night = this.skyT > 0.5;
-      this.motes.spawn({ pos: p, vel: [0.25 + r() * 0.2, (r() - 0.5) * 0.05, 0.05], wobble: 0.3, drag: 0.3, life: 3 + r() * 3, sprite: r() < 0.7 ? 'm1' : 'dust', color: night ? (r() < 0.5 ? '#c8d0ff' : '#e8d8ff') : r() < 0.7 ? '#ffd8a0' : '#ffe8c8', bright: 0.9 + r() * 0.5, twinkle: 2 + r() * 3, fadeIn: 0.3 }); }
+      this.motes.spawn({ pos: p, vel: [0.25 + r() * 0.2, (r() - 0.5) * 0.05, 0.05], wobble: 0.3, drag: 0.3, life: 3 + r() * 3, sprite: r() < 0.7 ? 'm1' : 'dust', color: night ? (r() < 0.5 ? '#c8d0ff' : '#e8d8ff') : r() < 0.7 ? '#f4f8ff' : '#fffcf2', bright: 0.9 + r() * 0.5, twinkle: 2 + r() * 3, fadeIn: 0.3 }); }
     this.motes.px = Math.max(2, Math.round(this.engine.renderer.getDrawingBufferSize(this._bs || (this._bs = new THREE.Vector2())).y / 320)); this.motes.update(dt, t, this.engine.renderer);
     this.updateUI(dt);
   }

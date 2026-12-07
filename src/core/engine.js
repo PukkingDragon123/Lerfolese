@@ -128,8 +128,9 @@ const GradeShader = {
     { vec3 hv = rgb2hsv(clamp(col, 0.0, 1.0)); float skin = (1.0 - smoothstep(0.0, 0.05, abs(hv.x - 0.065))) * smoothstep(0.12, 0.28, hv.y) * (1.0 - smoothstep(0.6, 0.85, hv.y));
       float sel = uSel.x * (1.0 - smoothstep(0.0, 0.1, abs(hv.x - 0.3))) + uSel.y * (1.0 - smoothstep(0.0, 0.045, abs(hv.x - 0.125))) + uSel.z * (1.0 - smoothstep(0.0, 0.08, abs(hv.x - 0.585)));
       hv.y = clamp(hv.y * (1.0 + (uVib * (1.0 - hv.y) + sel) * (1.0 - skin * 0.85)), 0.0, 1.0); col = hsv2rgb(hv); }
-    // split toning: warm highlights, cool-violet shadows
-    col += (smoothstep(0.45, 1.0, l) * vec3(0.03, 0.012, -0.02) + (1.0 - smoothstep(0.0, 0.45, l)) * vec3(-0.01, -0.004, 0.025)) * (1.0 + uWarmth);
+    // split toning (daylight painting): neutral lights, cool blue-violet shadows; a warm highlight tint only where a scene
+    // explicitly asks for it (uWarmth > 0, e.g. candlelit interiors); uWarmth < 0 cools the lights a touch
+    col += smoothstep(0.45, 1.0, l) * vec3(0.03, 0.012, -0.02) * uWarmth + (1.0 - smoothstep(0.0, 0.45, l)) * vec3(-0.008, -0.002, 0.022) * (1.0 + abs(uWarmth));
     // (colour, newest) no hue harmony / saturation pull: nothing greys the world out; colour comes from the light
     float vig = smoothstep(0.85, 0.18, dist * (1.0 + uVignette * 0.6));
     col = mix(uVigColor, col, mix(1.0, vig, uVignette * 1.4));
@@ -277,7 +278,7 @@ class HistoryPass extends Pass {
 }
 
 // the 3D UI keeps its studio light: a warm rim, a touch of cel, no haze / grain / shadow fill
-const LFX_UI = { lfxSky: { x: 1.0, y: 0.78, z: 0.52, w: 0.22 }, lfxGnd: { x: 1, y: 0.78, z: 0.52, w: 0 }, lfxHaze: { w: 0 }, lfxFog: { w: 0 }, lfxShade: { w: 0 }, lfxMisc: { x: 0, y: 0.4, z: 0.2, w: 0.25 } };
+const LFX_UI = { lfxSky: { x: 1.0, y: 0.78, z: 0.52, w: 0.22 }, lfxGnd: { x: 1, y: 0.78, z: 0.52, w: 0 }, lfxHaze: { w: 0 }, lfxFog: { w: 0 }, lfxShade: { w: 0 }, lfxMisc: { x: 0, y: 0.4, z: 0.2, w: -0.25 } }; // (w < 0: the UI keeps its legacy warm terminator band, see gfx/lowpoly.js)
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
@@ -438,11 +439,11 @@ export class Engine {
     this.gtao.enabled = fx.ao !== false && (this.aoForced || this.fullFx || (!this.testMode && this.quality !== 'low')); this.gtao.blendIntensity = Math.min(0.72, (fx.ao && typeof fx.ao === 'number' ? fx.ao : 0.85) * 0.62); // lighter, and tinted violet (see the blend shader)
     gu.uGamma.value.set(...(g.gamma || [1, 1, 1])); gu.uRolloff.value = Math.min(0.3, g.rolloff ?? 0.22); gu.uToe.value = g.toe ?? 0.02; gu.uCA.value = 0;
     const ik = fx.ink ?? {}; this.ink.enabled = fx.ink !== false && (!this.testMode || this.inkForced || this.fullFx); this.ink.u.uStrength.value = (ik.strength ?? 0.92) * 0.66; this.ink.u.uInk.value.set(ik.color ?? 0x0e0710); this.ink.u.uDepthK.value = ik.depth ?? 0.045; this.ink.u.uNormalK.value = ik.normal ?? 0.42; this.ink.u.uFade.value.set(...(ik.fade || [55, 140]));
-    const ry = fx.rays; this.rays.enabled = !!(ry && ry.pos); if (ry) { const u = this.rays.uniforms; this.raysPos = ry.pos; u.uStrength.value = (ry.strength ?? 0.35) * 0.6; u.uTint.value.set(ry.tint ?? 0xffd6a0); u.uThresh.value = ry.thresh ?? 0.85; u.uDecay.value = ry.decay ?? 0.955; u.uDensity.value = ry.density ?? 0.85; }
+    const ry = fx.rays; this.rays.enabled = !!(ry && ry.pos); if (ry) { const u = this.rays.uniforms; this.raysPos = ry.pos; u.uStrength.value = (ry.strength ?? 0.35) * 0.6; u.uTint.value.set(ry.tint ?? 0xf2f6ff); u.uThresh.value = ry.thresh ?? 0.85; u.uDecay.value = ry.decay ?? 0.955; u.uDensity.value = ry.density ?? 0.85; }
     gu.uVib.value = g.vib ?? 0.3; gu.uSel.value.set(...(g.sel || [0.06, 0.08, 0.14]));
     gu.uSat.value = g.sat ?? 1.1; gu.uContrast.value = g.contrast ?? 1.06; gu.uVignette.value = g.vignette ?? 0.42; gu.uGrain.value = Math.min(0.012, (g.grain ?? 0.04) * 0.3); gu.uWarmth.value = g.warmth ?? 0;
     if (g.lift) gu.uLift.value.set(...g.lift); else gu.uLift.value.set(0.004, 0.002, 0.02);
-    if (g.gain) gu.uGain.value.set(...g.gain); else gu.uGain.value.set(1.03, 1.0, 0.96);
+    if (g.gain) gu.uGain.value.set(...g.gain); else gu.uGain.value.set(1.0, 1.0, 1.0);
     this.renderer.toneMappingExposure = fx.exposure ?? 1.0;
   }
 
@@ -452,9 +453,9 @@ export class Engine {
     a = a || {}; const c = (h, d) => { const k = new THREE.Color(h ?? d); return { x: k.r, y: k.g, z: k.b }; };
     const low = this.quality === 'low';
     this._lfxWorld = {
-      lfxSky: { ...c(a.sky, '#9cbcf4'), w: a.rim ?? 0.34 }, lfxGnd: { ...c(a.gnd, '#d08a4a'), w: 0.55 },
-      lfxHaze: { ...c(a.haze, '#b4c6ec'), w: a.hazeK ?? 0.42 }, lfxFog: { x: a.start ?? 24, y: a.density ?? 0.009, z: a.fogTop ?? 0.8, w: low ? 0 : a.fogK ?? 0.2 },
-      lfxShade: { ...c(a.shade, '#5c6cff'), w: a.shadeK ?? 0.4 }, lfxMisc: { x: low ? 0 : a.micro ?? 0.7, y: a.leaf ?? 0.9, z: a.cel ?? 0.42, w: a.warm ?? 0.7 },
+      lfxSky: { ...c(a.sky, '#a4c4f6'), w: a.rim ?? 0.34 }, lfxGnd: { ...c(a.gnd, '#8aa070'), w: 0.55 }, // clear sky above, a soft green-neutral bounce from the ground
+      lfxHaze: { ...c(a.haze, '#bccdf0'), w: a.hazeK ?? 0.24 }, lfxFog: { x: a.start ?? 34, y: a.density ?? 0.009, z: a.fogTop ?? 0.8, w: low ? 0 : a.fogK ?? 0.2 },
+      lfxShade: { ...c(a.shade, '#7484e4'), w: a.shadeK ?? 0.34 }, lfxMisc: { x: low ? 0 : a.micro ?? 0.7, y: a.leaf ?? 0.9, z: a.cel ?? 0.42, w: a.warm ?? 0.6 }, // w: the terminator chroma band (the surface's own colour, never a warm tint)
     };
   }
 

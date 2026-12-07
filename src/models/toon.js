@@ -150,14 +150,17 @@ export function grassBlades(spots, { colorJitter = 0.08, dry = 0.25, pointer = f
 }
 
 // ---------------------------------------------------------------- painted anime sky, clouds, mountains
+// (lighting, 2026-12, user: no golden hour) the day places are CLEAR DAYLIGHT skies painted like a landscape: a deep
+// clean blue zenith easing through cerulean to a pale airy horizon, white cumulus with cool blue-grey shading, blue
+// distant ranges; each place keeps a soft colour of its own (teal marsh, violet-blue guardian). orchard stays the night.
 export const SKY = {
-  meadow: { zen: '#3c5aa8', hi: '#6f7fc8', mid: '#e7a2a4', low: '#ffc98e', hor: '#ffe2b0', gnd: '#c89a7a', glow: '#fff0c0', cloud: ['#fff3e0', '#ffcfa8', '#b9a0d0', '#8a7ab8'], mtn: ['#8f86c0', '#b6a2cc', '#d8b8c8'] },
-  garden: { zen: '#3a4c9a', hi: '#7a78c8', mid: '#eea2b6', low: '#ffc8a8', hor: '#ffe6c4', gnd: '#c8a08a', glow: '#fff2d0', cloud: ['#fff5ea', '#ffd0bc', '#c4a2d4', '#9080c0'], mtn: ['#9088c4', '#baa4d0', '#e0bcd0'] },
-  gully: { zen: '#3a4a90', hi: '#7a72b8', mid: '#e89a84', low: '#ffbc78', hor: '#ffdca0', gnd: '#c8946a', glow: '#fff0b0', cloud: ['#fff0dc', '#ffc890', '#c09ab8', '#8a74a8'], mtn: ['#9a7ea8', '#c09ab0', '#e2b8a8'] },
-  labyrinth: { zen: '#2a2f78', hi: '#6460b0', mid: '#d88496', low: '#ffa878', hor: '#ffd29a', gnd: '#b07a6a', glow: '#ffe2b0', cloud: ['#ffe8d8', '#ffbc9c', '#b08ac0', '#7466a8'], mtn: ['#7a6aa8', '#a68ab8', '#d2a6b8'] },
-  marsh: { zen: '#2e5a8a', hi: '#5a8ab8', mid: '#9ec0c4', low: '#e8d8b0', hor: '#f4ecc8', gnd: '#8aa092', glow: '#fffbe0', cloud: ['#f6fbf0', '#e2ead0', '#9ab4c4', '#7090a8'], mtn: ['#6e8ca8', '#90aab8', '#b8cac4'] },
+  meadow: { zen: '#2e64c4', hi: '#4c86d8', mid: '#7eaee4', low: '#a8cceb', hor: '#d4e6f2', gnd: '#9ab09a', glow: '#ffffff', cloud: ['#ffffff', '#eaf0f8', '#b4c4dc', '#8a9cc0'], mtn: ['#6e8cb4', '#8eaac8', '#b2c8dc'] },
+  garden: { zen: '#2a5ec0', hi: '#4a84d6', mid: '#7cb0e6', low: '#a6d0ec', hor: '#d0e8f0', gnd: '#94b096', glow: '#ffffff', cloud: ['#ffffff', '#ecf2f8', '#b8c8de', '#8ea0c4'], mtn: ['#6a90b0', '#8aaec4', '#aecad8'] },
+  gully: { zen: '#3062c0', hi: '#5088d6', mid: '#84b2e2', low: '#aed0e8', hor: '#d8e6ee', gnd: '#a4aa98', glow: '#ffffff', cloud: ['#ffffff', '#eef2f6', '#bcc6d8', '#909cbc'], mtn: ['#7a8cb0', '#9aaac4', '#bcc8d8'] },
+  labyrinth: { zen: '#2c58b8', hi: '#4c7ed0', mid: '#80a8de', low: '#a8c6e6', hor: '#d2e0ee', gnd: '#a0a29c', glow: '#ffffff', cloud: ['#ffffff', '#ecf0f8', '#b6c0da', '#8a96c0'], mtn: ['#7484b0', '#94a4c6', '#b8c4da'] },
+  marsh: { zen: '#2a6aaa', hi: '#4a8cc4', mid: '#80b4d4', low: '#a8d0dc', hor: '#d2e8e8', gnd: '#8aa898', glow: '#ffffff', cloud: ['#ffffff', '#eaf2f4', '#b0c6d4', '#84a0b8'], mtn: ['#6890a8', '#88aec0', '#aecad2'] },
   orchard: { zen: '#141a44', hi: '#2c2e6a', mid: '#6a4a86', low: '#c8708a', hor: '#f0a080', gnd: '#2a2a3a', glow: '#e8ecff', cloud: ['#e4e2f6', '#b4acdc', '#7a6eae', '#463e7c'], mtn: ['#2c2c58', '#3c3a6a', '#524c80'] },
-  guardian: { zen: '#241e66', hi: '#5a48a8', mid: '#d0708e', low: '#ff9a6a', hor: '#ffcc90', gnd: '#a87060', glow: '#ffd8a0', cloud: ['#ffe4d4', '#ffb08c', '#a87ab8', '#6a5aa0'], mtn: ['#6e5aa0', '#9a78b0', '#c894a8'] },
+  guardian: { zen: '#2a3ea8', hi: '#4a62c8', mid: '#7c94da', low: '#a6b8e4', hor: '#d0daee', gnd: '#9a9ca8', glow: '#ffffff', cloud: ['#ffffff', '#e8ecf8', '#aeb6d8', '#8088b8'], mtn: ['#6a74a8', '#8c94c0', '#b0b8d6'] },
 };
 /** smooth gradient dome, warm glow around sunDir (the pixel sun billboard is drawn there by the VFX layer) */
 export function animeSky(theme = 'meadow', sunDir = new THREE.Vector3(0.3, 0.12, -1)) {

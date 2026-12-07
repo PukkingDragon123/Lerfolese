@@ -65,7 +65,7 @@ export class BattleScene {
     this.intents = this.plain ? null : new IntentLayer(this); this.thinkK = 0; // foes' thought bubbles; the camera's 'thinking' zoom
     { const names = [...new Set(this.battle.enemies.filter((e) => !e.def.isHead && !e.def.minion).map((e) => e.def.name))]; this.hudB.setObjective(`Defeat ${names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names.at(-1) : names[0] || 'the foe'}`); }
     this.engine.setWorld(this.scene, this.camera); this.rift = this.plain ? null : new TimeRift(this); // THE TIME RIFT: the planning turn's time stop, made visible
-    this.engine.setFx({ rays: this.stage?.sunPos ? { pos: this.stage.sunPos, strength: 0.22, thresh: 0.86, decay: 0.955, density: 0.85, tint: 0xffc890 } : null, exposure: EXPOSURE.battle, bloom: [0.22, 0.5, 0.9], tilt: false, ao: 1.15, grade: GRADE_BATTLE });
+    this.engine.setFx({ rays: this.stage?.sunPos ? { pos: this.stage.sunPos, strength: 0.22, thresh: 0.86, decay: 0.955, density: 0.85, tint: 0xf2f6ff } : null, exposure: EXPOSURE.battle, bloom: [0.22, 0.5, 0.9], tilt: false, ao: 1.15, grade: GRADE_BATTLE });
     this.handler = this.input.push(this.makeInput());
     this.heatUI = this.plain ? null : new HeatLayer(this); // APPLE HEAT (rules agent): the thermometer (click = vent) and the apples' glow
     this.engine.add(this);
@@ -102,15 +102,15 @@ export class BattleScene {
     this.critters = new Critters(70); this.critters.bounds = { x: [-15, 15], y: [1.5, 8], z: [-10, 1] }; sc.add(this.critters.mesh); this.fx3d = new FX3D(this);
     sc.updateMatrixWorld(true); for (const t of stage.trees) this.critters.perchesFrom(t, 4);
     if (this.theme !== 'cosmic') this.critters.spawnBirds(14, this.theme === 'garden' ? ['crow', 'dove', 'sparrow'] : this.theme === 'marsh' ? ['swallow', 'crow'] : ['sparrow', 'swallow', 'hoopoe', 'dove']); if (this.theme !== 'cosmic') this.critters.spawnButterflies(this.theme === 'labyrinth' ? 2 : 6, new THREE.Vector3(0, 0.5, -2), 14);
-    sc.fog = stage.fog || new THREE.Fog(this.theme === 'marsh' ? 0x7a8a86 : 0xb07c62, 26, 90); stage.animals?.(this.critters);
-    // golden-hour light rig: warm sun with a shadow frustum fitted round the arena, sky / ground hemisphere, warm ground bounce, cool sky fill
+    sc.fog = stage.fog || new THREE.Fog(this.theme === 'marsh' ? 0xbcd8e2 : 0xc6d6ee, 30, 160); /* light, slightly blue daylight haze, only at distance */ stage.animals?.(this.critters);
+    // clear-daylight rig: neutral-white sun with a shadow frustum fitted round the arena, sky / ground hemisphere, green-neutral ground bounce, cool sky fill
     this.lights = stageLights(sc, { theme: this.theme, sunDir: stage.sunDir || new THREE.Vector3(-0.5, 0.6, 0.4), mapSize: this.engine.quality === 'low' ? 1024 : this.engine.quality === 'medium' ? 2048 : 4096 }); this.contact = new ContactShadows(sc, { hAt: stage.hAt });
     // 2D pixel-art sun billboard far behind the stage, along the sky dome's setting-sun direction
-    // dusk practicals, R.O.O.M.-style: warm braziers that actually light the fighters, a cool arcane rim, Sir Isaac's spirit glow
-    const rim = new THREE.DirectionalLight(0xffb070, 0.55); rim.position.set(6, 5, -9); const arc = new THREE.DirectionalLight(0x9ab8ff, 0.4); /* rim lights: separate the silhouettes from the dusk */ arc.position.set(-7, 6, -10); sc.add(rim, arc);
+    // practicals, R.O.O.M.-style: braziers (their own fire glow, faint by day), clean sky-white rims, Sir Isaac's spirit glow
+    const rim = new THREE.DirectionalLight(0xf4f8ff, 0.5); rim.position.set(6, 5, -9); const arc = new THREE.DirectionalLight(0x9ab8ff, 0.4); /* rim lights: separate the silhouettes from the sky */ arc.position.set(-7, 6, -10); sc.add(rim, arc);
     this.fires = [];
     for (const [x, z, s] of [[-6.4, -2.4, 1.6], [7.0, -3.2, 1.7]]) {
-      const l = new THREE.PointLight(0xff8a3a, 15, 11, 1.8); l.position.set(x, 1.5, z + 0.4); sc.add(l); this.fires.push({ l, x, z, s, ph: Math.random() * 9 });
+      const l = new THREE.PointLight(0xff8a3a, 8, 9, 1.8); l.position.set(x, 1.5, z + 0.4); sc.add(l); this.fires.push({ l, x, z, s, ph: Math.random() * 9 });
       { const o = firePit({ seed: Math.round(x * 3 + z) }); o.position.set(x, 0, z); o.scale.multiplyScalar(s); sc.add(o); }
     }
     this.spirit = new THREE.PointLight(0xa58cff, 1.6, 5, 2); this.spirit.position.set(-3.5, 2.6, 1.8); sc.add(this.spirit);
@@ -200,7 +200,7 @@ export class BattleScene {
     }
     for (const [, fv] of this.fieldViews) fv.update(dt, t);
     for (const f of this.fires) {
-      f.l.intensity = 26 + Math.sin(t * 9 + f.ph) * 4 + Math.sin(t * 23 + f.ph * 2) * 2.5 + (Math.random() - 0.5) * 3;
+      f.l.intensity = 12 + Math.sin(t * 9 + f.ph) * 2 + Math.sin(t * 23 + f.ph * 2) * 1.2 + (Math.random() - 0.5) * 1.5; // a fire's glow, faint against daylight
       if (Math.random() < dt * 22) this.glowParts.spawn({ pos: [f.x + vrange(-0.35, 0.35), 0.55, f.z + vrange(-0.3, 0.3)], vel: [vrange(-0.2, 0.2), vrange(1.4, 2.6), 0], life: vrange(0.5, 0.9), size: vrange(34, 52), size1: 6, color: vpick(['#ff9a3a', '#ffc45a', '#ff6a2a']), sprite: 'ember', grav: -1 });
       if (Math.random() < dt * 3) this.glowParts.spawn({ pos: [f.x, 1.2, f.z], vel: [vrange(-0.4, 0.4), vrange(1.5, 3), 0], life: vrange(1.2, 2.2), size: vrange(10, 16), color: '#ffd08a', sprite: 'dot', wobble: 0.8 });
     }

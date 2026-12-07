@@ -36,23 +36,23 @@ vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 // sees the same values) is added to the standard / physical / toon / lambert / phong shader libs, and the stock chunks
 // are extended (guarded by the material's own STANDARD / TOON / LAMBERT / PHONG define, so ShaderMaterials that borrow
 // a chunk compile as before and, with no uniform bound, every term is zero):
-//   - realistic CEL terminators on PBR materials too (soft but clean), with a warm saturated band where light turns
-//     into shade (the painter's terminator), and the same band on the toon ramp;
+//   - realistic CEL terminators on PBR materials too (soft but clean), with a saturated band of the surface's own colour
+//     where light turns into shade (the painter's terminator), and the same band on the toon ramp;
 //   - COLOURED cast shadows: light a shadow blocks is partly replaced by blue-violet skylight (never grey);
 //   - a soft SKY RIM / fresnel (cool sky from above, warm bounce below) and a coloured shade tint;
-//   - FOLIAGE translucency (alpha-tested cards, or defines.LFX_FOLIAGE): backlit leaves glow warm;
+//   - FOLIAGE translucency (alpha-tested cards, or defines.LFX_FOLIAGE): backlit leaves glow a clear yellow-green;
 //   - MICRO detail: cheap world-space value noise (a low-frequency mottle plus fine pixel-grid grain) on bland surfaces;
-//   - ATMOSPHERIC perspective: distance haze tinted toward the sky (warmer toward the sun) plus a low height fog.
+//   - ATMOSPHERIC perspective: distance haze tinted toward the sky (brighter toward the sun) plus a low height fog.
 // The engine sets LFX per scene (setFx fx.atmo) and swaps in the UI values for the UI pass; quality 'low' zeroes the
 // costly micro detail (a uniform branch, so the cost is gone too).
 const v4 = (x = 0, y = 0, z = 0, w = 0) => ({ x, y, z, w });
 export const LFX = {
   lfxSky: { value: v4(0.42, 0.56, 0.86, 0.3) }, // rgb sky (linear), w rim strength
-  lfxGnd: { value: v4(0.5, 0.32, 0.14, 0.5) }, // rgb ground bounce (linear), w how much of the rim turns warm on undersides
+  lfxGnd: { value: v4(0.5, 0.32, 0.14, 0.5) }, // rgb ground bounce (linear), w how much of the rim takes the ground colour on undersides
   lfxHaze: { value: v4(0.55, 0.64, 0.82, 0) }, // rgb haze (linear), w max haze
   lfxFog: { value: v4(22, 0.006, 1.5, 0) }, // x start, y density, z height-fog top (world y), w height fog amount
   lfxShade: { value: v4(0.46, 0.5, 1.0, 0.55) }, // rgb skylight that fills cast shadows (linear), w amount
-  lfxMisc: { value: v4(0.0, 0.6, 0.4, 0.5) }, // x micro detail, y foliage translucency, z PBR cel, w terminator warmth
+  lfxMisc: { value: v4(0.0, 0.6, 0.4, 0.5) }, // x micro detail, y foliage translucency, z PBR cel, w terminator chroma band (< 0: legacy warm band, UI only)
 };
 for (const lib of ['physical', 'standard', 'toon', 'lambert', 'phong']) { const L = THREE.ShaderLib[lib]; if (L) for (const k in LFX) L.uniforms[k] = LFX[k]; }
 /** live presets: world (set per scene by the engine) and UI (the 3D HUD keeps its own studio rig) */
@@ -66,12 +66,16 @@ float lfxH3( vec3 p ) { p = fract( p * 0.3183099 + vec3( 0.71, 0.113, 0.419 ) );
 float lfxN3( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
 	return mix( mix( mix( lfxH3( i ), lfxH3( i + vec3( 1, 0, 0 ) ), f.x ), mix( lfxH3( i + vec3( 0, 1, 0 ) ), lfxH3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
 		mix( mix( lfxH3( i + vec3( 0, 0, 1 ) ), lfxH3( i + vec3( 1, 0, 1 ) ), f.x ), mix( lfxH3( i + vec3( 0, 1, 1 ) ), lfxH3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
-// soft-but-clean cel pull of a Lambert term, plus the warm terminator band
-vec3 lfxCel( float d, float k, float warm ) {
+// soft-but-clean cel pull of a Lambert term, plus the painter's terminator band: where light turns into shade the
+// surface's OWN colour runs richest (a chroma lift of the albedo, never an orange tint, so daylight stays neutral)
+// (w < 0: the legacy warm band, kept only for the UI pass so the 3D UI objects look exactly as before)
+float lfxBand( float d ) { return smoothstep( -0.04, 0.06, d ) * ( 1.0 - smoothstep( 0.06, 0.4, d ) ); }
+vec3 lfxChroma( vec3 alb, float w, float band ) { if ( w < 0.0 ) return 1.0 - w * band * vec3( 0.42, 0.06, -0.2 ); float y = max( dot( alb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.03 ); return clamp( 1.0 + w * band * 0.55 * ( alb / y - 1.0 ), 0.55, 1.8 ); }
+vec3 lfxCel( float d, float k, float warm, vec3 alb ) {
 	d = clamp( d, -1.0, 1.0 ); float lam = max( d, 0.0 ); float w = min( fwidth( d ), 0.25 ) * 1.2 + 0.03; // clamp / min also swallow NaNs from degenerate faces
 	float cel = smoothstep( 0.02 - w, 0.1 + w, d ) * ( 0.6 + 0.4 * smoothstep( 0.32 - w, 0.62 + w, d ) );
-	float l = mix( lam, cel, k ); float band = smoothstep( -0.04, 0.06, d ) * ( 1.0 - smoothstep( 0.06, 0.4, d ) );
-	return vec3( l ) * ( 1.0 + warm * band * vec3( 0.42, 0.06, -0.2 ) );
+	float l = mix( lam, cel, k );
+	return vec3( l ) * lfxChroma( alb, warm, lfxBand( d ) );
 }
 #endif
 `;
@@ -82,10 +86,10 @@ vec3 lfxCel( float d, float k, float warm ) {
   // (the cel term shapes the DIFFUSE only: specular keeps the physical N.L, or GGX blows up at grazing terminators)
   for (const k of ['lights_physical_pars_fragment', 'lights_lambert_pars_fragment']) {
     S[k] = S[k].replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
-      '#ifdef LFX\n\treflectedLight.directDiffuse += lfxCel( dot( geometryNormal, directLight.direction ), lfxMisc.z, lfxMisc.w ) * directLight.color * BRDF_Lambert( material.diffuseColor );\n\t#else\n\treflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );\n\t#endif');
+      '#ifdef LFX\n\treflectedLight.directDiffuse += lfxCel( dot( geometryNormal, directLight.direction ), lfxMisc.z, lfxMisc.w, material.diffuseColor ) * directLight.color * BRDF_Lambert( material.diffuseColor );\n\t#else\n\treflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );\n\t#endif');
   }
   S.lights_toon_pars_fragment = S.lights_toon_pars_fragment.replace('vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;',
-    'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;\n\t#ifdef LFX\n\t{ float d = clamp( dot( geometryNormal, directLight.direction ), -1.0, 1.0 ); irradiance *= 1.0 + lfxMisc.w * smoothstep( -0.04, 0.06, d ) * ( 1.0 - smoothstep( 0.06, 0.4, d ) ) * vec3( 0.42, 0.06, -0.2 ); }\n\t#endif');
+    'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;\n\t#ifdef LFX\n\t{ float d = clamp( dot( geometryNormal, directLight.direction ), -1.0, 1.0 ); irradiance *= lfxChroma( material.diffuseColor, lfxMisc.w, lfxBand( d ) ); }\n\t#endif');
   // coloured cast shadows: remember the light each shadow blocks
   const SHL = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
   if (S.lights_fragment_begin.includes(SHL)) S.lights_fragment_begin = '#ifdef LFX\nvec3 lfxBlocked = vec3( 0.0 );\n#endif\n' + S.lights_fragment_begin.replace(SHL,
@@ -123,7 +127,7 @@ if ( lfxMisc.x > 0.0 ) {
 	  outgoingLight += rc * fr * rk * ( 0.25 + 0.75 * lfxAlb ) * ( 0.4 + 0.6 * up ); }
 	#if ( defined( USE_ALPHATEST ) || defined( LFX_FOLIAGE ) ) && NUM_DIR_LIGHTS > 0
 	{ vec3 L = directionalLights[ 0 ].direction; float back = saturate( - dot( lfxN, L ) ); float through = pow( saturate( - dot( lfxV, L ) ), 3.0 );
-	  outgoingLight += directionalLights[ 0 ].color * lfxAlb * vec3( 1.15, 1.0, 0.55 ) * ( back * 0.3 + through * 0.9 ) * lfxMisc.y * 0.35; }
+	  outgoingLight += directionalLights[ 0 ].color * lfxAlb * vec3( 0.95, 1.1, 0.7 ) * ( back * 0.3 + through * 0.9 ) * lfxMisc.y * 0.35; }
 	#endif
 	// atmospheric perspective: sky-tinted distance haze (warmer toward the sun) and a low height fog
 	if ( lfxHaze.w > 0.0 ) {
@@ -131,7 +135,7 @@ if ( lfxMisc.x > 0.0 ) {
 		float wy = cameraPosition.y + lfxRay.y * lfxD; hz += lfxFog.w * ( 1.0 - exp( - max( lfxD - lfxFog.x * 0.5, 0.0 ) * lfxFog.y * 1.5 ) ) * ( 1.0 - smoothstep( lfxFog.z - 2.0, lfxFog.z + 3.0, wy ) );
 		vec3 hc = lfxHaze.rgb;
 		#if NUM_DIR_LIGHTS > 0
-		{ vec3 sw = ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).xyz; float sd = saturate( dot( normalize( lfxRay ), sw ) ); hc = mix( hc, hc * vec3( 1.35, 1.08, 0.72 ), pow( sd, 4.0 ) * 0.8 ); }
+		{ vec3 sw = ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).xyz; float sd = saturate( dot( normalize( lfxRay ), sw ) ); hc = mix( hc, min( hc * vec3( 1.16, 1.16, 1.12 ), vec3( 1.0 ) ), pow( sd, 4.0 ) * 0.8 ); }
 		#endif
 		outgoingLight = mix( outgoingLight, hc, saturate( hz ) * lfxHaze.w );
 	}

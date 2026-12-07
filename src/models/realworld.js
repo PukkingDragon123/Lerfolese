@@ -23,15 +23,15 @@ const V3 = THREE.Vector3;
 const GROUND = { meadow: 'ground_meadow', garden: 'ground_meadow', gully: 'ground_meadow', labyrinth: 'ground_dry_grass', marsh: 'mud_mossy', guardian: 'ground_dry_grass' };
 const ARENA = { meadow: 'ground_dry_grass', garden: 'ground_rocky_trail', gully: 'ground_dry_dirt', labyrinth: 'ground_rocky_trail', marsh: 'mud_wet', guardian: 'ground_rocky_trail' };
 const HDRI = { meadow: 'sunset_dry_plain', garden: 'sunset_dry_plain', gully: 'golden_dry_valley', labyrinth: 'sunset_dry_plain', marsh: 'golden_dry_valley', guardian: 'sunset_dry_plain' };
-// sky looks per theme: Preetham sky params, haze colour (fog = aerial perspective: it starts just behind the fighters, so the
+// sky looks per theme: Preetham sky params, haze colour (clear daylight: a light, slightly blue aerial perspective; fog = it starts well behind the fighters, so the
 // woods and houses behind them recede in soft, lighter layers and the figures stay the clear focal point), cloud tint
 const LOOKS = {
-  meadow: { turb: 4.6, ray: 1.9, mie: 0.0042, g: 0.78, haze: '#b8c2e2', fog: [22, 150], cloud: '#fff1dc', shade: '#9c86a8', grass: 0.12 },
-  garden: { turb: 4.2, ray: 2.1, mie: 0.004, g: 0.77, haze: '#bcc4e6', fog: [22, 150], cloud: '#ffeee4', shade: '#a48ab4', grass: 0.1 },
-  gully: { turb: 4.5, ray: 1.0, mie: 0.0035, g: 0.76, haze: '#c8bcd8', fog: [22, 145], cloud: '#ffe8cc', shade: '#a08490', grass: 0.55 },
-  labyrinth: { turb: 4, ray: 1.5, mie: 0.0032, g: 0.75, haze: '#c6b2d2', fog: [22, 145], cloud: '#ffe2cc', shade: '#90709a', grass: 0.5 },
-  marsh: { turb: 6, ray: 1.3, mie: 0.005, g: 0.75, haze: '#a8c6cc', fog: [20, 135], cloud: '#eef0e4', shade: '#7c8a98', grass: 0.03 },
-  guardian: { turb: 6, ray: 2.0, mie: 0.004, g: 0.78, haze: '#b89ac2', fog: [22, 145], cloud: '#ffd4b8', shade: '#6a4a6a', grass: 0.35 },
+  meadow: { turb: 4.6, ray: 1.9, mie: 0.0042, g: 0.78, haze: '#c6d6ee', fog: [36, 180], cloud: '#ffffff', shade: '#9c86a8', grass: 0.12 },
+  garden: { turb: 4.2, ray: 2.1, mie: 0.004, g: 0.77, haze: '#c4d8ee', fog: [36, 180], cloud: '#ffffff', shade: '#a48ab4', grass: 0.1 },
+  gully: { turb: 4.5, ray: 1.0, mie: 0.0035, g: 0.76, haze: '#ccd8ea', fog: [36, 175], cloud: '#ffffff', shade: '#a08490', grass: 0.55 },
+  labyrinth: { turb: 4, ray: 1.5, mie: 0.0032, g: 0.75, haze: '#c8d2ec', fog: [36, 175], cloud: '#ffffff', shade: '#90709a', grass: 0.5 },
+  marsh: { turb: 6, ray: 1.3, mie: 0.005, g: 0.75, haze: '#bcd8e2', fog: [28, 155], cloud: '#f8fcff', shade: '#7c8a98', grass: 0.03 },
+  guardian: { turb: 6, ray: 2.0, mie: 0.004, g: 0.78, haze: '#bcc4e8', fog: [36, 175], cloud: '#f8f8ff', shade: '#6a4a6a', grass: 0.35 },
 };
 export const SUN_SKY = new V3(Math.sin(0.3), 0.088, -Math.cos(0.3)).normalize(); // visible sun, upper right of the battle view
 const SUN_KEY = new V3(-0.55, 0.62, 0.42).normalize(); // key light kept from the front-left so faces read
@@ -90,7 +90,7 @@ function sunFaceTexture() {
 }
 let SUNTEX = null;
 function sunBillboard(pos, size) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: (SUNTEX ||= sunFaceTexture()), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false, color: new THREE.Color(0.95, 0.88, 0.72) }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: (SUNTEX ||= sunFaceTexture()), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false, color: new THREE.Color(1.0, 0.98, 0.94) })); // a clean white daylight sun
   m.position.copy(pos); m.renderOrder = -6; m.userData.noInk = true; m.userData.noAO = true; m.frustumCulled = false; m.name = 'sunFace';
   m.onBeforeRender = (r, s, cam) => m.quaternion.copy(cam.quaternion); return m;
 }
@@ -199,15 +199,15 @@ export async function realStage(theme = 'meadow', seed = 1, renderer, { arenaCle
   const place = PLACES[theme] || PLACES.meadow; const set = event ? SETS[event] : null;
   T.WIND.ptrK.value = 0; T.WIND.amp.value = 1;
   const hName = HDRI[theme] || 'golden_cape_hill';
-  const hdr = await loadHDRI(hName, renderer).catch(() => null); const rep = (t, n) => { const c = t.clone(); c.repeat.set(n, n); c.needsUpdate = true; return c; };
+  void hName; const hdr = null; /* (lighting, 2026-12) the sunset HDRIs tinted everything gold: the stages take a clear-daylight sky env instead */ const rep = (t, n) => { const c = t.clone(); c.repeat.set(n, n); c.needsUpdate = true; return c; };
   const GTILE = { meadow: 'grass', garden: 'lush', gully: 'grass', labyrinth: 'dry', marsh: 'marsh', guardian: 'dusk' };
   const groundMat = { map: rep(groundTex(GTILE[theme] || 'grass'), 88) }, dirtMat = { map: rep(soilTex(), 88) }, gravelMat = { map: rep(gravelTex(), 88) }, arenaMat = new THREE.MeshToonMaterial({ map: rep(earthTex(theme === 'marsh' ? 0.2 : 0.45), 11), gradientMap: T.gradientMap([0.55, 0.8, 1.0]) });
-  // painted anime sky, cel cumulus, hazy ridges, the sun's serene face, a warm backlight from it
+  // painted anime sky, cel cumulus, hazy ridges, the sun's serene face, a clear sky-white backlight from it
   const sunDirW = SUN_SKY.clone(); const skyKey = T.SKY[theme] ? theme : 'meadow';
   g.add(T.animeSky(skyKey, sunDirW), T.animeClouds(skyKey, { seed, n: 8, z: -150, sunDir: sunDirW, cam: CAM }));
   g.add(ridges(sunDirW, T.SKY[skyKey].hor, T.SKY[skyKey].mtn.slice().reverse()));
   const sunPos = CAM.clone().addScaledVector(sunDirW, 150); g.add(sunBillboard(sunPos, 11));
-  const back = new THREE.DirectionalLight(0xffc27a, 1.3); // golden backlight: warm rims on crowns, trunks and fighters back.position.copy(sunDirW).multiplyScalar(30).setY(9); g.add(back);
+  const back = new THREE.DirectionalLight(0xeef4ff, 1.0); // daylight backlight: clean sky-white rims on crowns, trunks and fighters back.position.copy(sunDirW).multiplyScalar(30).setY(9); g.add(back);
 
   // ---- the land: gentle noise rising towards the back, ring hills far out, plus the place's hills and water basins
   const n = makeNoise(seed + 3); const farK = theme === 'garden' ? 0.12 : theme === 'marsh' ? 0.6 : 1; const hills = [], waters = [];
@@ -262,7 +262,7 @@ export async function realStage(theme = 'meadow', seed = 1, renderer, { arenaCle
     g.add(plantField(plants, { wind: T.WIND, tick: T.tickWind, push: { value: F.GRASS_PUSH }, onScene: F.updatePushers, cam: CAM, tint: PLANT_TINT[theme] || PLANT_TINT.meadow, ground: { map: groundMat.map, rep: 88 / 220, tint: '#ffffff' }, hue: 0.42, rootH: 0.34 })); } // lit by the scene, the same hue as the soil it grows from
   const rockTops = ctx.rocks.map(([x, z, s]) => new V3(x, hAt(x, z) + 0.4 * s, z));
   const animals = (cr) => { if (!cr) return; if (theme !== 'marsh') { cr.spawnGrazers?.(4, ctx.pasture || { x: [-15, -9.5], z: [-6.5, -3.8] }, ['sheep', 'sheep', 'goat']); cr.spawnGrazers?.(4, { x: [-24, -15], z: [9, 17] }); } cr.spawnLizards?.(3, rockTops); cr.spawnButterflies?.(2, new V3(-13, 0.8, 11), 7); };
-  return { group: g, theme, trees, env: hdr?.envMap ?? T.gradientEnv(renderer, 'stage:' + theme), background: null, sunDir: SUN_KEY.clone(), sunPos, road, fog: new THREE.Fog(L.haze, L.fog[0], L.fog[1]), animals, hAt, waters };
+  return { group: g, theme, trees, env: hdr?.envMap ?? T.gradientEnv(renderer, 'stage:day:' + theme, { top: '#4a7ed8', hor: '#dce8f4', gnd: theme === 'marsh' ? '#4e6a5a' : '#66784e' }), background: null, sunDir: SUN_KEY.clone(), sunPos, road, fog: new THREE.Fog(L.haze, L.fog[0], L.fog[1]), animals, hAt, waters };
 }
 
 // the builder context handed to places.js: placement, clearance, AO, and the batched living layer
@@ -273,7 +273,7 @@ function makeCtx({ g, theme, seed, rnd, hAt, jobs, trees, waters, hills, skyKey 
   const ctx = {
     g, theme, seed, rnd, hAt, waters, W: {}, aoSpots: [], rocks: [], roadPts: [], grove: new F.Grove(), padSpots: [], reedSpots: [], flowerSpots: {}, solid,
     hill(x, z, r, h) { hills.push({ x, z, r, h }); },
-    water(o) { if (ctx.phase === 'place' && ctx.noThemeWater) return null; const m = F.celWater({ sun: SUN_SKY, sky: T.SKY[skyKey].hor, ...o }); const w = { ...o, mesh: m, edgeD: m.userData.edgeD, level: 0 }; waters.push(w); if (o.name) ctx.W[o.name] = w; return w; },
+    water(o) { if (ctx.phase === 'place' && ctx.noThemeWater) return null; const m = F.celWater({ sun: SUN_SKY, sky: T.SKY[skyKey].low, ...o }); /* (daylight) mirrors the clear blue above the horizon, never a white slab */ const w = { ...o, mesh: m, edgeD: m.userData.edgeD, level: 0 }; waters.push(w); if (o.name) ctx.W[o.name] = w; return w; },
     p: (x, z) => new V3(x, hAt(x, z), z),
     roadD(x, z) { let d = 1e9; for (const q of ctx.roadPts) { const dd = (q.x - x) ** 2 + (q.z - z) ** 2; if (dd < d) d = dd; } return Math.sqrt(d); },
     wet(x, z, k = 1.04) { for (const w of waters) if (w.edgeD(x, z) < k) return true; return false; },
@@ -334,7 +334,7 @@ function grassField(ctx, theme, L) {
 export function preloadTasks(renderer) {
   const models = ['rock_moss_set_01', 'rock_moss_set_02', 'namaqualand_boulder_05', 'greek_column', 'marble_bust_01', 'horse_statue_01', 'lion_head', 'antique_ceramic_vase_01', 'ceramic_vase_04', 'wine_barrel_01', 'stone_fire_pit', 'fern_02', 'nettle_plant', 'tree_stump_01', 'dead_tree_trunk_02', 'rock_face_02', 'stone_wall_kit', 'bull_head', 'dry_branches_medium_01', 'wicker_basket_01', 'wooden_crate_01', 'round_wooden_table_01', 'brass_goblets', 'wine_bottles_01'];
   const sets = []; // the ground is pixel art now (src/gfx/art/tiles.js)
-  return [...models.map((m) => () => loadGLTF(m)), ...sets.map(([n, r]) => () => loadPBR(n, { repeat: r })), ...(renderer ? ['sunset_dry_plain', 'golden_dry_valley'].map((h) => () => loadHDRI(h, renderer)) : [])];
+  return [...models.map((m) => () => loadGLTF(m)), ...sets.map(([n, r]) => () => loadPBR(n, { repeat: r }))] /* (no sunset HDRIs to preload: the stages light from a clear-daylight sky env) */;
 }
 
 // ---------------------------------------------------------------- fire pit: the detailed stone ring with soft living flames
@@ -380,20 +380,20 @@ import { LIGHT_LOOKS } from '../gfx/lighting.js';
 import { chessPiece, marbleTileMat } from './beasts/chess.js';
 import { RoundedBoxGeometry as RBG } from 'three/addons/geometries/RoundedBoxGeometry.js';
 Object.assign(LOOKS, {
-  chesscourt: { turb: 4.4, ray: 1.9, mie: 0.0042, g: 0.78, haze: '#dcc6b0', fog: [18, 125], cloud: '#fff1dc', shade: '#9c86a8', grass: 0.2 },
-  chesstemple: { turb: 4.2, ray: 2.0, mie: 0.004, g: 0.78, haze: '#e0c8b4', fog: [18, 120], cloud: '#ffeee0', shade: '#a48ab4', grass: 0.15 },
-  chessrampart: { turb: 6, ray: 1.6, mie: 0.0045, g: 0.78, haze: '#b4a0a8', fog: [16, 110], cloud: '#ffe0cc', shade: '#6a5a7a', grass: 0.45 },
-  chessmirror: { turb: 5, ray: 2.2, mie: 0.004, g: 0.8, haze: '#a894b8', fog: [16, 110], cloud: '#f0d8f0', shade: '#5a4a7a', grass: 0.2 },
+  chesscourt: { turb: 4.4, ray: 1.9, mie: 0.0042, g: 0.78, haze: '#c8d6ec', fog: [26, 150], cloud: '#ffffff', shade: '#9c86a8', grass: 0.2 },
+  chesstemple: { turb: 4.2, ray: 2.0, mie: 0.004, g: 0.78, haze: '#ccd8ee', fog: [26, 150], cloud: '#ffffff', shade: '#a48ab4', grass: 0.15 },
+  chessrampart: { turb: 6, ray: 1.6, mie: 0.0045, g: 0.78, haze: '#b8c2e0', fog: [24, 140], cloud: '#f8f8ff', shade: '#6a5a7a', grass: 0.45 },
+  chessmirror: { turb: 5, ray: 2.2, mie: 0.004, g: 0.8, haze: '#b4b4e0', fog: [24, 140], cloud: '#f4f0ff', shade: '#5a4a7a', grass: 0.2 },
 });
 Object.assign(HDRI, { chesscourt: 'sunset_dry_plain', chesstemple: 'sunset_dry_plain', chessrampart: 'golden_dry_valley', chessmirror: 'sunset_dry_plain' });
 Object.assign(T.SKY, {
-  chesscourt: { ...T.SKY.garden }, chesstemple: { ...T.SKY.meadow, mid: '#f0aa9c', low: '#ffd0a0' },
-  chessrampart: { ...T.SKY.guardian }, chessmirror: { zen: '#1c1650', hi: '#4a3a8e', mid: '#a0609a', low: '#e88a86', hor: '#ffc0a0', gnd: '#6a4a6a', glow: '#ffd0e0', cloud: ['#f8e0f0', '#e0a8c8', '#8a6ab0', '#4a3a80'], mtn: ['#4a3a7a', '#6a5090', '#8a6aa0'] },
+  chesscourt: { ...T.SKY.garden }, chesstemple: { ...T.SKY.meadow },
+  chessrampart: { ...T.SKY.guardian }, chessmirror: { zen: '#22348e', hi: '#4a5cb8', mid: '#7c86d0', low: '#a8aee2', hor: '#d4d6f2', gnd: '#8a88a8', glow: '#ffffff', cloud: ['#ffffff', '#ecebfa', '#b4b0dc', '#8680bc'], mtn: ['#6a6ca8', '#8a8cc0', '#aeb0d8'] }, // a clear violet-blue mirror sky (no sunset)
 });
 Object.assign(LIGHT_LOOKS, {
   chesscourt: LIGHT_LOOKS.garden, chesstemple: LIGHT_LOOKS.meadow, chessrampart: LIGHT_LOOKS.guardian,
-  chessmirror: { sun: '#ffb0a0', k: 2.3, sky: '#8a78d0', gnd: '#3a2a3a', hemi: 0.62, bounce: '#e08aa0', bk: 0.2, fill: '#7a6ad8', fk: 0.34 },
-  cosmic: { sun: '#e8ecff', k: 2.4, sky: '#7a70d8', gnd: '#3a2418', hemi: 0.6, bounce: '#ffb060', bk: 0.3, fill: '#8a70e0', fk: 0.36 },
+  chessmirror: { sun: '#f6f4ff', k: 2.8, sky: '#8a86e0', gnd: '#5a5a70', hemi: 0.8, bounce: '#b8b4d4', bk: 0.24, fill: '#8a7ee6', fk: 0.42 },
+  cosmic: { sun: '#eef2ff', k: 2.6, sky: '#7a7ad8', gnd: '#2e2c44', hemi: 0.7, bounce: '#a8acd8', bk: 0.3, fill: '#8a80e4', fk: 0.4 },
 });
 /** the final arena: a vast chessboard of ivory and obsidian floating among the stars above Olympus, its frame inlaid with
  *  gold, a broken crag of the mountain beneath it, and around it, drifting, the chessmen of ten thousand finished games */
@@ -417,7 +417,7 @@ export async function cosmicStage(seed = 1, renderer) {
   const tick = new THREE.Object3D(); tick.onBeforeRender = () => {}; const t0 = performance.now();
   const upd = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: false })); upd.frustumCulled = false; upd.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; for (const d of drift) { d.p.rotation.y += d.w * 0.016; d.p.rotation.x += d.w * 0.008; d.p.position.y = d.y0 + Math.sin(t * 0.4 + d.ph) * 0.6; } }; g.add(upd);
   g.traverse((o) => { if (o.isMesh && o !== bg.mesh) { o.castShadow = o.castShadow || false; } });
-  const env = T.gradientEnv(renderer, 'stage:cosmic', { top: '#2a2460', hor: '#c8906a', gnd: '#141020' });
+  const env = T.gradientEnv(renderer, 'stage:cosmic', { top: '#2a2c68', hor: '#8a94cc', gnd: '#141428' });
   const hAt = () => 0; const sunPos = CAM.clone().add(new V3(40, 30, -160));
   return { group: g, theme: 'cosmic', trees: [], env, background: null, sunDir: SUN_KEY.clone(), sunPos, road: null, fog: new THREE.Fog(0x161230, 40, 160), animals: () => {}, hAt, waters: [] };
 }

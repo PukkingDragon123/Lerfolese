@@ -65,7 +65,7 @@ export default class EventScene extends UIScreen {
     const pool = EVENTS.filter((e) => !seen.has(e.id) && save.unlocked('event:' + e.id)); const forced = EVENTS.find((e) => e.id === new URLSearchParams(location.search).get('event')); const ev = (this.ev = forced || run.rng.pick(pool.length ? pool : EVENTS)); run.seenEvents.push(ev.id);
     const j = this.game.journal; (j.events[ev.id] ||= 0); j.events[ev.id]++; this.game.saveJournal();
     // world
-    const sc = (this.scene = new THREE.Scene()); let st; try { st = await realStage(ev.theme, 30 + ev.id.length, this.engine.renderer, { event: ev.id }); sc.environment = st.env; sc.environmentIntensity = 0.38; sc.background = st.background; } catch (e) { console.warn('event stage fallback', e); st = buildStage(ev.theme, 30 + ev.id.length); } sc.add(st.group); sc.fog = new THREE.Fog(0xe8c09a, 30, 95);
+    const sc = (this.scene = new THREE.Scene()); let st; try { st = await realStage(ev.theme, 30 + ev.id.length, this.engine.renderer, { event: ev.id }); sc.environment = st.env; sc.environmentIntensity = 0.38; sc.background = st.background; } catch (e) { console.warn('event stage fallback', e); st = buildStage(ev.theme, 30 + ev.id.length); } sc.add(st.group); sc.fog = new THREE.Fog(0xc6d6ee, 32, 150); // light, slightly blue daylight haze, only at distance
     stageLights(sc, { theme: ev.theme, sunDir: new THREE.Vector3(-8, 10, 7), target: new THREE.Vector3(-1, 0, 0), box: new THREE.Box3(new THREE.Vector3(-14, -0.5, -9), new THREE.Vector3(12, 6, 6)), mapSize: this.engine.quality === 'high' ? 4096 : this.engine.quality === 'low' ? 1024 : 2048 }); new ContactShadows(sc, { hAt: st.hAt });
     this.camera = new THREE.PerspectiveCamera(32, this.engine.aspect, 0.1, 300); this.camera.position.set(-2.5, 3.0, 10.5); this.camLook = new THREE.Vector3(-1.2, 1.4, 0); this.camera.lookAt(this.camLook); this.camBase = this.camera.position.clone(); this.stage = st;
     this.prof = createProfessor(); this.prof.root.position.set(-4.4, 0, 1.2); this.prof.root.rotation.y = 0.6; sc.add(this.prof.root); this.wear = wearArtifacts(this.prof, this.game.run?.items);
@@ -79,7 +79,7 @@ export default class EventScene extends UIScreen {
     if (ev.id === 'toll' && this.npcs.length) this.cast.actors.toll = this.npcs[1] || this.npcs[0];
     if (ev.id === 'schrodinger') this.cast.prop.crate = prop;
     this.parts = new Particles(900); sc.add(this.parts.points); this.glow = new Particles(500, { additive: true }); sc.add(this.glow.points);
-    this.engine.setWorld(sc, this.camera); this.engine.setFx({ rays: st.sunPos ? { pos: st.sunPos, strength: 0.3, thresh: 0.8, decay: 0.958, tint: 0xffcf8a } : null, exposure: EXPOSURE.event, bloom: [0.4, 0.58, 0.85], tilt: false, ao: 1.0, grade: { ...GRADE_DAY, vignette: 0.4, warmth: 0.1 } });
+    this.engine.setWorld(sc, this.camera); this.engine.setFx({ rays: st.sunPos ? { pos: st.sunPos, strength: 0.25, thresh: 0.84, decay: 0.958, tint: 0xf2f6ff } : null, exposure: EXPOSURE.event, bloom: [0.4, 0.58, 0.85], tilt: false, ao: 1.0, grade: { ...GRADE_DAY, vignette: 0.2 } });
     this.engine.add(this); this.pushInput(); audio.playMusic('event'); audio.setAmbSet(['wilderness']);
     // UI
     const W = this.W, H = this.H;

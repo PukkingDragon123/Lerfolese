@@ -1,5 +1,5 @@
 // THE PROLOGUE of LERFOLESE (first New Game; replayable from the gallery: game.playPrologue({ replay: true })).
-//  title     black -> a slow establishing crane down over the old apple garden at golden hour, music, two narrated lines
+//  title     black -> a slow establishing crane down over the old apple garden in clear daylight, music, two narrated lines
 //  garden    KID ISAAC runs in (a real run, tracked low) to his OLD TEACHER under the tree; questions; a choice
 //  cards     the teacher deals three big cards (APPLE, FORCE, SPIN): drag to MERGE them; a brass-and-glass construct in
 //            the garden takes on each law; multipliers; how to use them
@@ -35,7 +35,7 @@ const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x
 const SKIP = Symbol('skip');
 const BEATS = ['title', 'garden', 'cards', 'throw', 'fight', 'snake', 'grab', 'painting', 'sky'];
 const fast = () => (window.__storyFast > 1 ? Math.min(2, window.__storyFast) : 1);
-const GOLDEN = { bloom: [0.36, 0.6, 0.86], exposure: 1.0, grade: { warmth: 0.24, vignette: 0.34, sat: 1.12, vib: 0.32, sel: [0.08, 0.1, 0.16], contrast: 1.09, lift: [0.004, 0.002, 0.022], gain: [1.03, 1.0, 0.94], rolloff: 0.2 }, atmo: { haze: '#c4c4e4', hazeK: 0.4, start: 18, density: 0.012 } }; // colourful realistic golden hour: warm key, cool shade
+const GOLDEN = { bloom: [0.3, 0.6, 0.9], exposure: 1.0, grade: { warmth: -0.15, vignette: 0.16, sat: 1.08, vib: 0.3, sel: [0.1, 0.03, 0.14], contrast: 1.05, lift: [0.0, 0.006, 0.024], gain: [0.99, 1.0, 1.02], rolloff: 0.28, toe: 0.008 }, atmo: { haze: '#c4d6ee', hazeK: 0.26, start: 24, density: 0.01, gnd: '#86a46a' } }; // (lighting, 2026-12) the garden in clear bright daylight, painted: neutral sun, cool coloured shade (name kept)
 const SPOT = { teacher: V(-1.45, 0, 2.55), kid: V(0.15, 0, 3.95), kidStart: V(-9.5, 0, 8.5), bench: V(-2.35, 0, 1.85), basket: V(1.75, 0, 1.05), con: V(-0.66, 1.12, 3.25), snake: V(4.2, 0, 7.4), drop: V(0.55, 0, 4.55), snakeOut: V(7, 0, 11) };
 
 export class PrologueScene extends UIScreen {
@@ -72,22 +72,22 @@ export class PrologueScene extends UIScreen {
     this.handler = this.input.push({ modal: true, key: (e) => { if (e.code === 'Space' || e.code === 'Enter') fadvance(); return true; },
       dragstart: () => this.onDragStart(), drag: () => this.onDrag(), dragend: () => this.onDragEnd(), move: () => { this.onMove(); return true; }, click: () => { this.onClickUI(); return true; } });
   }
-  // ------------------------------------------------------------------ the old garden at golden hour
+  // ------------------------------------------------------------------ the old garden in clear daylight
   async buildGarden() {
     const sc = new THREE.Scene(); let O = null;
     try { const { buildOrchard } = await import('../models/orchard.js'); O = buildOrchard({ renderer: this.engine.renderer, menu: false }); sc.add(O.group); O.title.group.visible = false; O.prompt.group.visible = false; O.setNight(0.12); sc.fog = O.fog; } catch (e) { console.warn('prologue garden fallback', e); }
     this.O = O; this.hAt = O?.hAt || (() => 0); const hAt = this.hAt;
-    // moody golden hour: a low warm sun with long real shadows, a dim warm sky fill, a cool shade
-    const sun = new THREE.DirectionalLight(0xffb468, 2.7); sun.position.set(-24, 6.5, 11); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 10, bottom: -8, near: 1, far: 80 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sc.add(sun); this.sun = sun;
-    this.hemi = new THREE.HemisphereLight(0x9cb8e8, 0x5a4626, 0.7); sc.add(this.hemi); // a clear sky over warm earth: shadows read cool blue
-    const cool = new THREE.DirectionalLight(0x7e9ce0, 0.36); cool.position.set(10, 8, -6); sc.add(cool);
-    if (sc.fog) { sc.fog.color.set(0xd6b494); sc.fog.near = 18; sc.fog.far = 120; } // a light golden haze (aerial perspective), never a brown murk
+    // clear daylight: a high neutral-white sun with clean shadows, a blue sky fill, a soft green bounce from the grass
+    const sun = new THREE.DirectionalLight(0xfbfcff, 2.6); sun.position.set(-20, 17, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 10, bottom: -8, near: 1, far: 80 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sc.add(sun); this.sun = sun;
+    this.hemi = new THREE.HemisphereLight(0x8eb4ec, 0x5e7e48, 0.9); sc.add(this.hemi); // a clear sky over green grass: shadows read cool blue
+    const cool = new THREE.DirectionalLight(0x86a6ee, 0.42); cool.position.set(10, 8, -6); sc.add(cool);
+    if (sc.fog) { sc.fog.color.set(0xc4d6ee); sc.fog.near = 26; sc.fog.far = 140; } // a light, slightly blue daylight haze, only at distance
     // the orchard is lit for the menu's moonlit dusk: hand the light to the low sun (dim the moon, the dusk fill, the sky dome fill)
     O?.group.traverse((o) => { if (!o.isLight) return; if (o.isAmbientLight) o.intensity = 0.06; else if (o.isHemisphereLight) o.intensity = 0; else if (o.isDirectionalLight) { o.intensity = 0; o.castShadow = false; } else if (o.isPointLight) o.intensity *= 0.45; });
     sc.environment = this.engine.ui.scene.environment || null; sc.environmentIntensity = 0.32;
-    // a warm golden-hour sky instead of the menu's violet dusk dome (the sun low in the west, where the key light comes from)
+    // a clear daylight sky instead of the menu's violet dusk dome (the sun high in the west, where the key light comes from)
     O?.group.traverse((o) => { if (o.isMesh && o.material?.uniforms?.uNight && o.material.side === THREE.BackSide) o.visible = false; });
-    try { const { animeSky } = await import('../models/toon.js'); const sky = animeSky('gully', V(-0.9, 0.12, 0.42)); sc.add(sky); this.skyDome = sky; } catch (e) { sc.background = new THREE.Color(0xe8a060); }
+    try { const { animeSky } = await import('../models/toon.js'); const sky = animeSky('garden', V(-0.75, 0.5, 0.42)); sc.add(sky); this.skyDome = sky; } catch (e) { sc.background = new THREE.Color(0x9cc0ea); }
     const put = (a, p, ry) => { a.root.position.set(p.x, hAt(p.x, p.z), p.z); a.root.rotation.y = ry; a.hAt = hAt; sc.add(a.root); this.actors.push(a); return a; };
     this.teacher = put(createTeacher(), SPOT.teacher, 0.95); this.kid = put(createKidIsaac(), SPOT.kidStart, 0.9);
     // the bench with his books, the picnic basket, windfall apples in the grass
@@ -100,7 +100,7 @@ export class PrologueScene extends UIScreen {
     this.gardenScene = sc; this.world(sc); this.gardenFx();
     audio.setAmbSet(['wilderness']);
   }
-  gardenFx() { this.engine.setFx({ ...GOLDEN, rays: { pos: V(-60, 16, 28), strength: 0.42, tint: 0xffb060, thresh: 0.8 } }); }
+  gardenFx() { this.engine.setFx({ ...GOLDEN, rays: null }); }
   bench() { // a weathered garden bench: two stone feet, a split-oak seat
     const g = new THREE.Group(); const tx = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { x.fillStyle = fn(i, j); x.fillRect(i, j, 1, 1); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; return t; };
     const wood = tx(32, 8, (i, j) => (j === 0 || j === 7 ? '#3a2616' : Math.sin(i * 0.7 + j * 2) > 0.7 ? '#5a3e24' : (i * 7 + j * 3) % 11 === 0 ? '#4a301c' : '#6e4e30'));
@@ -134,7 +134,7 @@ export class PrologueScene extends UIScreen {
     try { this.game.journal.seenPrologue = true; this.game.saveJournal(); } catch (e) { /* */ }
   }
 
-  // OPENING: black, then a slow establishing crane down over the old apple garden at golden hour (no title card)
+  // OPENING: black, then a slow establishing crane down over the old apple garden in clear daylight (no title card)
   async b_title() {
     audio.playMusic('menu'); this.engine.flash(1, 0x000000, 3.0);
     this.shot(V(-15, 12, 27), V(-0.4, 3.6, 0), 40); const crane = this.shot(V(-5.4, 4.6, 14.5), V(-0.6, 1.8, 1.5), 36, 9);
@@ -248,8 +248,8 @@ export class PrologueScene extends UIScreen {
   // SNAKE: later; the teacher reads; a snake brings a golden apple
   async b_snake() {
     const k = this.kid, m = this.teacher; if (this.raccoon) { this.gardenScene.remove(this.raccoon.root); this.raccoon = null; }
-    // the light has gone lower and redder; the shadows are long
-    this.sun.color.set(0xff8a48); this.sun.intensity = 1.9; this.sun.position.set(-26, 4.2, 9); this.hemi.intensity = 0.34; this.engine.setFx({ ...GOLDEN, exposure: 0.8, grade: { ...GOLDEN.grade, warmth: 0.62, vignette: 0.6 }, rays: { pos: V(-60, 10, 26), strength: 0.5, tint: 0xff9048, thresh: 0.78 } });
+    // later: the sun has moved on and the shadows have lengthened, the light still clear and white (no warm light)
+    this.sun.color.set(0xf8faff); this.sun.intensity = 2.4; this.sun.position.set(-24, 11, 10); this.hemi.intensity = 0.85; this.engine.setFx({ ...GOLDEN, exposure: 0.96, grade: { ...GOLDEN.grade, vignette: 0.24 }, rays: null });
     audio.playMusic('journal');
     const bp = this.benchPos(); this.placeAt(m, bp.seat, bp.yaw); m.sit(0.47); m.read(true); m.caneFree = { top: bp.caneTop, tip: bp.caneTip }; if (!this.readBook) { const b = book({ open: true, seed: 5 }); b.rotation.set(-0.9, 0, 0); b.position.set(0.06, 0.02, 0.1); m.hand(1).add(b); this.readBook = b; } m.lookAtWorld(null);
     this.placeAt(k, V(0.35, 0, 3.55), 2.2); k.lookAtWorld(() => V(-6, 4, -8)); k.act('think');
@@ -307,7 +307,7 @@ export class PrologueScene extends UIScreen {
   async b_painting() {
     const { buildCreation } = await import('../story/painting.js'); const P = buildCreation(); this.paint = P;
     if (!this.shock) { this.shock = shockPass(this.engine); this.shock.set({ white: 1, k: 0 }); }
-    this.frozen = false; this.timeK = 1; this.world(P.scene); this.engine.setFx({ bloom: [0.35, 0.6, 0.86], exposure: 0.97, grade: { warmth: 0.22, vignette: 0.3, sat: 1.1, vib: 0.26, contrast: 1.06, lift: [0.004, 0.006, 0.02] }, rays: false, ink: { strength: 0.55 } });
+    this.frozen = false; this.timeK = 1; this.world(P.scene); this.engine.setFx({ bloom: [0.3, 0.6, 0.88], exposure: 1.0, grade: { warmth: -0.1, vignette: 0.18, sat: 1.08, vib: 0.26, contrast: 1.05, lift: [0.0, 0.006, 0.022], gain: [0.99, 1.0, 1.02], rolloff: 0.28 }, rays: false, ink: { strength: 0.55 } });
     const PP = (this.paintFx = paintPass(this.engine)); PP.set(1); audio.playMusic('journal');
     this.shot(V(-0.5, 1.55, 8.4), V(-0.5, 1.2, 0), 42, 0); this.shot(V(-0.4, 1.5, 7.2), V(-0.4, 1.2, 0), 40, 22);
     await this.tween(2.4, (u) => this.shock.set({ white: 1 - ease(u), gray: 0, k: 0 }));
@@ -329,10 +329,10 @@ export class PrologueScene extends UIScreen {
   // SKY: the reveal, then the tower-top menu
   async b_sky() {
     if (this.paintFx) { this.paintFx.dispose(); this.paintFx = null; }
-    const sc = new THREE.Scene(); let sky = null; try { const { animeSky } = await import('../models/toon.js'); sky = animeSky('garden', V(0.2, 0.06, -1)); sc.add(sky); } catch (e) { sc.background = new THREE.Color(0xf0b090); }
-    sc.add(new THREE.HemisphereLight(0xffe0c0, 0x705060, 1.2)); const sun = new THREE.DirectionalLight(0xffc890, 1.6); sun.position.set(2, 1, -8); sc.add(sun);
+    const sc = new THREE.Scene(); let sky = null; try { const { animeSky } = await import('../models/toon.js'); sky = animeSky('garden', V(0.2, 0.06, -1)); sc.add(sky); } catch (e) { sc.background = new THREE.Color(0x9cc0ea); }
+    sc.add(new THREE.HemisphereLight(0xe4eeff, 0x8a9ab8, 1.2)); const sun = new THREE.DirectionalLight(0xfbfcff, 1.8); sun.position.set(2, 4, -8); sc.add(sun); // above the clouds in clear daylight
     const clouds = this.cloudBank(sc); this.clouds = clouds;
-    this.world(sc); this.engine.setFx({ bloom: [0.55, 0.6, 0.78], exposure: 0.95, grade: { warmth: 0.35, vignette: 0.35, sat: 1.06 }, rays: { pos: V(40, 12, -200), strength: 0.5, tint: 0xffc080, thresh: 0.75 } });
+    this.world(sc); this.engine.setFx({ bloom: [0.45, 0.6, 0.82], exposure: 1.0, grade: { warmth: -0.15, vignette: 0.18, sat: 1.06, lift: [0.0, 0.006, 0.024], gain: [0.99, 1.0, 1.02], rolloff: 0.28 }, rays: { pos: V(40, 12, -200), strength: 0.4, tint: 0xf4f8ff, thresh: 0.8 } });
     audio.playMusic('menu'); audio.setAmbSet(['wind']);
     this.shot(V(0, -2, 6), V(0, 9, -30), 50, 0); this.shot(V(0, 1.2, -6), V(0, 2.5, -60), 44, 9);
     this.engine.flash(1, 0xfff8ee, 2.2);

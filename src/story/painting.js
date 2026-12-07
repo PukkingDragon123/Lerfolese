@@ -12,14 +12,14 @@ function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.wid
 
 export function buildCreation() {
   const api0 = { kidY: 0.6 };
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd8cdb8); scene.fog = new THREE.Fog(0xd8cdb8, 22, 60);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd4d8dc); scene.fog = new THREE.Fog(0xd4d8dc, 24, 64);
   // the plaster sky: warm lime-white, a band of grey-blue haze low on the left, soft cloud banks
   const sky = canvasTex(160, 90, (x, y) => { const u = x / 160, v = y / 90; let c = [226, 218, 200]; const haze = Math.exp(-Math.pow((v - 0.42) / 0.12, 2)) * Math.max(0, 1 - u * 1.8); c = c.map((k, i) => k * (1 - haze * 0.4) + [150, 168, 186][i] * haze * 0.4); const cl = Math.sin(u * 9 + Math.sin(v * 7) * 2) * Math.cos(v * 11 - u * 3); if (cl > 0.55) c = c.map((k) => k * 1.03 + 4); c = c.map((k) => k * (0.97 + h2(x >> 1, y >> 1) * 0.05)); return c; });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(48, 27), new THREE.MeshBasicMaterial({ map: sky, fog: false, toneMapped: false })); back.position.set(0, 2.5, -14); back.userData.noInk = true; scene.add(back);
-  // light: a warm high key from the upper left (the chapel windows), a cool soft fill, a warm bounce from below
-  const key = new THREE.DirectionalLight(0xffe8c8, 2.6); key.position.set(-6, 9, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -9, right: 9, top: 7, bottom: -5, near: 1, far: 40 }); key.shadow.bias = -0.0006; scene.add(key);
-  scene.add(new THREE.HemisphereLight(0xe8e4f0, 0x8a6a4a, 1.1));
-  const bounce = new THREE.DirectionalLight(0xffc890, 0.5); bounce.position.set(2, -4, 5); scene.add(bounce);
+  // light: a clear white high key from the upper left (the chapel windows), a cool soft sky fill, a soft neutral bounce from below
+  const key = new THREE.DirectionalLight(0xfbfcff, 2.6); key.position.set(-6, 9, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -9, right: 9, top: 7, bottom: -5, near: 1, far: 40 }); key.shadow.bias = -0.0006; scene.add(key);
+  scene.add(new THREE.HemisphereLight(0xdce8fa, 0x7a8a6a, 1.15));
+  const bounce = new THREE.DirectionalLight(0xd4dcc8, 0.45); bounce.position.set(2, -4, 5); scene.add(bounce);
   // the slope of green earth (faceted low poly, fresco greens and umber)
   const earthT = canvasTex(64, 64, (x, y) => { const g = y < 20 + Math.sin(x * 0.3) * 4; const k = 0.88 + h2(x >> 1, y >> 1, 3) * 0.2; const c = g ? [96, 118, 74] : y < 30 ? [118, 104, 70] : [96, 78, 56]; return c.map((v) => v * k); });
   const eg = new THREE.IcosahedronGeometry(1, 2); const ep = eg.attributes.position; for (let i = 0; i < ep.count; i++) { const x = ep.getX(i), y = ep.getY(i), z = ep.getZ(i); const n = 1 + (h2(Math.round(x * 5), Math.round(y * 5), Math.round(z * 5)) - 0.5) * 0.18; ep.setXYZ(i, x * n, y * n, z * n); }

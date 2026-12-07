@@ -19,7 +19,7 @@ const ease5 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * 
 
 // ================================================================ LOADING: the apple time-lapse adrift in pixel-art deep space
 // A pixel-art nebula (violet veils, teal streams, gold wisps), a turning spiral galaxy, ringed and cratered planets,
-// three twinkling parallax starfields and shooting stars (gfx/spacebg.js); the nearby star rims the apple with warm
+// three twinkling parallax starfields and shooting stars (gfx/spacebg.js); the nearby star rims the apple with clean white
 // light. Fine pixel particles (gfx/motes.js): drifting stardust, twinkles round the fresh apple, rot spores puffing as
 // it decays, a glittering burst when it collapses back into a seed and again when the seed sprouts. When the preload is
 // done and the sprout has unfolded, the camera dives at the seedling and an iris wipe carries us into the garden.
@@ -29,21 +29,21 @@ export class LoadingScene extends UIScreen {
     const sc = (this.scene = new THREE.Scene()); sc.background = new THREE.Color(0x020106);
     this.bg = spaceBackdrop(); sc.add(this.bg.mesh);
     const A = (this.A = appleTimelapse()); A.group.scale.setScalar(0.62); A.group.position.y = 0.62; sc.add(A.group); A.set(0); A.rim(0.35);
-    // LIGHT (a painting of a fruit in space): the warm nearby star (upper right, a little in front) is the key, with a
-    // crisp gloss on the skin; the teal-violet nebula behind on the left throws a cool rim round the far flank; a low
-    // violet sky fill keeps the shadow side coloured (never black); a faint warm kick from below-front shapes the base
+    // LIGHT (a painting of a fruit in space; no warm light): the bright white nearby star (upper right, a little in front)
+    // is the key, with a crisp gloss on the skin; the teal-violet nebula behind on the left throws a cool rim round the far
+    // flank; a violet-blue sky fill keeps the shadow side coloured (never black); a faint cool kick from below-front shapes the base
     const KEY = V(2.4, 2.1, 1.5), COOL = V(-2.6, 0.9, -2.2);
-    const star = new THREE.DirectionalLight(0xffd29a, 3.4); star.position.copy(KEY); star.target.position.set(0, 0.85, 0);
+    const star = new THREE.DirectionalLight(0xfbfcff, 3.3); star.position.copy(KEY); star.target.position.set(0, 0.85, 0);
     const rim = new THREE.DirectionalLight(0x5ac4e6, 2.4); rim.position.copy(COOL); rim.target.position.set(0, 0.85, 0);
     const rim2 = new THREE.DirectionalLight(0xa070ff, 1.4); rim2.position.set(0.4, 2.6, -2.8); rim2.target.position.set(0, 0.85, 0); // violet top-back edge from the nebula's bright veil
-    const kick = new THREE.DirectionalLight(0xff9a6a, 0.35); kick.position.set(0.3, -1.4, 2.6); kick.target.position.set(0, 0.85, 0);
-    sc.add(star, star.target, rim, rim.target, rim2, rim2.target, kick, kick.target, new THREE.HemisphereLight(0x5a4a9a, 0x0a1022, 0.75));
+    const kick = new THREE.DirectionalLight(0xb8c4ee, 0.35); kick.position.set(0.3, -1.4, 2.6); kick.target.position.set(0, 0.85, 0);
+    sc.add(star, star.target, rim, rim.target, rim2, rim2.target, kick, kick.target, new THREE.HemisphereLight(0x5a62b0, 0x0a1022, 0.8));
     A.gloss(1, KEY, COOL); this.spin = { a: 0 };
     this.motes = new Motes(1100, { px: 3 }); sc.add(this.motes.points); this.rnd = mulberry32(1642);
     this.camera = new THREE.PerspectiveCamera(30, this.engine.aspect, 0.05, 60); this.camera.position.set(0, 1.05, 2.55); this.camera.lookAt(0, 0.86, 0);
     // the galaxy and space read as fine pixel art (the engine's slight pixel look: about 540 art rows); gentle bloom only
     // on the hottest lights (the star, the gloss), so the apple's colour stays true
-    this.engine.setWorld(sc, this.camera); this.engine.setFx({ pixel: 0.6, bloom: [0.7, 0.45, 0.78], tilt: false, exposure: 1.02, ao: false, grade: { sat: 1.1, vib: 0.22, contrast: 1.08, vignette: 0.46, warmth: 0.04, lift: [0.008, 0.004, 0.026], gain: [1.03, 1.0, 0.96], rolloff: 0.5, toe: 0.03 }, ink: { fade: [6, 20], strength: 0.7 } });
+    this.engine.setWorld(sc, this.camera); this.engine.setFx({ pixel: 0.6, bloom: [0.7, 0.45, 0.78], tilt: false, exposure: 1.02, ao: false, grade: { sat: 1.1, vib: 0.22, contrast: 1.06, vignette: 0.36, warmth: -0.1, lift: [0.004, 0.006, 0.028], gain: [0.99, 1.0, 1.02], rolloff: 0.5, toe: 0.02 }, ink: { fade: [6, 20], strength: 0.7 } });
     for (let i = 0; i < 170; i++) this.dust(true);
     this.pre = preload; this.t0 = performance.now(); this.age = 0; this.acc = { dust: 0, spark: 0, spore: 0, glow: 0 }; this.engine.add(this); this.pushInput();
     // SPACE PHYSICS: the apple floats free (inertia, a slow drift and tumble, soft bounds); a click / tap pushes it from

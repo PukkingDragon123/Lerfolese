@@ -2,8 +2,8 @@
 //  - shockPass(engine): the TIME-STOP SHOCKWAVE: a faceted, refracting wavefront (like breaking glass, never a circle) sweeps out; behind it the world
 //    is drained to a cold black-and-white photograph (time has stopped); .set({ r, k, white }) drives it; white = flash.
 //  - paintPass(engine): a FRESCO painter over the rendered frame: a Kuwahara brush filter (flat painted strokes), a fresco
-//    palette (warm umber shadows, chalky lights, softened saturation), directional brush texture, plaster grain, giornata
-//    seams and craquelure CRACKS in the plaster, an aged warm edge. .set(k) fades it in.
+//    palette (cool blue-grey shadows, chalky lights, softened saturation), directional brush texture, plaster grain, giornata
+//    seams and craquelure CRACKS in the plaster, an aged darkened edge. .set(k) fades it in.
 //  - pixelTitle(text): big crisp 3D lettering: every glyph of the pixel font (Alagard 48) traced to its exact pixel outline
 //    and extruded with a chiselled bevel, a hand-pixelled gilt face and bronze sides; one group per letter so they can drop in.
 import * as THREE from 'three';
@@ -70,16 +70,15 @@ const PaintShader = {
     vec2 q = vUv * vec2(uRes.x / uRes.y, 1.0);
     float ang = fbm(q * 3.0 + uSeed) * 6.2831; vec2 flow = vec2(cos(ang), sin(ang));
     vec3 c = kuwa(vUv + flow * (n2(q * 60.0) - 0.5) * 2.0 / uRes);
-    // fresco palette: lime-plaster lights, umber shadows, softened saturation, a warm ochre cast
+    // fresco palette (lighting, 2026-12: no sepia / warm cast): clean lime-plaster lights, cool blue-grey shadows, softened saturation
     float l = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(vec3(l), c, 0.8);
-    c = mix(vec3(0.17, 0.12, 0.09), vec3(0.98, 0.94, 0.85), c);
-    c *= vec3(1.03, 1.0, 0.94);
+    c = mix(vec3(l), c, 0.84);
+    c = mix(vec3(0.1, 0.11, 0.16), vec3(0.98, 0.98, 0.96), c);
     // directional brush texture and plaster grain
     float stroke = n2(vec2(dot(q, flow) * 140.0, dot(q, vec2(-flow.y, flow.x)) * 22.0));
     c *= 0.95 + stroke * 0.09;
     c *= 0.965 + h(gl_FragCoord.xy) * 0.05;
-    c = mix(c, c * vec3(1.02, 0.99, 0.95), fbm(q * 7.0));
+    c = mix(c, c * vec3(0.99, 1.0, 1.02), fbm(q * 7.0));
     // giornata seams (the day-patches of wet plaster) and craquelure cracks
     vec2 v1 = vor(q * 3.2 + vec2(fbm(q * 5.0) * 0.6)); float seam = smoothstep(0.035, 0.0, v1.y - v1.x);
     vec2 v2 = vor(q * 11.0 + fbm(q * 9.0)); float crack = smoothstep(0.03, 0.0, v2.y - v2.x) * smoothstep(0.42, 0.62, fbm(q * 2.4 + 3.0));
@@ -87,9 +86,9 @@ const PaintShader = {
     c *= 1.0 - seam * 0.12 - crack * 0.4 - bigc * 0.5;
     c += (crack + bigc) * 0.05 * vec3(1.0, 0.95, 0.85) * n2(q * 400.0); // the lit lip of a crack
     // flaking: a few patches where the paint is gone to bare plaster
-    float flake = smoothstep(0.74, 0.78, fbm(q * 4.0 + 19.0)); c = mix(c, vec3(0.86, 0.82, 0.74) * (0.95 + n2(q * 300.0) * 0.08), flake * 0.85);
-    // an aged, warm, darkened edge
-    vec2 e = abs(vUv - 0.5) * 2.0; float edge = max(pow(e.x, 6.0), pow(e.y, 6.0)); c *= 1.0 - edge * 0.25; c = mix(c, c * vec3(0.95, 0.86, 0.72), edge); // an aged edge along the frame
+    float flake = smoothstep(0.74, 0.78, fbm(q * 4.0 + 19.0)); c = mix(c, vec3(0.87, 0.86, 0.83) * (0.95 + n2(q * 300.0) * 0.08), flake * 0.85);
+    // an aged, gently darkened edge (cool, never a warm vignette)
+    vec2 e = abs(vUv - 0.5) * 2.0; float edge = max(pow(e.x, 6.0), pow(e.y, 6.0)); c *= 1.0 - edge * 0.25; c = mix(c, c * vec3(0.9, 0.91, 0.95), edge); // an aged edge along the frame
     gl_FragColor = vec4(mix(src, c, uK), 1.0);
   }`,
 };

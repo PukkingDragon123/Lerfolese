@@ -105,11 +105,11 @@ export class CosmicBoard {
   constructor(engine, { piece = 'pawn', phase = 'before', run = null } = {}) {
     this.E = engine; this.piece = piece; this.phase = phase; this.story = STORY[piece]; const sc = (this.scene = new THREE.Scene());
     this.camera = new THREE.PerspectiveCamera(38, engine.aspect, 0.1, 400); sc.add(this.camera); this.rig = new CamRig(this.camera); this.t = 0; this.updaters = [];
-    this.bg = spaceBackdrop(); sc.add(this.bg.mesh); sc.environment = gradientEnv(engine.renderer, 'cosmic-board', { top: '#3a3070', hor: '#c8905a', gnd: '#141020' }); sc.environmentIntensity = 0.55;
-    // light: a cool star key from above-left, the board's warm glow from below, a violet rim on the god
-    const key = new THREE.DirectionalLight(0xe8ecff, 2.4); key.position.set(-6, 12, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); key.shadow.bias = -0.0005; sc.add(key, key.target);
-    sc.add(new THREE.HemisphereLight(0x8a90d8, 0x3a2418, 0.9)); const warm = new THREE.PointLight(0xffb060, 22, 14, 1.6); warm.position.set(0, 1.6, 2.5); sc.add(warm);
-    const rim = new THREE.DirectionalLight(0xa890ff, 1.6); rim.position.set(4, 6, -16); sc.add(rim); const under = new THREE.PointLight(0xffc880, 40, 22, 1.4); under.position.set(0, 1.0, -7.5); sc.add(under); this.under = under;
+    this.bg = spaceBackdrop(); sc.add(this.bg.mesh); sc.environment = gradientEnv(engine.renderer, 'cosmic-board', { top: '#3a3a7a', hor: '#9aa0d4', gnd: '#141428' }); sc.environmentIntensity = 0.55;
+    // light: a clean white star key from above-left, the board's pale starlight glow from below, a violet rim on the god (no warm light)
+    const key = new THREE.DirectionalLight(0xf4f6ff, 2.0); key.position.set(-6, 12, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); key.shadow.bias = -0.0005; sc.add(key, key.target);
+    sc.add(new THREE.HemisphereLight(0x8a96e0, 0x2c2a44, 0.8)); const warm = new THREE.PointLight(0xe8eeff, 8, 14, 1.6); warm.position.set(0, 1.6, 2.5); sc.add(warm);
+    const rim = new THREE.DirectionalLight(0xa890ff, 1.6); rim.position.set(4, 6, -16); sc.add(rim); const under = new THREE.PointLight(0xdcdcff, 40, 22, 1.4); under.position.set(0, 1.0, -7.5); sc.add(under); this.under = under;
     this.buildBoard(); this.buildPieces(run); this.buildGod(); this.hand = godHand(); this.hand.scale.setScalar(2.2); this.hand.visible = false; sc.add(this.hand);
     this.motes(); this.camera.position.set(0, 6, 10); this.camera.lookAt(0, 0, 0);
   }
@@ -167,10 +167,10 @@ export class CosmicBoard {
   }
   /** place the hand so a held piece's top sits at world point p (the hand tilted fingers-down, coming from behind) */
   handAt(p, k = 1, yaw = 0) { const h = this.hand; h.rotation.set(0.95, yaw, 0); h.updateMatrixWorld(true); const tip = this.hand.userData.tip.clone().multiplyScalar(h.scale.x).applyEuler(h.rotation); h.position.copy(p).sub(tip); h.userData.grip(k); }
-  update(dt, t) { this.t = t; this.bg.update(dt, t, this.E.renderer, null); for (const u of this.updaters) u.update(dt, t); this.under.intensity = 36 + Math.sin(t * 1.3) * 4; }
+  update(dt, t) { this.t = t; this.bg.update(dt, t, this.E.renderer, null); for (const u of this.updaters) u.update(dt, t); this.under.intensity = 15 + Math.sin(t * 1.3) * 2; }
   dispose() { fstop(); this.scene.traverse((o) => { if (o.isMesh && o.geometry && !o.geometry.userData.shared && o.geometry.type !== 'LatheGeometry') o.geometry.dispose?.(); }); }
 }
-const BOARD_FX = { bloom: [0.55, 0.6, 0.78], exposure: 1.05, tilt: false, ao: 0.9, ink: { strength: 0.85, depth: 0.05, normal: 0.4, fade: [40, 140] }, grade: { sat: 1.04, contrast: 1.12, vignette: 0.62, warmth: 0.02, lift: [0.01, 0.008, 0.03] } };
+const BOARD_FX = { bloom: [0.4, 0.6, 0.88], exposure: 0.96, tilt: false, ao: 0.9, ink: { strength: 0.85, depth: 0.05, normal: 0.4, fade: [40, 140] }, grade: { sat: 1.06, contrast: 1.08, vignette: 0.4, warmth: -0.1, lift: [0.004, 0.008, 0.03], gain: [0.99, 1.0, 1.02], rolloff: 0.28 } };
 
 // ================================================================ the pieces' path over the board (lift, travel, set down)
 function movePath(B, squares) {

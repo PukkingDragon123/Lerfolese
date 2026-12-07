@@ -1,12 +1,12 @@
-// THE VISTA: the sunset land seen from the top of the clockwork tower (the LERFOLESE menu), painted like a landscape
+// THE VISTA: the land in clear daylight seen from the top of the clockwork tower (the LERFOLESE menu), painted like a landscape
 // canvas: one big faceted heightfield (flat-shaded, per-face colour from height, slope and land use: golden meadows,
 // dark forest floor, ploughed fields with furrows and olive orchards in rows, rock, snow) with a river meandering out of
 // the far mountains through a valley and a lake; villages of gabled houses with chimneys, a chapel, lamplit windows;
 // woods of REAL trees from models/flora.js (branching wood, pixel-art leaf-spray cards: oak, stone pine, fir, cypress,
 // olive): the nearer belt as instanced models, everything beyond as baked impostor cards (gfx/impostor.js, one draw
 // call for thousands of trees, lit by the same sun). Aerial perspective: the land fades into a sky-matched haze that is
-// warm gold toward the low sun and cool violet away from it, and the farthest woods go a touch soft-focus. A sunset sky
-// (deep blue zenith, violet, salmon, a gold horizon, the sun's disc and corona, cirrus lit from beneath) and a flock of
+// pale and airy toward the sun and clear blue away from it, and the farthest woods go a touch soft-focus. A clear day sky
+// (deep blue zenith, cerulean, a pale airy horizon, the sun's white disc and corona, white cirrus) and a flock of
 // birds wheeling round the tower.
 //   const VZ = buildVista({ groundY }); scene.add(VZ.group); scene.fog = VZ.fog; VZ.update(dt, t); VZ.sunDir / VZ.sunPos
 //   cloudGeo(seed, { n, w, h }) -> faceted cumulus geometry (shared with the menu's cloud buttons)
@@ -21,7 +21,8 @@ import { terrainMaterial, smoothNormals } from '../gfx/terrain.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const SUN_DIR = new THREE.Vector3(-0.53, 0.115, -0.84).normalize(); // low in the west (about 7 degrees up), just off the left of the menu's frame (its glow warms the left of the sky): it rakes warm gold across the land and side-lights the tower
+export const SUN_DIR = new THREE.Vector3(-0.66, 0.62, 0.3).normalize(); // (lighting, 2026-12: clear daylight) a high late-morning sun from the left, a little behind the menu's eye, so the tower's front and the land read lit, with clean cool shadows
+// (was: low in the west, about 7 degrees up) // low in the west (about 7 degrees up), just off the left of the menu's frame (its glow warms the left of the sky): it rakes warm gold across the land and side-lights the tower
 
 // ---------------------------------------------------------------- the pixel grain used on clouds and land (one texel = one art pixel)
 let GRAIN = null;
@@ -39,7 +40,7 @@ const boxUV = (geo, s) => { const p = geo.attributes.position, n = geo.attribute
 // replaces the flat fog on the vista's own materials: the haze takes the sky's horizon colour in the direction you look
 // (hot gold toward the low sun, cool violet-blue away from it), builds gently with distance and never fully swallows the
 // far ridges, so the land recedes in soft, coloured layers instead of a grey or pink murk
-export const HAZE = { warm: new THREE.Color(0.96, 0.58, 0.3), cool: new THREE.Color(0.25, 0.29, 0.56), max: 0.54 };
+export const HAZE = { warm: new THREE.Color(0.78, 0.84, 0.92), cool: new THREE.Color(0.52, 0.64, 0.84), max: 0.36 }; // (daylight) pale, airy toward the sun, a clear sky blue away from it: never gold, never murk
 const AP_U = { uApSun: { value: SUN_DIR.clone() }, uApWarm: { value: HAZE.warm }, uApCool: { value: HAZE.cool }, uApMax: { value: HAZE.max } };
 export function aerial(mat) {
   const prev = mat.onBeforeCompile;
@@ -66,7 +67,7 @@ export function cloudGeo(seed = 1, { n = 7, w = 3, h = 1.2, d = 1.6, detail = 1,
   boxUV(geo, 1.4 / h); return geo;
 }
 
-// ---------------------------------------------------------------- sky: sunset gradient, sun, cirrus
+// ---------------------------------------------------------------- sky: clear daylight gradient, sun, cirrus
 function sky(sunDir) {
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: sunDir.clone() }, uTime: { value: 0 }, uNight: { value: 0 } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = gl_Position.w; }',
@@ -75,19 +76,17 @@ function sky(sunDir) {
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a * vn(p); p = p * 2.07 + vec2(3.1, 1.7); a *= 0.5; } return s; }
       void main(){ vec3 d = normalize(vW - cameraPosition); float e = d.y; float s = max(0.0, dot(d, uSun)); float az = max(0.0, dot(normalize(d.xz), normalize(uSun.xz)));
-        // a painted sunset: gold at the sun's horizon, orange, rose, a violet-blue band, a deep clear blue zenith; away from
-        // the sun a cool peach-lavender horizon under the pink belt of Venus
-        vec3 zen = vec3(0.045, 0.085, 0.25), hi = vec3(0.17, 0.17, 0.42), mid = vec3(0.64, 0.27, 0.36), low = vec3(1.0, 0.47, 0.22), hor = vec3(1.0, 0.72, 0.36);
-        vec3 lowA = mix(vec3(0.5, 0.34, 0.48), low, pow(az, 3.0)), horA = mix(vec3(0.58, 0.5, 0.58), hor, pow(az, 2.2));
-        vec3 c = mix(horA, lowA, smoothstep(0.0, 0.06, e)); c = mix(c, mid, smoothstep(0.04, 0.17, e) * mix(0.75, 1.0, az)); c = mix(c, hi, smoothstep(0.13, 0.36, e)); c = mix(c, zen, smoothstep(0.32, 0.8, e));
-        if (e < 0.0) c = mix(horA, vec3(0.3, 0.2, 0.24), smoothstep(0.0, -0.2, e));
-        // cirrus: long streaks, lit pink-gold from below near the sun, violet away from it
+        // (lighting, 2026-12) a painted CLEAR DAYLIGHT sky: a deep clean blue zenith easing through cerulean to a pale airy
+        // horizon, a touch brighter and whiter toward the sun; soft colour variation, never gold or rose
+        vec3 zen = vec3(0.055, 0.15, 0.46), hi = vec3(0.1, 0.24, 0.58), mid = vec3(0.22, 0.4, 0.72), low = vec3(0.42, 0.58, 0.82), hor = vec3(0.64, 0.75, 0.88);
+        vec3 lowA = mix(vec3(0.36, 0.52, 0.78), vec3(0.56, 0.68, 0.86), pow(az, 3.0)), horA = mix(vec3(0.6, 0.71, 0.86), vec3(0.78, 0.84, 0.92), pow(az, 2.2));
+        vec3 c = mix(horA, lowA, smoothstep(0.0, 0.08, e)); c = mix(c, mid, smoothstep(0.06, 0.22, e)); c = mix(c, hi, smoothstep(0.18, 0.45, e)); c = mix(c, zen, smoothstep(0.4, 0.9, e));
+        if (e < 0.0) c = mix(horA, vec3(0.42, 0.5, 0.58), smoothstep(0.0, -0.2, e));
+        // cirrus: long white streaks with cool blue-grey shading
         vec2 q = d.xz / max(0.06, d.y + 0.08); float ci = fbm(vec2(q.x * 0.35 + uTime * 0.004, q.y * 1.6)) * fbm(q * 0.6 + 7.0); ci = smoothstep(0.24, 0.5, ci) * smoothstep(0.02, 0.12, e) * (1.0 - smoothstep(0.5, 0.9, e));
-        c = mix(c, mix(vec3(0.5, 0.3, 0.42), vec3(1.0, 0.62, 0.42), pow(az, 4.0)), ci * 0.55);
-        // the sun: a hot disc, a corona and a broad warm glow
-        c += vec3(1.0, 0.7, 0.4) * (pow(s, 600.0) * 3.0 + pow(s, 60.0) * 0.45 + pow(s, 8.0) * 0.18); c = mix(c, vec3(1.6, 1.32, 0.95), smoothstep(0.99955, 0.99975, s));
-        // a few early stars high up away from the sun
-        vec2 sp = floor(d.xz / max(0.2, d.y) * 260.0); float st = step(0.9975, h21(sp)) * smoothstep(0.45, 0.8, e) * (1.0 - az * 0.7); c += vec3(0.7, 0.75, 1.0) * st * 0.5;
+        c = mix(c, mix(vec3(0.66, 0.74, 0.88), vec3(0.95, 0.96, 0.98), 0.4 + 0.6 * pow(az, 2.0)), ci * 0.5);
+        // the sun: a white disc, a corona and a soft bright glow
+        c += vec3(1.0, 0.99, 0.96) * (pow(s, 600.0) * 3.0 + pow(s, 60.0) * 0.35 + pow(s, 8.0) * 0.12); c = mix(c, vec3(1.6, 1.58, 1.52), smoothstep(0.99955, 0.99975, s));
         // night falls over the upper sky as the menu looks up into the astral select (scenes/astral.js paints the stars)
         c = mix(c, mix(vec3(0.03, 0.025, 0.07), vec3(0.012, 0.01, 0.03), smoothstep(0.1, 0.7, e)), uNight * smoothstep(-0.05, 0.35, e));
         gl_FragColor = vec4(c, 1.0);
@@ -151,14 +150,14 @@ function buildVistaNow(opts = {}) { const { groundY = -64, seed = 5, hole = 0 } 
   const landMat = aerial(terrainMaterial({ scale: 0.25 }));
   const land = new THREE.Mesh(tg, landMat); land.receiveShadow = true; land.name = 'land'; land.userData.noInk = true; G.add(land);
   // the river ribbon (a mirror of the sunset: hot gold toward the sun, violet near) and the lake
-  { const pts = []; for (let z = 240; z > -1500; z -= 12) pts.push(V(riverX(z), 0, z)); const P = [], Cc = [], I = []; const warm = C('#ffb46a'), cool = C('#2a2a50'), mid = C('#a86a6a');
+  { const pts = []; for (let z = 240; z > -1500; z -= 12) pts.push(V(riverX(z), 0, z)); const P = [], Cc = [], I = []; const warm = C('#c8dcf0'), cool = C('#3a5a88'), mid = C('#6a90c0'); // (daylight) the river mirrors a clear blue sky, paler far off
     pts.forEach((p, k) => { const w = 5 + Math.min(14, -p.z * 0.012) + Math.sin(k * 0.7) * 1.2; const nx = k < pts.length - 1 ? pts[k + 1].x - p.x : 0; const L = Math.hypot(nx, 12); const sx = 12 / L, sz = nx / L; const y = Math.min(hAt(p.x, p.z), hAt(p.x + 6, p.z), hAt(p.x - 6, p.z)) + groundY + 0.6;
       for (const s of [-1, 1]) { P.push(p.x + s * w * sx, y, p.z + s * w * sz); const k2 = sm(-40, -900, p.z); const c = cool.clone().lerp(mid, sm(0, 0.5, k2)).lerp(warm, sm(0.45, 1, k2)); if (s > 0) c.multiplyScalar(0.85); Cc.push(c.r, c.g, c.b); }
       if (k < pts.length - 1) { const a = k * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setIndex(I); g.computeVertexNormals();
     const w = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); w.userData.noInk = true; w.userData.noAO = true; w.name = 'river'; G.add(w);
     const lg = new THREE.CircleGeometry(lake.r, 28); { const p = lg.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)); const k = 1 + 0.16 * Math.sin(a * 3 + 0.7) + 0.09 * Math.sin(a * 7 + 2.1); p.setXY(i, p.getX(i) * k * 1.25, p.getY(i) * k * 0.8); } } // an irregular shoreline, never a disc
-    const lm = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: C('#c08068'), fog: true })); lm.rotation.x = -Math.PI / 2; lm.position.set(lake.x, groundY + Math.min(hAt(lake.x, lake.z) + 1.2, -2), lake.z); lm.userData.noInk = true; G.add(lm); }
+    const lm = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: C('#7aa0cc'), fog: true })); lm.rotation.x = -Math.PI / 2; lm.position.set(lake.x, groundY + Math.min(hAt(lake.x, lake.z) + 1.2, -2), lake.z); lm.userData.noInk = true; G.add(lm); }
   // villages: whitewashed and stone houses with deep-eaved gabled or hipped terracotta roofs, chimneys, a chapel with a
   // belfry and a slate spire, lamplit windows; merged into a few draw calls
   const villageSpots = [];
@@ -208,7 +207,7 @@ function buildVistaNow(opts = {}) { const { groundY = -64, seed = 5, hole = 0 } 
       const IM = bakeImpostors(renderer, list, { cell: 256 }); const items = far.map((it) => ({ x: it.x, y: it.y, z: it.z, s: it.s, cell: KINDS.indexOf(it.kind) * 2 + (Math.floor(it.x * 3.1 + it.z * 7.7) & 1) }));
       const forest = impostorForest(IM, items, { soft: [320, 1300], softK: 1.3 }); aerial(forest.material); G.add(forest); api_.impostors = IM; } }
   // clouds BELOW the tower top: a scattered deck of faceted cumulus, lit by the low sun (hot rims toward it, violet bellies)
-  const clouds = []; const cmat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grainTex(), color: C('#fff0ea'), roughness: 1, metalness: 0, flatShading: true, emissive: C('#6a4a6a'), emissiveIntensity: 0.45, fog: true });
+  const clouds = []; const cmat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grainTex(), color: C('#ffffff'), roughness: 1, metalness: 0, flatShading: true, emissive: C('#5a6a8a'), emissiveIntensity: 0.45, fog: true });
   for (let k = 0; k < 0; k++) { const a = r() * Math.PI * 2, d = 160 + Math.pow(r(), 0.7) * 560; const x = Math.cos(a) * d * 1.3, z = -Math.abs(Math.sin(a)) * d * 1.1 - 10 + (r() < 0.25 ? d * 0.7 : 0); const s = 6 + r() * 14 + d * 0.025;
     const m = new THREE.Mesh(cloudGeo(100 + k, { n: 5 + Math.floor(r() * 5), w: s * 2.4, h: s * 0.75, d: s * 1.4, detail: 1 }), cmat); m.position.set(x, -4 - r() * 12 - d * 0.012, z); m.rotation.y = r() * Math.PI; m.userData.noInk = true; m.castShadow = false; m.receiveShadow = false; G.add(m); clouds.push({ m, v: 0.4 + r() * 0.6 }); }
   // birds: a loose flock wheeling round the tower (dark silhouettes against the sunset)
@@ -217,7 +216,7 @@ function buildVistaNow(opts = {}) { const { groundY = -64, seed = 5, hole = 0 } 
       const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.08, 0, 0, 0.1, 0.55, 0.0, -0.06, 0.55, 0, -0.06, 0, 0, 0.1, 0.9, -0.02, 0.05], 3)); wg.computeVertexNormals();
       const L = new THREE.Mesh(wg, bm), R = new THREE.Mesh(wg, bm); R.scale.x = -1; b.add(L, R); b.userData = { L, R, ph: r() * 10, rad: 42 + r() * 36, h: 4 + r() * 16, sp: (0.12 + r() * 0.08) * (k % 4 === 0 ? -1 : 1), off: r() * 6.3, bob: r() * 3 }; G.add(b); birds.push(b); } }
   const sk = sky(SUN_DIR); G.add(sk);
-  const fog = new THREE.FogExp2(new THREE.Color(0.56, 0.44, 0.5), 0.0006); // linear haze between the warm and cool horizon (the vista's own materials use the directional aerial perspective)
+  const fog = new THREE.FogExp2(new THREE.Color(0.62, 0.72, 0.86), 0.0005); // linear haze between the warm and cool horizon (the vista's own materials use the directional aerial perspective)
   const sunPos = SUN_DIR.clone().multiplyScalar(1800);
   const api = {
     group: G, fog, hAt: (x, z) => hAt(x, z) + groundY, riverX, sunDir: SUN_DIR, sunPos, sky: sk, clouds, birds, impostors: api_.impostors || null,

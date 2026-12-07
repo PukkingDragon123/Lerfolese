@@ -24,14 +24,14 @@ export class TravelScene {
       const sc = (this.scene = new THREE.Scene()); let st;
       try { st = await realStage(theme, seed, this.engine.renderer); sc.environment = st.env; sc.environmentIntensity = 0.3; }
       catch (e) { console.warn('travel stage fallback', e); st = buildStage(theme, seed); }
-      sc.add(st.group); this.stage = st; sc.fog = st.fog || new THREE.Fog(0xb07c62, 26, 90);
+      sc.add(st.group); this.stage = st; sc.fog = st.fog || new THREE.Fog(0xc6d6ee, 30, 160);
       this.prof = createProfessor(); sc.add(this.prof.root); this.wear = wearArtifacts(this.prof, this.game?.run?.items);
       this.camera = new THREE.PerspectiveCamera(36, this.engine.aspect, 0.1, 400);
       this.critters = new Critters(40); this.critters.bounds = { x: [-30, 10], y: [1.5, 9], z: [-12, 22] }; sc.add(this.critters.mesh);
       sc.updateMatrixWorld(true); for (const t of st.trees || []) this.critters.perchesFrom(t, 3);
       this.critters.spawnBirds(10, ['sparrow', 'swallow', 'hoopoe', 'dove']); st.animals?.(this.critters);
       this.engine.setWorld(sc, this.camera);
-      this.engine.setFx({ rays: st.sunPos ? { pos: st.sunPos, strength: 0.4, thresh: 0.8, decay: 0.958, tint: 0xffcf8a } : null, exposure: EXPOSURE.travel, bloom: [0.42, 0.58, 0.84], ao: 1.0, grade: GRADE_TRAVEL });
+      this.engine.setFx({ rays: st.sunPos ? { pos: st.sunPos, strength: 0.3, thresh: 0.84, decay: 0.958, tint: 0xf2f6ff } : null, exposure: EXPOSURE.travel, bloom: [0.42, 0.58, 0.84], ao: 1.0, grade: GRADE_TRAVEL });
       this.engine.add(this); audio.setAmbSet(['wilderness']);
       this.shot = travelShot(this, { lines: ['And the road wound on through the Wilds…', WHERE[node?.type] || '…toward a curious sight.'] });
       // the sun follows the walk so the puppet keeps his shadow far from the arena

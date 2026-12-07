@@ -336,9 +336,9 @@ const GLOSS_FRAG = `if (uGloss > 0.0) { vec3 gN = normalize(vNormal), gV = norma
 `;
 export function appleTimelapse() {
   const G = new THREE.Group(); G.name = 'appleTimelapse'; const U = { uRipe: { value: 0 }, uBruise: { value: 0 }, uRot: { value: 0 }, uCollapse: { value: 0 }, uMold: { value: 0 }, uHoleK: { value: 0 }, uTime: T.WIND.time,
-    uGreen: { value: C('#86b83e') }, uRed: { value: C('#c8241a') }, uHole: { value: [V(), V(), V()] }, uRim: { value: 0 }, uRimC: { value: C('#ffd8a0') },
-    // glossy skin (loading screen): a crisp key highlight and a broad sheen from the warm star, a cool nebula rim and its glint
-    uGloss: { value: 0 }, uKeyW: { value: V(0.6, 0.55, 0.58).normalize() }, uKeyC: { value: C('#fff0d8') }, uCoolW: { value: V(-0.75, 0.2, -0.62).normalize() }, uCoolC: { value: C('#62d8e6') } };
+    uGreen: { value: C('#86b83e') }, uRed: { value: C('#c8241a') }, uHole: { value: [V(), V(), V()] }, uRim: { value: 0 }, uRimC: { value: C('#eef3ff') },
+    // glossy skin (loading screen): a crisp key highlight and a broad sheen from the white star, a cool nebula rim and its glint
+    uGloss: { value: 0 }, uKeyW: { value: V(0.6, 0.55, 0.58).normalize() }, uKeyC: { value: C('#fafcff') }, uCoolW: { value: V(-0.75, 0.2, -0.62).normalize() }, uCoolC: { value: C('#62d8e6') } };
   const prof = [[0.001, 0.05], [0.14, 0.0], [0.3, 0.03], [0.43, 0.14], [0.5, 0.32], [0.515, 0.5], [0.47, 0.67], [0.36, 0.8], [0.2, 0.845], [0.08, 0.79], [0.001, 0.75]];
   const body = turned(prof, 72, { sub: 8 }).clone(); { const p = body.attributes.position; const col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const a = Math.atan2(z, x); const k = (0.9 + 0.1 * Math.sin(a * 11 + y * 4)) * (0.84 + 0.16 * smooth(0, 0.5, y)); col.set([k, k, k], i * 3); } body.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T.gradientMap([0.42, 0.72, 1.0]) });
