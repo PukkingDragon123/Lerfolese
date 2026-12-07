@@ -5,7 +5,7 @@ import { uiPos } from '../ui3d/craft.js';
 import { UIScreen, Button3D, Panel, tabletopWorld } from '../ui3d/widgets.js';
 import { textPlane } from '../ui3d/kit.js';
 import * as P3 from '../models/props3d.js';
-import { upgradeCard, mutateCard, mergeCards } from '../game/run.js';
+import { upgradeCard, canUpgrade, mutateCard, mergeCards } from '../game/run.js';
 import { DeckView } from './deckview.js';
 import { computeMove, flatten } from '../game/combos.js';
 import { BASICS } from '../game/data/cards.js';
@@ -29,7 +29,7 @@ export default class LabScene extends UIScreen {
     ];
     this.btns = opts.map(([l, s, c, fn], i) => this.addButton(new Button3D(l, fn, { w: 9, h: 1.6, size: 56, sub: s, color: c }), (i % 2 ? 1 : -1) * 5, 0.6 - Math.floor(i / 2) * 2.7, 2));
   }
-  pickUp() { this.dv = new DeckView(this.game, this.root, this.run.deck, { title: 'Upgrade which card?', filter: (c) => !c.up, onDone: ([c]) => { upgradeCard(c); audio.play('magic_sparkle'); this.finish(`${c.name || BASICS[c.id]?.name} upgraded.`); } }); this.dv.open(); }
+  pickUp() { this.dv = new DeckView(this.game, this.root, this.run.deck, { title: 'Upgrade which card?', filter: canUpgrade, onDone: ([c]) => { upgradeCard(c); audio.play('magic_sparkle'); this.finish(`${c.name || BASICS[c.id]?.name} upgraded.`); } }); this.dv.open(); }
   pickMutate() { this.dv = new DeckView(this.game, this.root, this.run.deck, { title: 'Mutate which Basic?', filter: (c) => c.type === 'basic' && !BASICS[c.id]?.mutantOf, onDone: ([c]) => { const was = BASICS[c.id].name; const to = mutateCard(this.run, c); audio.play('magic_shimmer'); this.finish(to ? `${was} mutated into ${BASICS[to].name}!` : 'Nothing happened. Science is sometimes boring.'); } }); this.dv.open(); }
   pickMerge() {
     this.dv = new DeckView(this.game, this.root, this.run.deck, { title: 'Pick 2–4 cards to fuse (in order)', filter: (c) => c.type !== 'power', min: 2, max: 4, onDone: (cards) => {

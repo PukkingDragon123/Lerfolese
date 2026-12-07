@@ -202,8 +202,8 @@ export function itemChoices(run, pool, n = 1) {
   const avail = ITEM_POOLS[pool].filter((i) => !run.items.includes(i) && unlocked(i));
   return run.rng.shuffle([...avail]).slice(0, n);
 }
-// a won battle pays only what the foes carried: gold and their curios. NO CARDS: new cards come only from MERGING
-// (a first-time combination is a Discovery: pick one of three new cards) and from events.
+// a won battle pays what the foes carried (gold and their curios) and offers a CARD PICK: take one of three new cards
+// or skip (elites and bosses offer rarer ones). Discoveries (first-time merges) and events add cards too.
 export function battleRewards(run, kind, enemies = []) {
   const r = run.rng; const gm = run.items.includes('sack') ? 1.25 : 1; const loot = [];
   let gold = 0;
@@ -215,10 +215,13 @@ export function battleRewards(run, kind, enemies = []) {
     if (drop.length && r.chance(chance)) loot.push(r.pick(drop)); else gold += Math.round(r.int(4, 9) * gm);
   }
   if (kind === 'guardian') for (const x of itemChoices(run, 'guardian', 2)) if (!loot.includes(x)) loot.push(x);
-  return { gold, cards: [], lootCards: [], items: loot, loot: true };
+  const cards = discoveryChoices(run, 3, kind === 'normal' || kind === 'battle' ? 0 : 1);
+  return { gold, cards, lootCards: [], items: loot, loot: true };
 }
 
-export function upgradeCard(c) { if (c.type === 'move') c.up = 1; else c.up = 1; }
+export function upgradeCard(c) { c.up = 1; }
+// only cards an upgrade actually changes are offered (Laws and Moves always; a basic needs an upgraded form)
+export function canUpgrade(c) { if (!c || c.up) return false; if (c.type === 'power') return true; if (c.type === 'move') return c.comps.some((k) => !k.up && BASICS[k.id]?.up); return !!BASICS[c.id]?.up; }
 export function mutateCard(run, c) {
   if (c.type !== 'basic') return null; const opts = MUTATIONS[baseOf(c.id)] || []; if (!opts.length) return null;
   const to = run.rng.pick(opts); c.id = to; c.up = 0; return to;

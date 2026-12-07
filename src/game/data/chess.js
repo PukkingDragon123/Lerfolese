@@ -75,8 +75,8 @@ export const CHESS = {
     ai(e) {
       const t = e.turn % 4, k = Math.floor(e.turn / 4);
       if (t === 0) return { kind: 'debuff', id: 'ray', custom: true, icon: 'eye', label: 'DIAGONAL RAY: turns your 1st, 3rd, 5th cards to stone', dmg: 11, status: { diagonal: 1 } };
-      if (t === 1) return { kind: 'block', id: 'sacrament', custom: true, icon: 'shield', label: 'Sacrament of Delphi: Block 16, heals 14', block: 16, heal: 14 };
-      if (t === 2) return { kind: 'debuff', id: 'cross', custom: true, icon: 'eye', label: 'CROSSED BEAMS: 2 rays + Weak 2', dmg: 8, hits: 2, status: { weak: 2 } };
+      if (t === 1) return { kind: 'block', id: 'sacrament', custom: true, icon: 'shield', label: 'Sacrament of Delphi: Block 16, heals 8', block: 16, heal: 8 };
+      if (t === 2) return { kind: 'debuff', id: 'cross', custom: true, icon: 'eye', label: 'CROSSED BEAMS: 3 rays + Weak 2', dmg: 7, hits: 3, status: { weak: 2 } };
       return A(26 + k * 5, 1, { label: 'REVELATION', icon: 'skull' });
     },
     async act(B, e, it) {
@@ -95,7 +95,7 @@ export const CHESS = {
       if (!e.castled && e.hp <= e.maxHp / 2) return { kind: 'special', id: 'castle', custom: true, icon: 'up', label: 'CASTLING: two pawns take the walls (Block 20)', block: 20 };
       const t = e.turn % 4, d = 3 + Math.floor(e.turn / 4);
       if (t === 0) return { kind: 'block', id: 'battlements', icon: 'shield', label: 'Raise the Battlements: Block 24 (it stays)', block: 24 };
-      if (t === 1) return { kind: 'block', id: 'rollback', icon: 'up', label: `Rolls back ${d} squares down the file`, block: 10 };
+      if (t === 1) return A(5, 2, { id: 'rollback', icon: 'up', label: `Rolls back ${d} squares down the file, ballistae firing`, block: 10 });
       if (t === 2) return A(9 * d, 1, { id: 'charge', charge: true, label: `STRAIGHT CHARGE: ${d} squares x 9`, icon: 'skull' });
       return A(7, 4, { label: 'Ballista Volley' });
     },
@@ -116,9 +116,9 @@ export const CHESS = {
     ai(e) {
       if (!e.unbound && e.hp <= e.maxHp / 2) return { kind: 'buff', id: 'unbind', custom: true, icon: 'up', label: 'UNBIND THE SERPENTS: +4 Strength, Block 20', str: 4, block: 20 };
       const t = e.turn % 5, k = Math.floor(e.turn / 5);
-      if (t === 0) return { ...A(12, 1, { label: 'As the ROOK: walls (Block 16), then a straight strike' }), id: 'qrook', custom: true, block: 16 };
-      if (t === 1) return { kind: 'debuff', id: 'ray', custom: true, icon: 'eye', label: 'As the BISHOP: diagonal ray (1st, 3rd, 5th cards to stone)', dmg: 8, status: { diagonal: 1 } };
-      if (t === 2) return { ...A(7, 2, { label: 'As the KNIGHT: L-leap (the 2nd blow jumps Block)' }), id: 'lleap', custom: true };
+      if (t === 0) return { ...A(14, 1, { label: 'As the ROOK: walls (Block 16), then a straight strike' }), id: 'qrook', custom: true, block: 16 };
+      if (t === 1) return { kind: 'debuff', id: 'ray', custom: true, icon: 'eye', label: 'As the BISHOP: diagonal ray (1st, 3rd, 5th cards to stone)', dmg: 10, status: { diagonal: 1 } };
+      if (t === 2) return { ...A(8, 2, { label: 'As the KNIGHT: L-leap (the 2nd blow jumps Block)' }), id: 'lleap', custom: true };
       if (t === 3) return { kind: 'debuff', id: 'gaze', icon: 'eye', label: "Gorgon's Gaze: 2 cards to stone", dmg: 6, petrify: 2 };
       return A(26 + k * 6, 1, { label: "QUEEN'S GAMBIT", icon: 'skull' });
     },

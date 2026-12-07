@@ -6,6 +6,8 @@
 //   1. merge synergies / anti-synergies (this file, SYNERGIES), named discoveries and hidden Laws (combos.js SPECIALS)
 //   2. artifacts (ARTIFACT_MATH), including odds rolled on the battle's seeded RNG
 //   3. the target: Vulnerable, thick hide, Wet / Burning, and each foe's resistances and weaknesses (FOES)
+//   BONUSES ADD UP: every ×(1+k) bonus line adds its +k, they do not multiply each other (a 'Bonuses add up' note
+//   line corrects the product); penalties (×<1) still multiply. Then the turn's RIFT caps one hit (battle.js hitCap).
 // The breakdown lines are shown on the object's tag, in the card view and in the drop previews.
 import { BASICS } from './cards.js';
 

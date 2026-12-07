@@ -13,7 +13,7 @@ import { DIFF } from '../game/battle.js';
 import { gardenFrame } from './gardencam.js';
 
 // the tutorial raccoon is not scaled by the run's HARD difficulty
-DIFF.per.raccoon = 1 / DIFF.hp.normal; DIFF.dmgPer.raccoon = 1 / DIFF.dmg.normal; // 40 HP (three turns of lessons), blows of 2 and 3: a first fight you cannot lose
+DIFF.per.raccoon = 1 / (DIFF.hp.normal * DIFF.pack.hp[0]); DIFF.dmgPer.raccoon = 1 / (DIFF.dmg.normal * DIFF.pack.dmg[0]); // (a lone foe's pack factor undone too) // 40 HP (three turns of lessons), blows of 2 and 3: a first fight you cannot lose
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000 / Math.max(1, Math.min(2, window.__storyFast || 1))));

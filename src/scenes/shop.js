@@ -7,7 +7,7 @@ import { prop } from '../models/lowprops.js';
 import { UIScreen, tabletopWorld } from '../ui3d/widgets.js';
 import { CloudButton as Button3D } from '../ui3d/instruments.js'; // buttons are soft clouds
 import { textPlane, Pouch } from '../ui3d/kit.js';
-import { itemChoices, upgradeCard } from '../game/run.js';
+import { itemChoices, upgradeCard, canUpgrade } from '../game/run.js';
 import { ITEMS } from '../game/data/items.js';
 import { DeckView } from './deckview.js';
 import { ItemToken, wrap } from './reward.js';
@@ -58,7 +58,7 @@ export default class ShopScene extends UIScreen {
   }
   serviceUpgrade() {
     if (this.run.gold < this.upCost) { audio.play('ui_error'); return; }
-    this.dv = new DeckView(this.game, this.root, this.run.deck, { title: 'Choose a card to improve', filter: (c) => !c.up, onDone: ([c]) => { if (!c) return; this.run.gold -= this.upCost; upgradeCard(c); audio.play('magic_sparkle'); this.up.setDisabled(true); this.quip(`There. Your ${c.name || BASICS[c.id]?.name || 'card'} is slightly less embarrassing.`); } }); this.dv.open();
+    this.dv = new DeckView(this.game, this.root, this.run.deck, { title: 'Choose a card to improve', filter: canUpgrade, onDone: ([c]) => { if (!c) return; this.run.gold -= this.upCost; upgradeCard(c); audio.play('magic_sparkle'); this.up.setDisabled(true); this.quip(`There. Your ${c.name || BASICS[c.id]?.name || 'card'} is slightly less embarrassing.`); } }); this.dv.open();
   }
   leave() { if (this.leaving) return; this.leaving = true; this.game.afterNode(); }
   update(dt, t) { this.world.update(dt, t); this.updateUI(dt); const pp = this.ptr(3); this.title.update(dt, null, t); this.bubble.update(dt, null); for (const g of this.tags) g.update(dt, pp, t); for (const w of this.wares) w.t.update(dt, t); this.pouch.set(this.run.gold); this.pouch.update(dt, pp); this.dv?.update(dt, t); }

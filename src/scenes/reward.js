@@ -1,4 +1,4 @@
-// Spoils: gold flies into the jar and the foes' own curios are laid out (no card rewards: cards come from merging).
+// Spoils: gold flies into the jar, the foes' own curios are laid out, and a CARD PICK: take one of three or skip.
 import * as THREE from 'three';
 import { FloatText } from '../ui3d/floatlabel.js';
 import { cineText } from '../ui3d/cinetext.js';
@@ -9,6 +9,7 @@ import { CoinJar as Pouch } from '../ui3d/instruments.js'; // the gold jar (coin
 import { CurioDisplay, rarityOf, RARITY } from '../models/items3d.js';
 import { ITEMS } from '../game/data/items.js';
 import { BASICS, POWERS } from '../game/data/cards.js';
+import { mkCard } from '../game/run.js';
 import { tweens, Spring } from '../core/tween.js';
 import { audio } from '../core/audio.js';
 
@@ -39,18 +40,32 @@ export class RewardScene extends UIScreen {
     this.goldTag = new FloatText([[`+${rewards.gold} gold`, '#24160c']], { font: 'head', plate: 'brass', anchor: 'left' }); this.goldTag.place(-W + 3.7, H - 3.9, 2); this.root.add(this.goldTag.group); setTimeout(() => this.goldTag.show(), 380);
     tweens.run(1.2, (e) => { this.pouch.set(Math.round(this.shownGold + rewards.gold * e)); }, { delay: 0.4 }); for (let i = 0; i < 8; i++) audio.play('coin_single', { delay: 0.4 + i * 0.12, vol: 0.6, minGap: 0 });
     this.picked = false; this.items = [];
-    // only what the foes carried: gold and their curios, laid out on the table and pocketed. NO CARDS: new cards come
-    // only from merging (Discoveries, in battle) and from events.
-    this.lbl = new FloatText([[rewards.items.length ? 'The foes carried:' : 'The foes carried only gold.', '#24160c']], { font: 'body', plate: 'scrap' }); this.lbl.place(0, 3.6, 3.5); this.root.add(this.lbl.group); setTimeout(() => this.lbl.show(), 300);
+    // what the foes carried: gold and their curios, laid out on the table and pocketed; then a card pick (one of three,
+    // or skip with Onward) on the row below. The curios sit a little higher when there are cards to choose.
+    const offer = rewards.cards || []; const iy = offer.length ? 1.9 : 0.6;
+    this.lbl = new FloatText([[rewards.items.length ? 'The foes carried:' : 'The foes carried only gold.', '#24160c']], { font: 'body', plate: 'scrap' }); this.lbl.place(0, iy + 3, 3.5); this.root.add(this.lbl.group); setTimeout(() => this.lbl.show(), 300);
     const n = rewards.items.length; rewards.items.forEach((id, i) => {
-      const t = new ItemToken(id, { size: 2.6 }); t.group.position.set((i - (n - 1) / 2) * 4.2, 0.6, 3); this.root.add(t.group); this.items.push(t);
+      const t = new ItemToken(id, { size: 2.6 }); t.group.position.set((i - (n - 1) / 2) * 4.2, iy, 3); this.root.add(t.group); this.items.push(t);
       if (!run.items.includes(id)) run.items.push(id); const j = this.game.journal; j.items[id] = (j.items[id] || 0) + 1;
-      const nm = new FloatText([[(ITEMS[id]?.name || id).toUpperCase(), '#24160c']], { font: 'body', plate: 'brass' }); nm.place((i - (n - 1) / 2) * 4.2, -1.9, 3.4); this.root.add(nm.group); (this.names ||= []).push(nm); setTimeout(() => nm.show(), 520 + i * 90);
+      const nm = new FloatText([[(ITEMS[id]?.name || id).toUpperCase(), '#24160c']], { font: 'body', plate: 'brass' }); nm.place((i - (n - 1) / 2) * 4.2, iy - 2.5, 3.4); this.root.add(nm.group); (this.names ||= []).push(nm); setTimeout(() => nm.show(), 520 + i * 90);
       audio.play('magic_shimmer', { delay: 0.6 + i * 0.3 });
     });
     this.game.saveJournal(); this.itemTaken = true; this.picked = true; this.lootMode = true;
+    if (offer.length) this.offerCards(offer, n ? -1.4 : 1.2);
     this.cont = this.addButton(new Button3D('Onward', () => this.leave(), { w: 4, h: 1.3, size: 60 }), 0, -H + 1.6, 2);
     this.enc = enc;
+  }
+  // the card pick: three cards dealt face up; take one into the deck (the others fly away) or leave them all (Onward)
+  offerCards(ids, top) {
+    const sp = Math.min(3.7, (2 * this.W - 0.6) / 3); const s = Math.min(1, sp / 3.5); const y = top - 2.3 * s - 0.5;
+    this.cardLbl = new FloatText([['Take one card, or none', '#24160c']], { font: 'body', plate: 'scrap' }); this.cardLbl.place(0, top, 3.5); this.root.add(this.cardLbl.group); setTimeout(() => this.cardLbl.show(), 700);
+    ids.forEach((id, i) => { const c = mkCard(id); this.addCard(c, (i - (ids.length - 1) / 2) * sp, y, { scale: s, tip: cardTip(c), onClick: (v) => this.takeCard(v) }); });
+    audio.play('card_fan', { delay: 0.6 });
+  }
+  takeCard(v) {
+    if (this.cardTaken) return; this.cardTaken = true; this.game.run.deck.push(v.card); audio.play('chime_soft'); this.tip.hide();
+    for (const c of this.cards) { c.onClick = null; c.tipLines = null; if (c === v) { c.target = { ...c.target, x: -this.W + 2, y: -this.H - 4, rz: 0.5, s: 0.5 }; c.home = { ...c.home, s: 0.5 }; } else { c.flip.target = 1; c.target = { ...c.target, y: this.H + 8 }; } }
+    this.cardLbl?.set([[[`${v.card.type === 'power' ? POWERS[v.card.id]?.name : BASICS[v.card.id]?.name || v.card.id} joins your deck`, '#24160c']]]);
   }
   onClick() {
     if (this.lootMode) return;

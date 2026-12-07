@@ -11,11 +11,11 @@ export const ENEMIES = {
     barks: { start: ['*hic* You look like a... a coat rack. With opinions.', 'Is this the party? This is the party.', 'I am NOT drunk. I am fermented.'], hurt: ['Ow! My... everything.', 'Rude!'], die: ['Tell Dionysus... I paid...', '*hic*... goodnight.'], special: ['Wine for EVERYONE!', '*plays an aggressively jazzy scale*'] },
     ai(e, B) {
       const t = e.turn;
-      if (t === 0) return A(7, 1, { label: 'Wild Swing' });
+      if (t === 0) return A(4, 2, { label: 'Wild Swings' });
       if (t % 4 === 1) return { kind: 'buff', id: 'flute', icon: 'note', label: 'Pan Flute Solo', str: 2 };
       if (t % 4 === 2 && !B.field.some((f) => f.type === 'wine')) return { kind: 'special', id: 'spill', icon: 'wine', label: 'Spill Wine', heal: 6 };
       if (t % 8 === 7) return { kind: 'none', id: 'hiccup', icon: 'question', label: '*hic*' }; // every eighth turn, like clockwork
-      return A(8, 1, { label: 'Wild Swing' });
+      return A(5, 2, { label: 'Wild Swings' });
     },
   },
   medusa: {
@@ -47,7 +47,7 @@ export const ENEMIES = {
     barks: { start: ['WHO. MOVED. MY. WALLS.', 'Half man. Half bull. Fully done with your nonsense.', 'I have been lost for 900 years. I am in a MOOD.'], hurt: ['GRAAH!', 'You will pay for that... in steaks.'], die: ['The exit... was on the left... all along...', 'Moooo... (sadly)'], special: ['*scrapes hoof*', 'GET. OUT. OF. MY. MAZE.'] },
     ai(e, B, rng) {
       const t = e.turn % 4;
-      if (t === 0) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Snort & Scrape', str: 2, telegraph: true };
+      if (t === 0) return A(5, 1, { id: 'scrape', label: 'Snort & Scrape', str: 2, telegraph: true }); // a hoof-scrape that winds him up
       if (t === 1) return A(24, 1, { id: 'charge', label: 'CHARGE!', charge: true });
       if (t === 2) return A(8 + Math.floor(e.turn / 4) * 2, 2, { label: 'Labrys Swing' }); // swings harder every round
       return { kind: 'block', id: 'bellow', icon: 'shield', label: 'Bellow', block: 14, str: 1 };
@@ -99,9 +99,9 @@ export const ENEMIES = {
     barks: { start: ['*low growl*', 'Grrrr... (the moon says hello)', '*sniffs* ...pine. And philosophy.'], hurt: ['*yelp*', 'Grrk!'], die: ['*whimpers*', '*one last howl*'], special: ['AWOOOOO!', '*bares fangs*'] },
     ai(e, B, rng) {
       const t = e.turn % 3;
-      if (t === 0) return A(5, 2, { label: 'Savage Bite' });
+      if (t === 0) return A(4, 2, { label: 'Savage Bite' });
       if (t === 1) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Moon Howl', str: 1 };
-      return A(9, 1, { label: 'Pounce', status: { vulnerable: 1 } });
+      return A(8, 1, { label: 'Pounce', status: { vulnerable: 1 } });
     },
   },
   spartoi: {
@@ -110,7 +110,7 @@ export const ENEMIES = {
     barks: { start: ['*clatter* FOR... THEBES... *clatter*', 'We were planted. We grew. We fight.', '*jaw creaks in a rictus grin*'], hurt: ['*rattle*', 'Bone... chipped...'], die: ['*collapses into a heap*', 'Back... to the soil...'], special: ['PHALANX!', '*bangs spear on shield*'] },
     ai(e, B, rng) {
       const t = e.turn % 4;
-      if (t === 0) return { kind: 'block', id: 'wall', icon: 'shield', label: 'Shield Wall', block: 10 };
+      if (t === 0) return A(4, 1, { id: 'wall', label: 'Shield Wall', block: 10 }); // a jab over the locked shield
       if (t === 1) return A(9, 1, { label: 'Spear Thrust', status: { vulnerable: 1 } });
       if (t === 2) return A(5, 2, { label: 'Phalanx Jabs' });
       return { kind: 'buff', id: 'snort', icon: 'up', label: 'War Clatter', str: 1 };
@@ -122,9 +122,9 @@ export const ENEMIES = {
     barks: { start: ['WHO IS THERE? ...NOBODY? I KNEW IT.', 'Little wooden man. You look crunchy.', 'I count my sheep. You are not a sheep.'], hurt: ['MY EYE! ...no, wait, that was my toe.', 'GRAAARGH!'], die: ['Nobody... did this...', 'Tell... Polyphemus... I tried...'], special: ['*hefts a boulder*', 'SMASH TIME.'] },
     ai(e, B, rng) {
       const t = e.turn % 4;
-      if (t === 0) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Bellowing Rage', str: 3, telegraph: true };
+      if (t === 0) return A(5, 1, { id: 'rage', label: 'Bellowing Rage', str: 3, telegraph: true }); // he stamps as he roars
       if (t === 1) return A(20 + Math.floor(e.turn / 4) * 4, 1, { label: 'Club Smash' }); // each round the club comes down harder
-      if (t === 2) return e.hp < e.maxHp / 2 ? A(9, 2, { label: 'Frenzied Boulders', icon: 'skull', status: { frail: 1 } }) : A(14, 1, { label: 'Hurl Boulder', icon: 'skull', status: { frail: 1 } });
+      if (t === 2) return e.hp < e.maxHp / 2 ? A(8, 3, { label: 'Frenzied Boulders', icon: 'skull', status: { frail: 1 } }) : A(9, 2, { label: 'Hurl Boulders', icon: 'skull', status: { frail: 1 } });
       return { kind: 'block', id: 'brace', icon: 'shield', label: 'Lumber & Brace', block: 12 };
     },
   },
@@ -157,7 +157,7 @@ export const ENEMIES = {
 // ---------------------------------------------------------------- bosses of the star library (guardian tier) and event bosses
 Object.assign(ENEMIES, {
   frog_wizard: {
-    name: 'Archimage Croakley', title: 'Toad-Wizard, Examiner of Laws', hp: [176, 186], model: 'frog_wizard', scale: 1.6, guardian: true, boss: true, ramp: 1,
+    name: 'Archimage Croakley', title: 'Toad-Wizard, Examiner of Laws', hp: [176, 186], model: 'frog_wizard', scale: 1.6, guardian: true, boss: true,
     weakness: 'Cold-blooded: Heat dries his hide (×1.5). Water only refreshes him. His crystal ward cracks under falling weight.',
     resist: [{ tag: 'hot', mul: 1.5, text: 'Heat dries his hide ×1.5' }, { tag: 'wet', mul: 0.5, text: 'Water refreshes him ×0.5' }, { tag: 'fall', mul: 1.25, text: 'Falling weight cracks the ward ×1.25' }],
     barks: { start: ['Ribbit. So. The little apple-thrower wishes to be EXAMINED.', 'I have unlocked a thousand laws, boy. Show me one I have not.', 'Croak. Let us begin the viva.'], hurt: ['Croak!', 'A fair point. Painfully made.'], die: ['Ribbit... you... pass...', 'Write it... in the... ledger...'], special: ['*the crystal hums*', 'Abracadabra, as the Babylonians mispronounced it.'] },
@@ -165,9 +165,9 @@ Object.assign(ENEMIES, {
       const t = e.turn % 5;
       if (t === 0) return { kind: 'debuff', id: 'steal', icon: 'steal', label: 'Tongue Lash', dmg: 7, hits: 2 };
       if (t === 1) return { kind: 'debuff', id: 'hex', icon: 'skull', label: 'Hex of Warts', dmg: 6, status: { hex: 2, weak: 1 } };
-      if (t === 2) return { kind: 'block', id: 'ward', icon: 'shield', label: 'Crystal Ward', block: 22, str: 2 };
+      if (t === 2) return { kind: 'block', id: 'ward', icon: 'shield', label: 'Crystal Ward', block: 22, str: 3 };
       if (t === 3) return A(30 + Math.floor(e.turn / 5) * 6, 1, { label: 'Thunder Hop', icon: 'skull' });
-      return A(4, 5, { label: 'Firefly Swarm', status: { frail: 1 } });
+      return A(3, 4, { label: 'Firefly Swarm', status: { frail: 1 } });
     },
   },
   bookworm_queen: {
@@ -275,7 +275,7 @@ Object.assign(ENEMIES, {
     weakness: 'She COOLS your apple (Frost Breath: −4 Heat) and melts under it: Heat ×2. Water only feeds her ice ×0.5.',
     resist: [{ tag: 'hot', mul: 2, text: 'Heat melts her ×2' }, { tag: 'wet', mul: 0.5, text: 'Water freezes onto her ×0.5' }],
     barks: { start: ['Your apple is so... warm. Let me fix that.', '*frost creeps across the grass*', 'Shh. Winter is listening.'], hurt: ['*a crack of ice*', 'Ah! Too warm!'], die: ['*she melts into a cold mist*', 'Spring... again...'], special: ['*exhales a white wind*', 'Be still.'] },
-    ai(e) { const t = rot(e, 3); if (t === 0) return { kind: 'debuff', id: 'frost', icon: 'eye', label: 'Frost Breath', dmg: 5, cool: 4, custom: true }; if (t === 1) return A(11, 1, { label: 'Ice Lance' }); return { kind: 'block', id: 'mirror', icon: 'shield', label: 'Ice Mirror', block: 12 }; },
+    ai(e) { const t = rot(e, 3); if (t === 0) return { kind: 'debuff', id: 'frost', icon: 'eye', label: 'Frost Breath', dmg: 5, cool: 4, custom: true }; if (t === 1) return A(11, 1, { label: 'Ice Lance' }); return A(3, 2, { id: 'mirror', label: 'Ice Mirror', block: 12 }); }, // the mirror sheds shards as it forms
     async act(B, e, it) { await B.blow(e, B.attackValue(e, it.dmg), 0, it); if (!B.over && B.heatOn() && B.heat > 0) await B.addHeat(-(it.cool || 4), 'frost'); },
   },
   siren: {
@@ -283,7 +283,7 @@ Object.assign(ENEMIES, {
     weakness: 'Her song builds PRESSURE 1 → 2 → 3, then the note SHATTERS (big hit). A wave of SOUND or a PRESSURE card cancels it back to 0.',
     resist: [{ tag: 'wave', mul: 1.5, text: 'Sound breaks her song ×1.5' }],
     barks: { start: ['Laaa... come closer, little scholar...', '*a note so pure the grass bows*', 'Sailors loved this part.'], hurt: ['*the note cracks*', 'Off-key!'], die: ['*the last note hangs, then breaks*', 'Encore... never...'], special: ['*the air thickens*', 'Higher. HIGHER.'] },
-    ai(e) { const p = e.st.pressure || 0; if (p >= 3) return A(14, 1, { id: 'shatter', label: 'SHATTERING NOTE', icon: 'skull', custom: true }); return { kind: 'debuff', id: 'crescendo', icon: 'note', label: `Crescendo ${p + 1}/3`, dmg: 5, custom: true }; },
+    ai(e) { const p = e.st.pressure || 0; if (p >= 3) return A(14, 1, { id: 'shatter', label: 'SHATTERING NOTE', icon: 'skull', custom: true }); return { kind: 'debuff', id: 'crescendo', icon: 'note', label: `Crescendo ${p + 1}/3`, dmg: 6, custom: true }; },
     async act(B, e, it) { if (it.dmg) await B.blow(e, B.attackValue(e, it.dmg), 0, it); if (!e.alive) return; if (it.id === 'shatter') delete e.st.pressure; else B.addSt(e, 'pressure', 1); },
     async struck(B, e, mv) { if (e.st.pressure && (mv.tags?.has('wave') || mv.tags?.has('pressure'))) { delete e.st.pressure; await B.fx.bark?.(e, '*the song collapses: pressure 0*'); B.learn(e, 'cancel'); B.pickIntent(e); } },
   },
@@ -304,11 +304,11 @@ Object.assign(ENEMIES, {
   },
   automaton: {
     name: 'Pendulum Sentinel', title: 'Clockwork of Hephaestus', hp: [104, 110], model: 'automaton', scale: 1.25, elite: true,
-    weakness: 'Its pendulum blade swings on a fixed beat (6 → 12 → 18 → wind). FRICTION damps it: a Weak sentinel skips its next swing entirely.',
+    weakness: 'Its pendulum blade swings on a fixed beat (1 pass → 2 passes → 3 passes → wind). FRICTION damps it: a Weak sentinel skips its next swing entirely.',
     resist: [{ tag: 'heavy', mul: 1.25, text: 'Mass jams the gears ×1.25' }, { tag: 'electric', mul: 1.5, text: 'Bronze conducts ×1.5' }],
     stall: '*the pendulum grinds to a halt*',
     barks: { start: ['TICK. TOCK. TICK. TOCK.', '*gears whirr, the blade begins to swing*', 'INTRUDER. SCHEDULED FOR REMOVAL.'], hurt: ['*CLUNK*', '*a spring pings loose*'], die: ['*the pendulum swings... slower... stops*', 'TICK... ...'], special: ['*the blade swings wider*', 'TOCK.'] },
-    ai(e) { const t = rot(e, 4); if (t === 3) return { kind: 'block', id: 'wind', icon: 'shield', label: 'Wind the Spring', block: 16, str: 2 }; const amp = t + 1; return A(6 * amp, 1, { label: `Pendulum Swing ${amp}/3` }); },
+    ai(e) { const t = rot(e, 4); if (t === 3) return { kind: 'block', id: 'wind', icon: 'shield', label: 'Wind the Spring', block: 16, str: 2 }; const amp = t + 1; return A(6, amp, { label: `Pendulum Swing ${amp}/3` }); },
   },
   magnet_golem: {
     name: 'Lodestone Golem', title: 'Magnes, the Pulling Hill', hp: [128, 134], model: 'magnet_golem', scale: 1.3, elite: true,
@@ -323,7 +323,7 @@ Object.assign(ENEMIES, {
     weakness: 'A bronze furnace: immune to Heat. WATER quenches it: Weak 2 and −2 Strength. Its charge crashes into a Boulder (Stunned, takes 15).',
     resist: [{ tag: 'hot', mul: 0, text: 'A bronze furnace: immune to Heat' }, { tag: 'wet', mul: 1.5, text: 'Water hisses on hot bronze ×1.5' }, { tag: 'electric', mul: 1.5, text: 'Bronze conducts ×1.5' }],
     barks: { start: ['*a furnace roar from its throat*', '*bronze hooves ring like bells*', '*smoke curls from its nostrils*'], hurt: ['*CLANG*', '*a gout of steam*'], die: ['*the furnace dies with a hiss*', '*it topples like a statue*'], special: ['*it stokes itself*', '*the bronze glows*'] },
-    ai(e) { const t = rot(e, 4); if (t === 0) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Stoke the Furnace', str: 3 }; if (t === 1) return { kind: 'debuff', id: 'breath', icon: 'ember', label: 'Fire Breath', dmg: 8, status: { burn: 3 } }; if (t === 2) return A(20, 1, { id: 'charge', label: 'BRONZE CHARGE!', charge: true }); return { kind: 'block', id: 'plates', icon: 'shield', label: 'Heat the Plates', block: 14 }; },
+    ai(e) { const t = rot(e, 4); if (t === 0) return A(5, 1, { id: 'stoke', label: 'Stoke the Furnace', str: 3 }); if (t === 1) return { kind: 'debuff', id: 'breath', icon: 'ember', label: 'Fire Breath', dmg: 6, hits: 2, status: { burn: 3 } }; if (t === 2) return A(20, 1, { id: 'charge', label: 'BRONZE CHARGE!', charge: true }); return { kind: 'block', id: 'plates', icon: 'shield', label: 'Heat the Plates', block: 14 }; },
     async struck(B, e, mv) { if (mv.tags?.has('wet') && !e.quenched) { e.quenched = true; B.addSt(e, 'weak', 2); B.addSt(e, 'strength', -2); await B.fx.bark?.(e, '*HSSSS: the furnace gutters*'); B.learn(e, 'quench'); } },
   },
   ladon: {
@@ -331,7 +331,7 @@ Object.assign(ENEMIES, {
     weakness: 'Its coils KEEP their Block between turns. Break the coils: hard Stone cracks Block ×2, Dark Matter ignores it, Heat makes it shed ×1.25.',
     resist: [{ tag: 'hot', mul: 1.25, text: 'Heat makes it shed its scales ×1.25' }, { tag: 'fall', mul: 1.25, text: 'Falling weight pins a coil ×1.25' }],
     barks: { start: ['*a hundred voices hiss in chorus*', 'THE GOLDEN APPLES ARE NOT FOR YOU, SCHOLAR.', '*coils slide over coils, endlessly*'], hurt: ['*the chorus shrieks*', 'HSSSS!'], die: ['*the coils loosen... and lie still*', 'THE GARDEN... UNGUARDED...'], special: ['*it tightens around the tree*', '*a hundred tongues taste the air*'] },
-    ai(e) { const t = rot(e, 4); const k = Math.floor(e.turn / 4); if (t === 0) return { kind: 'block', id: 'coil', icon: 'shield', label: 'Tighten the Coils', block: 18, str: 2 }; if (t === 1) return { kind: 'debuff', id: 'hiss', icon: 'eye', label: 'Hundred-Voiced Hiss', dmg: 6, status: { weak: 2, vulnerable: 1 } }; if (t === 2) return A(8, 2, { label: 'Venom Fangs', venom: 2 }); return A(24 + k * 4, 1, { label: 'CONSTRICT', icon: 'skull' }); },
+    ai(e) { const t = rot(e, 4); const k = Math.floor(e.turn / 4); if (t === 0) return A(5, 2, { id: 'coil', label: 'Tighten the Coils', block: 18, str: 2 }); if (t === 1) return { kind: 'debuff', id: 'hiss', icon: 'eye', label: 'Hundred-Voiced Hiss', dmg: 8, status: { weak: 2, vulnerable: 1 } }; if (t === 2) return A(6, 3, { label: 'Venom Fangs', venom: 2 }); return A(24 + k * 4, 1, { label: 'CONSTRICT', icon: 'skull' }); },
   },
 });
 // map figurine / battle scale hints for the new bestiary live in models (FIG_SCALE, beasts/index.js)

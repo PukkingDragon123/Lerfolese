@@ -145,6 +145,17 @@ export const HEAT_TIERS = [
   { id: 'hot', at: HEAT.hot, name: 'Hot', mul: 1.3, burn: 3 },
   { id: 'scorch', at: HEAT.scorch, name: 'Scorching', mul: 1.6, burn: 5, ignite: 2 },
 ];
+// ---------------------------------------------------------------- STACKING (pacing pass: no one-shots)
+// Bonuses ADD UP, penalties still multiply: ×2 and ×1.5 make ×2.5 (not ×3), ×2 and ×0.5 still make ×1. A single
+// line in the arithmetic shows the difference, so every breakdown stays exact. (Battle.calc re-stacks the whole
+// strike: merge, artifacts and the target together.)
+const r2 = (x) => +x.toFixed(2);
+export function stackLine(lines) {
+  let prod = 1, bonus = 0, n = 0;
+  for (const l of lines) { if (l.kind === 'base' || l.kind === 'total' || l.stack || l.kind === 'cap') continue; const k = l.mul ?? 1; if (k > 1) { prod *= k; bonus += k - 1; n++; } }
+  if (n < 2) return null; const add = 1 + bonus;
+  return { text: `Bonuses add up: ×${r2(add)} in all, not ×${r2(prod)}`, mul: add / prod, kind: 'note', stack: true };
+}
 export function heatTier(h = 0) { let t = HEAT_TIERS[0]; for (const x of HEAT_TIERS) if (h >= x.at) t = x; return t; }
 export const isAppleId = (id) => baseOf(id) === 'apple';
 export const hasApple = (comps) => (comps || []).some((c) => isAppleId(c.id));
@@ -215,7 +226,7 @@ export function computeMove(comps, mods = {}) {
   if (has1('resonance')) {
     const cnt = {}; for (const c of ec) cnt[baseOf(c.id)] = (cnt[baseOf(c.id)] || 0) + 1;
     const reps = Math.min(5, Object.values(cnt).reduce((a, x) => a + Math.max(0, x - 1), 0));
-    combo.push(reps ? { text: `Resonance: ${reps} repeated card${reps > 1 ? 's' : ''} (×1.5 each)`, mul: +(1.5 ** reps).toFixed(3), kind: 'syn', id: 'resonance' } : { text: 'Resonance: no card appears twice', mul: 1, kind: 'anti', id: 'resonance' });
+    combo.push(reps ? { text: `Resonance: ${reps} repeated card${reps > 1 ? 's' : ''} (+50% each)`, mul: +(1 + 0.5 * reps).toFixed(3), kind: 'syn', id: 'resonance' } : { text: 'Resonance: no card appears twice', mul: 1, kind: 'anti', id: 'resonance' });
   }
   if (has1('catalyst')) {
     const heat = ec.filter((c) => ['heat', 'plasma'].includes(baseOf(c.id))).length;
@@ -258,6 +269,7 @@ export function computeMove(comps, mods = {}) {
   if (apple && tier.id !== 'cold') { lines.push({ text: `${tier.name} apple (${heatNow} Heat)${tier.burn ? `: Burn +${tier.burn}` : ''}`, mul: tier.mul, kind: 'heat' }); burn += tier.burn; ignite = tier.ignite || 0; }
   const cruc = ec.reduce((k, c) => k + (stat(c.id, c.up, 'crucible') || 0), 0);
   if (cruc) lines.push(heatNow ? { text: `Crucible: +${Math.round(cruc * 100)}% per Heat (${heatNow})`, mul: +(1 + cruc * heatNow).toFixed(2), kind: 'heat' } : { text: 'Crucible: the apple is cold', mul: 1, kind: 'anti' });
+  { const st = stackLine(lines); if (st) lines.push(st); }
   const compMul = lines.reduce((k, l) => k * (l.mul ?? 1), 1); const fizzle = syn.find((r) => r.fizzle)?.fizzle || null;
   const perHit = fizzle ? 0 : Math.round(m * v * compMul);
   const n = comps.length;

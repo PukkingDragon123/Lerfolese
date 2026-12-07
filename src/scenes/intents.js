@@ -106,6 +106,7 @@ export class IntentLayer {
       if (act && this.S.fc && !this.S.fc.won) { const raw = per * hits; if (act.dmg === 0 && raw > 0) { sub = act.blocked ? `all ${act.blocked} blocked` : e.st.dizzy ? 'Dizzy: hits its friend' : sub || 'misses you'; subCol = COL.ok; } else if (act.dmg < raw) { sub = `you take ${act.dmg}`; subCol = COL.youSoft; } }
       if (it.status) { const s = Object.entries(it.status).map(([k, n]) => `${k.toUpperCase()} ${n}`).join(' · '); sub = sub ? `${sub} · ${s}` : s; }
       if (it.venom) sub = sub ? `${sub} · VENOM ${it.venom}` : `VENOM ${it.venom}`;
+      if (it.kind === 'attack') for (const x of [it.str ? `Strength +${it.str}` : '', it.block ? `Block ${it.block}` : '']) if (x) sub = sub ? `${sub} · ${x}` : x;
       return { num, col: COL.you, sub, subCol, kind: 'attack', label };
     }
     if (it.kind === 'block') return { num: `+${it.block}`, col: COL.guard, sub: it.str ? `Block · Strength +${it.str}` : e.def.keepBlock ? 'Block (kept!)' : 'Block', kind: 'guard', label };
