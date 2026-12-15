@@ -101,6 +101,7 @@ export class BattleScene {
   // ---------------------------------------------------------------- world
   async buildWorld(enc) {
     const lead = enc.enemies[0]; this.theme = enc.theme || (enc.kind === 'guardian' ? 'guardian' : THEME[lead] || 'meadow'); if (lead.startsWith('hydra')) this.theme = 'marsh'; if (lead.startsWith('minotaur')) this.theme = 'labyrinth';
+    await ensureThai(enc.enemies); // the Blender-built foes (Act II, and the Greek remakes) land before the stage is set
     const thai = enc.enemies.some(isThai); if (thai) { this.theme = enc.theme || (enc.kind === 'guardian' ? 'himmapancourt' : 'himmapan'); await Promise.all([ensureThai([...enc.enemies, ...(enc.enemies.includes('yak_rook') ? ['gate_singha'] : [])]), ensureHimmapan()]); } // the Himmapan: the lotus pond below the temple; the Rook's court
     { const pc = pieceOfEncounter(enc); if (pc && !enc.theme) this.theme = { pawn: 'chesscourt', knight: 'chesscourt', bishop: 'chesstemple', rook: 'chessrampart', trook: 'himmapancourt', queen: 'chessmirror', king: 'cosmic' }[pc]; } // story agent: the Grandmaster's arenas
     const sc = (this.scene = new THREE.Scene());

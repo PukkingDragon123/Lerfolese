@@ -13,11 +13,13 @@ const sun = new THREE.DirectionalLight(0xffe2b8, 3); sun.position.set(-4, 6, 5);
 const rim = new THREE.DirectionalLight(0x8fe3ff, 1.5); rim.position.set(3, 3, -4); scene.add(rim);
 const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 9), new THREE.MeshStandardMaterial({ color: 0x45652a, flatShading: true })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 let upd = [];
-const mods = { professor: async () => (await import('../src/models/professor.js')).createProfessor(), creature: async () => (await import('../src/models/creatures.js')).createCreature(q.get('id') || 'satyr') };
+const glb = async (ids) => { if (q.get('old')) return; await (await import('../src/models/beasts/thai.js')).ensureThai(ids); }; // (&old=1: the pre-Blender builds)
+const mods = { professor: async () => { await glb(['isaac']); return (await import('../src/models/professor.js')).createProfessor(); }, creature: async () => { await glb([q.get('id') || 'satyr']); return (await import('../src/models/creatures.js')).createCreature(q.get('id') || 'satyr'); } };
 const api = await mods[which === 'professor' ? 'professor' : 'creature']();
-scene.add(api.root); upd.push(api);
+scene.add(api.root); upd.push(api); window.__api = api;
 const yaw = +(q.get('yaw') || 0.35); api.root.rotation.y = yaw;
 if (q.get('z')) { cam.position.set(0, +(q.get('cy') || 2.9), +q.get('z')); cam.lookAt(0, +(q.get('ly') || 2.9), 0); }
+if (q.get('expr')) api.setExpr?.(q.get('expr')); if (q.get('act')) setTimeout(() => api.act?.(q.get('act')), +(q.get('at') || 600)); // &act=attack|throw|hurt|die &at=ms, &expr=smug|shock|hurt...
 eng.start((dt) => { for (const u of upd) u.update(dt); });
 setTimeout(() => window.__done = true, 1500);
 </script></body></html>

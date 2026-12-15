@@ -70,6 +70,7 @@ export default class EventScene extends UIScreen {
     this.camera = new THREE.PerspectiveCamera(32, this.engine.aspect, 0.1, 300); this.camera.position.set(-2.5, 3.0, 10.5); this.camLook = new THREE.Vector3(-1.2, 1.4, 0); this.camera.lookAt(this.camLook); this.camBase = this.camera.position.clone(); this.stage = st;
     this.prof = createProfessor(); this.prof.root.position.set(-4.4, 0, 1.2); this.prof.root.rotation.y = 0.6; sc.add(this.prof.root); this.wear = wearArtifacts(this.prof, this.game.run?.items);
     const prop = propFor(ev.prop); prop.position.set(-0.6, 0, 0); sc.add(prop);
+    if (ev.npc) await import('../models/beasts/thai.js').then((m) => m.ensureThai([ev.npc])).catch(() => {}); // the Blender satyr / kobalos
     this.npcs = []; if (ev.npc) for (let i = 0; i < (ev.npc === 'kobalos' ? 3 : ev.npc === 'satyr' ? 2 : 1); i++) { const c = createCreature(ev.npc); c.root.position.set(0.4 + i * 1.3, 0, -0.4 - (i % 2) * 0.6); c.root.rotation.y = -0.5; c.root.scale.setScalar(c.root.scale.x * (ev.npc === 'kobalos' ? 0.7 : 1)); sc.add(c.root); this.npcs.push(c); }
     this.measureProp = () => focusOf(prop, this.npcs); // measured when the camera turns to it (the models stream in)
     // the cast: the event's characters on its set (built lazily, this event only), plus fine particles for the film

@@ -9,6 +9,7 @@ import { Spring } from '../core/tween.js';
 import { K, limboMat } from './beasts/look.js'; // realistic low-poly pixel look (flat-shaded lit materials, natural pixel ramps)
 import { LimboBody, LimboAnim, IMPACT } from './limbo/rig.js';
 import { isBeast, createBeast } from './beasts/index.js';
+import { glbReady, createGlb } from './beasts/thai.js'; // the Blender remakes (satyr, kobalos, harpy, wolf) once their glb has landed
 
 const { hex } = K;
 const T3 = [0, 0, 0];
@@ -378,6 +379,7 @@ function hydraHead(seed = 1) {
 
 const BUILDERS = { satyr, medusa, kobalos, minotaur: (s) => minotaur(s, false), minotaur_king: (s) => minotaur(s, true), hydra: (s) => hydra(s, false), hydra_elder: (s) => hydra(s, true), hydra_head: hydraHead };
 export function createCreature(id, seed = 1) {
+  if (glbReady(id)) { const api = createGlb(id, seed); api.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); api.update(0.016); return api; } // (else the old build: the file failed or has not arrived)
   if (BOSS_BUILD[id]) { const api = BOSS_BUILD[id](seed); api.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return api; } // frog wizard, bookworms, sphinx, eagle (models/bosses.js)
   if (isBeast(id)) return createBeast(id, seed); // custom-rigged minotaur / hydra (src/models/beasts)
   const api = (BUILDERS[id] || satyr)(seed);

@@ -1,6 +1,6 @@
-# Blender pipeline: the Act II creatures (the Himmapan)
+# Blender pipeline: the Act II creatures (the Himmapan) and the Greek remakes
 
-Every Act II creature is built by a Python `bpy` script. Nothing is hand-modelled, so each model rebuilds
+Every Act II creature, and the Act I remakes below, is built by a Python `bpy` script. Nothing is hand-modelled, so each model rebuilds
 exactly from its script. You need Blender 4.2 (tested with 4.2.5 at `/opt/blender`), run headless, plus the
 system `python3` with numpy and Pillow (for `slim.py`).
 
@@ -17,6 +17,23 @@ blender -b --factory-startup --python tools/blender/<creature>.py [-- --preview 
 | `kinnaree.py` | `kinnaree.glb` | Limbo human names + wing1/wing2 L/R + tail1-2 | swan-maiden dancer |
 | `garuda.py` | `garuda.glb` | Limbo human names + jaw (lower beak) + wing1/wing2 L/R + tail1 | the elite: red bird-man with vast wings |
 | `arena.py` | `arena.glb` | none (static) | the Act II battle stone: prang, chedi, broken stupa, naga-balustrade stairs, lotus throne, laterite wall, vihara pillar, lotus pad/leaf/flower/bud, flagstones; one atlas per prop. Uses `arch.py` (Khmer redented plans, stacked tiers, block/brick/stucco/carved/bronze painters). `--only=prang,stairs` writes `arena_part.glb`. About 7 minutes |
+
+The Greek remakes (Act I) write to `assets/models/greek/` and replace the old procedural builds once their file
+has loaded (`glbReady` in `thai.js`); the old builds stay as the fallback.
+
+| script | output (assets/models/greek/) | rig | notes |
+|---|---|---|---|
+| `isaac.py` | `isaac.glb` | Limbo `BONES` + `SEC_BONES` (pack, hair, coat, badge, bust) + jaw, eyeL/R, lids, browL/R, mouthL/R, jabot | Sir Isaac: navy frock coat, red waistcoat, lace jabot, combed locks; the coat skirt is skinned to `coat` for `SkinnedCloth`. `professor.js` (`GlbBody`) puts it on the Limbo rig, so LimboAnim, the apples and the heat glow work unchanged. Loaded during the loading screen |
+| `satyr.py` | `satyr.glb` | Limbo human names + jaw, eyeL/R, lids, tail1 | pot-bellied, goat legs and hooves, ram horns, ivy wreath, curly beard, wineskin and pan flute, wine-stained sash |
+| `kobalos.py` | `kobalos.glb` | Limbo human names + jaw, eyeL/R, lids | green goblin, red hood, patched shorts, card sack, bronze shiv; the head is sculpted at human size and scaled up |
+| `harpy.py` | `harpy.glb` | Limbo human names (uarm/farm/hand = the wing's arm, thigh/shin/foot = bird legs) + jaw, eyeL/R, lids, hair, tail1 | gaunt hawk-faced woman, arms that are wings, feather ruff, raptor shanks and talons |
+| `wolf.py` | `wolf.glb` | quadruped names (as `singha.py`) | Hound of Artemis: silver coat, charcoal saddle, shaggy ruff, glowing crescent on the brow |
+
+`face.py` is the shared head: a signed-distance head (`head_sdf`, `star_mesh`) with lids, eyeballs, a mouth cut,
+landmarks for the rig, and helpers for hair and fur locks (`strand_tube`, `paint_strands`), surface-hugging rings
+(`wrap_ring`), and `texture_scaled` (more texels on a face). The Greek material styles (`wool`, `linen`, `lace`,
+`leather`, `human_skin`, `hair`, `brass`, `horn`, `iron`, `bronze`) live in `styles.py`. Pack the folder with
+`python3 tools/blender/slim.py --pack assets/models/greek` after rebuilding.
 
 Flags (after `--`):
 
@@ -72,5 +89,7 @@ python3 tools/blender/slim.py --pack assets/models/thai     # writes pack.b64.js
 * `acting.js` (approach, lunge, strike styles incl. `stomp`) and `ragdoll.js` (hit springs, the ragdoll
   death) then drive it like every other beast.
 * The ink outlines come from the global screen-space pass (`src/core/ink.js`).
-* The hosted build reads `assets/models/thai/pack.b64.json` through `src/core/binfetch.js` when the .glb files
-  cannot be served.
+* The hosted build reads `assets/models/thai/pack.b64.json` and `assets/models/greek/pack.b64.json` through
+  `src/core/binfetch.js` when the .glb files cannot be served.
+* The Greek specs (`SPECS.satyr`, `kobalos`, `harpy`, `wolf`) give an `h0`, the height the old build had, so
+  the battle framing and hp plates stay where they were.
