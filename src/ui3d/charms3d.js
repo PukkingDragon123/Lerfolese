@@ -364,7 +364,7 @@ export class CharmRail {
 }
 
 // ================================================================ the boss's rule: an engraved iron plaque
-const PIECE = { phalanx: 'pawn', knight: 'knight', bishop: 'bishop', rook: 'rook', queen: 'queen', king: 'king' };
+const PIECE = { phalanx: 'pawn', knight: 'knight', bishop: 'bishop', rook: 'rook', gate: 'rook', queen: 'queen', king: 'king' };
 const PIECES = {
   pawn(D) { D.ell(16, 8, 4.5, 4.5, P.black, 0.6); D.poly([[12, 13], [20, 13], [21, 16], [11, 16]], P.black, 0.55); D.poly([[13, 16], [19, 16], [22, 25], [10, 25]], P.black, 0.5); D.poly([[7, 25], [25, 25], [26, 29], [6, 29]], P.black, 0.6); },
   knight(D) { D.poly([[10, 29], [10, 22], [13, 16], [8, 17], [6, 13], [12, 6], [16, 3], [22, 6], [25, 14], [23, 22], [24, 29]], P.black, 0.58, 0.22); D.put(15, 9, P.gold[4]); D.line(16, 4, 21, 10, P.black, 0.85); D.poly([[6, 27], [26, 27], [27, 30], [5, 30]], P.black, 0.65); },
@@ -375,7 +375,7 @@ const PIECES = {
 };
 let pieceCache = {};
 function pieceIcon(p) { if (pieceCache[p]) return pieceCache[p]; const D = new Ico(32); (PIECES[p] || PIECES.pawn)(D); D.outline(); return (pieceCache[p] = D.canvas()); }
-const SHORT = { phalanx: 'Fewer than 3 cards: x0.5 mult', rook: 'First strike each turn: x0.5 mult', king: 'Every hand scores at level 1', knight: 'Every 3rd card is face-down', bishop: 'One kind scores 0 each turn', queen: 'One charm is locked each turn' };
+const SHORT = { phalanx: 'Fewer than 3 cards: x0.5 mult', rook: 'First strike each turn: x0.5 mult', gate: 'Same hand twice running: x0.5 mult', king: 'Every hand scores at level 1', knight: 'Every 3rd card is face-down', bishop: 'One kind scores 0 each turn', queen: 'One charm is locked each turn' };
 const LINK = new THREE.TorusGeometry(0.1, 0.032, 4, 8);
 /** an iron chain of alternating links, hanging up from its foot (0, 0) for len */
 function linkChain(len, mat) { const g = new THREE.Group(); const n = Math.max(1, Math.ceil(len / 0.24)); for (let i = 0; i < n; i++) { const l = new THREE.Mesh(LINK, mat); l.scale.set(1, 1.55, 1); l.position.set(0, i * 0.24 + 0.12, 0); l.rotation.y = i % 2 ? Math.PI / 2 : 0; g.add(l); } return g; }

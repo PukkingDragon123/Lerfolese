@@ -106,7 +106,7 @@ export class Journal {
   }
   sketch(g, id, x, y, w, h) {
     // sepia field sketch from the actual 3D model via the forge
-    import('../gfx/forge.js').then(({ getForge }) => import('../models/creatures.js').then(({ createCreature }) => {
+    import('../gfx/forge.js').then(({ getForge }) => import('../models/beasts/thai.js').then(({ ensureThai }) => ensureThai([id])).then(() => import('../models/creatures.js')).then(({ createCreature }) => {
       try { const api = createCreature(id); const pc = getForge(this.game.engine.renderer).paint(api.root, { w: 160, h: 120, fit: 0.85, yaw: 0.5, levels: 5 }); const c = pc.scaled(3); const tmp = document.createElement('canvas'); tmp.width = c.width; tmp.height = c.height; const t = tmp.getContext('2d'); t.filter = 'sepia(1) contrast(1.2) brightness(0.9)'; t.drawImage(c, 0, 0); g.save(); g.globalAlpha = 0.9; g.translate(x, y); g.rotate(-0.03); g.drawImage(tmp, 0, 0, w, h); g.restore(); g.strokeStyle = 'rgba(60,40,20,0.6)'; g.lineWidth = 3; g.strokeRect(x - 6, y - 6, w + 12, h + 12); this.tex.forEach((tx) => (tx.needsUpdate = true)); } catch (err) { /* */ }
     }));
   }

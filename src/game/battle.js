@@ -24,6 +24,7 @@ export const BOSS_RULES = {
   knight: { name: "The Knight's Leap", text: 'Every 3rd card you play is face-down: it scores nothing.' },
   bishop: { name: "The Bishop's Diagonal", text: 'Each turn one kind scores nothing: Matter, Law, Energy, Instrument, in turn.' },
   rook: { name: 'The Battlements', text: 'Your first strike each turn scores ×0.5 mult.' },
+  gate: { name: 'The Temple Gate', text: 'A strike with the same hand as your last one scores ×0.5 mult.' },
   queen: { name: "The Queen's Gaze", text: 'Each turn one of your charms is locked, moving left to right.' },
   king: { name: 'Checkmate', text: 'Every hand scores at level 1.' },
 };
@@ -42,8 +43,8 @@ export const BOSS_RULES = {
 // There is NO clamp on Newton's strikes (chips × mult, scoring.js): the number shown is the number dealt. The pacing
 // comes from the foes' HP (growing every floor), their Block, their rules and what they do to your deck.
 export const DIFF = { hp: { normal: 46, elite: 44, guardian: 120 }, dmg: { normal: 2.0, elite: 2.3, guardian: 0.95 }, hpFloor: 0.06, dmgFloor: 0.025, dot: 8,
-  per: { medusa: 0.75, teumessian_fox: 0.8, kobalos: 1.8, harpy: 1.2, stymphalian: 1.3, hydra: 0.9, hydra_elder: 0.8, hydra_head: 0.8, bookworm: 0.4, bookworm_queen: 1, black_pawn: 1.05, black_knight: 0.75, oracle_bishop: 0.5, minotaur_king: 1.4, talos: 1.05, ladon: 0.75, rook_titan: 0.7, pessokrator: 0.7, board_knight: 0.5, board_bishop: 0.5, board_pawn: 0.6, black_queen: 0.55 },
-  dmgPer: { black_knight: 0.78, kobalos: 1.3, harpy: 1.15, stymphalian: 1.15, ice_nymph: 1.15, karkinos: 1.15, centaur: 1.1, hydra_head: 0.55, bookworm: 0.3, bookworm_queen: 0.65, talos: 0.7, ladon: 0.64, oracle_bishop: 1.7, black_queen: 1.45, minotaur_king: 0.85, rook_titan: 1.3, black_pawn: 0.8 },
+  per: { medusa: 0.75, teumessian_fox: 0.8, kobalos: 1.8, harpy: 1.2, stymphalian: 1.3, hydra: 0.9, hydra_elder: 0.8, hydra_head: 0.8, bookworm: 0.4, bookworm_queen: 1, black_pawn: 1.05, black_knight: 0.75, oracle_bishop: 0.5, minotaur_king: 1.4, talos: 1.05, ladon: 0.75, rook_titan: 0.7, pessokrator: 0.7, board_knight: 0.5, board_bishop: 0.5, board_pawn: 0.6, black_queen: 0.55, naga: 1.15, kinnaree: 0.85, singha: 1.0, yaksha: 0.8, garuda: 2.45, yak_rook: 1.2, gate_singha: 1.0 },
+  dmgPer: { black_knight: 0.78, kobalos: 1.3, harpy: 1.15, stymphalian: 1.15, ice_nymph: 1.15, karkinos: 1.15, centaur: 1.1, hydra_head: 0.55, bookworm: 0.3, bookworm_queen: 0.65, talos: 0.7, ladon: 0.64, oracle_bishop: 1.7, black_queen: 1.45, minotaur_king: 0.85, rook_titan: 1.3, black_pawn: 0.8, naga: 1.25, kinnaree: 0.9, singha: 0.9, yaksha: 2.1, garuda: 0.65, yak_rook: 1.3 },
   blowCap: 0.3, turnCap: 0.8, rift: { normal: 0.35, elite: 0.25, guardian: 0.2 }, ward: { normal: 2, elite: 2.5, guardian: 3 }, pack: { hp: [1.6, 1, 0.85], dmg: [1.3, 0.9, 0.75] } };
 
 export class Battle {
@@ -93,8 +94,11 @@ export class Battle {
     const R = this.rules.boss; if (!R) return [];
     if (R === 'phalanx' && mv.n < 3) return [{ id: R, text: 'The Phalanx: fewer than 3 cards ×0.5', xmult: 0.5 }];
     if (R === 'rook' && x.turnStrike === 0) return [{ id: R, text: 'The Rook\'s battlements: first strike of the turn ×0.5', xmult: 0.5 }];
+    if (R === 'gate' && mv.hand && this.prevHand(x.obj) === mv.hand) return [{ id: R, text: 'The Temple Gate: the same hand again ×0.5', xmult: 0.5 }];
     return [];
   }
+  /** the hand of the strike before this one (held objects release in order: the one queued ahead of it) */
+  prevHand(obj) { const i = obj ? this.held.findIndex((x) => x.uid === obj.uid) : -1; if (i > 0) { try { return this.heldMove(this.held[i - 1]).hand || null; } catch (e) { return null; } } return this.flags.lastHand || null; }
   /** the target's own lines (scoring.js 'foe' steps) */
   targetLines(mv, e) { const L = e ? foeLines(e, mv, this) : []; if (this.player.st.weak) L.push({ text: 'You are Weak', mul: 0.75, kind: 'anti' }); return L; }
   immune(e, tag) { return immuneTo(e, tag); }
@@ -495,7 +499,7 @@ export class Battle {
     if (!opts.scored) await this.fx.score?.(plan, { mv, target, obj: opts.obj || null }); // the presentation counts it up: chips, mult, charms one by one (scoring.js steps)
     if (!this.sandbox && mv.hand) { const h = (this.run.stats.hands ||= {}); h[mv.hand] = (h[mv.hand] || 0) + 1; if (plan.total > (this.run.stats.bestScore || 0)) this.run.stats.bestScore = plan.total; }
     for (const t of targets) await this.strike(mv, t, 1, opts);
-    this.flags.strikes = (this.flags.strikes || 0) + 1; this.flags.turnStrikes = (this.flags.turnStrikes || 0) + 1; // (after the strike: the Abacus, the Rook, the Hourglass read them)
+    this.flags.strikes = (this.flags.strikes || 0) + 1; this.flags.turnStrikes = (this.flags.turnStrikes || 0) + 1; this.flags.lastHand = mv.hand || null; // (after the strike: the Abacus, the Rook, the Hourglass read them)
     if (!this.over || this.phase === 'won') await this.charmEvent('strike', plan, target);
     if (a.chainWet) for (const t of this.alive()) if (!targets.includes(t) && t.st.wet) { await this.fx.chain?.(t); await this.strike(mv, t, 1, opts); } // Spark + Water
     if (a.shove) for (const t of targets) if (t.alive) this.addSt(t, 'shoved', a.shove);

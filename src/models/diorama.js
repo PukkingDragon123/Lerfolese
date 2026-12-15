@@ -44,7 +44,7 @@ export function pixTex(w, h, fn, { repeat = [1, 1], srgb = true, mip = true } = 
 const ramp = (hexes) => hexes.map(rgb);
 const pick = (R, v) => R[clamp(Math.floor(v * R.length), 0, R.length - 1)];
 const TEXC = new Map(); const once = (k, f) => (TEXC.has(k) ? TEXC.get(k) : (TEXC.set(k, f()), TEXC.get(k)));
-const AREA_TITLE = { wilderness: 'I · The Opening · The Mythical Wilderness', highlands: 'II · The Middlegame · The Highlands of Delphi', olympus: 'III · The Endgame · The Slopes of Olympus', board: 'Checkmate · The Board Above Olympus' };
+const AREA_TITLE = { wilderness: 'I · The Opening · The Mythical Wilderness', himmapan: 'II · The Temple Gate · The Himmapan Forest', highlands: 'III · The Middlegame · The Highlands of Delphi', olympus: 'IV · The Endgame · The Slopes of Olympus', board: 'Checkmate · The Board Above Olympus' };
 export const TX = {
   checker: () => once('checker', () => { const n = makeNoise(77); const IV = ramp(['#9a8c76', '#bcae94', '#d6caae', '#e8dcc4']), EB = ramp(['#141018', '#1e1a24', '#2a2432', '#3a3244']), GD = ramp(['#8a5a1e', '#c8963a']);
     return pixTex(96, 96, (x, y) => { const sq = (Math.floor(x / 48) + Math.floor(y / 48)) % 2; const v = n(x * 0.09 + sq * 9, y * 0.09) * 0.7 + n(x * 0.3, y * 0.3) * 0.3; const w = Math.abs(Math.sin(x * 0.11 + y * 0.07 + v * 6)); const edge = x % 48 === 0 || y % 48 === 0;

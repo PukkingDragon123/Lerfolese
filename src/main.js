@@ -58,6 +58,7 @@ class Game {
     this.run = newRun(Number(new URLSearchParams(location.search).get('seed')) || 1234);
     const q = new URLSearchParams(location.search); if (q.get('deck')) this.run.deck = q.get('deck').split(',').map((id) => ({ uid: 'd' + Math.random(), id, type: 'basic', up: 0 })); if (q.get('items')) this.run.items.push(...q.get('items').split(',')); // debug: ?items=statues,tyche
     if (kind === 'boss') kind = 'guardian';
+    if (q.get('act')) { const area = Object.keys(AREAS).find((k) => AREAS[k].act === Number(q.get('act'))); if (area) { this.run.area = area; this.run.act = AREAS[area].act; this.run.floor = AREAS[area].floor0 + (kind === 'guardian' ? AREAS[area].rows - 1 : 3); } } // debug: ?battle=naga&act=2 (that act's floors)
     const bs = new BattleScene(this); this.scene = bs;
     const res = await bs.run(this.run, { enemies, kind, noCine: !!q.get('nocine') }); // (&nocine=1: no chess cinematic)
     console.info('battle result', res);

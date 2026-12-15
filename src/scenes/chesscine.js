@@ -17,6 +17,7 @@ import { cineText } from '../ui3d/cinetext.js';
 import { fsay, fnarrate, fstop, registerVoice } from '../story/floattext.js';
 import { audio } from '../core/audio.js';
 import { createCreature } from '../models/creatures.js';
+import { ensureThai } from '../models/beasts/thai.js';
 import { heroMini } from '../models/minis.js';
 import { chessPiece, pieceBase } from '../models/beasts/chess.js';
 import { spaceBackdrop } from '../gfx/spacebg.js';
@@ -32,18 +33,21 @@ const hex = K.hex;
 registerVoice('grandmaster', { g: 'm', lang: 'en-GB', pitch: 0.32, rate: 0.72, echo: true, prefer: [/Daniel/, /George/, /Arthur/, /Ralph/, /UK English Male/] }, { name: 'Pessokrator', color: '#f0e2c0', style: 'pale', font: 'head' });
 
 // ================================================================ THE STORY
-export const PIECE_OF = { black_pawn: 'pawn', black_knight: 'knight', oracle_bishop: 'bishop', rook_titan: 'rook', black_queen: 'queen', pessokrator: 'king' };
+export const PIECE_OF = { black_pawn: 'pawn', yak_rook: 'trook', black_knight: 'knight', oracle_bishop: 'bishop', rook_titan: 'rook', black_queen: 'queen', pessokrator: 'king' };
 export const STORY = {
   pawn: { act: 'Act I', title: 'The Opening', place: 'The Mythical Wilderness', move: [['e7', 'e6', 'e5']], from: 'e7', isaac: ['e2', 'e4'],
     before: ['Olympus was never a mountain. It was a board, and its master was Pessokrator, the Grandmaster, who plays chess with mortal lives.', 'Every god a piece. Every hero a pawn. And then one white pawn began to move itself.'],
     god: 'Pawns first. They are cheap, little one. So are you.', after: 'You captured my pawns. How unusual. Pawns do not usually capture anything.', afterN: 'Three black pawns lay on their sides. The white pawn stepped forward two squares.' },
-  knight: { act: 'Act II', title: 'The Middlegame', place: 'The Highlands of Delphi', move: [['g8', 'g7', 'g6', 'f6']], from: 'g8', isaac: ['e4', 'e5'],
+  trook: { act: 'Act II', title: 'The Temple Gate', place: 'The Himmapan Forest', move: [['a8', 'a7', 'a6', 'a5']], from: 'a8', isaac: ['e4', 'e4'],
+    before: ['Beyond the rim of the world lies the Himmapan, a forest of gilded beasts that no map has ever held.', 'There the Grandmaster keeps his queen-side Rook: Yak Prang, the giant who guards the temple gate.'],
+    god: 'Rook to a5. A gate does not move, little one. It waits for you to come to it.', after: 'My gatekeeper kneels. Very well. Let the minor pieces teach you about angles.', afterN: 'The giant knelt, and the temple gate swung open on the lotus dark. The white pawn held its square.' },
+  knight: { act: 'Act III', title: 'The Middlegame', place: 'The Highlands of Delphi', move: [['g8', 'g7', 'g6', 'f6']], from: 'g8', isaac: ['e4', 'e5'],
     before: ['The Grandmaster stopped smiling, and reached for a minor piece.', 'Hippolochos, the Black Knight, who has never in his life ridden straight.'],
     god: 'Knight to f6. Two forward, one aside. You will never see him coming.', after: 'A minor piece. I have others. I have only ever needed others.', afterN: 'The Knight was set beside the board. The pawn crossed into the middle of the game.' },
-  bishop: { act: 'Act II', title: 'The Middlegame', place: 'The Highlands of Delphi', move: [['c8', 'd7', 'e6', 'f5', 'g4']], from: 'c8', isaac: ['e4', 'e5'],
+  bishop: { act: 'Act III', title: 'The Middlegame', place: 'The Highlands of Delphi', move: [['c8', 'd7', 'e6', 'f5', 'g4']], from: 'c8', isaac: ['e4', 'e5'],
     before: ['The Grandmaster stopped smiling, and reached for a minor piece.', 'The Hierophant of Delphi, who sees the future and walks only the diagonals.'],
     god: 'Bishop to g4, along the long diagonal. The oracle has already seen you fall.', after: 'The oracle was wrong. That has not happened before. I find I do not like it.', afterN: 'The Bishop was set beside the board. The pawn crossed into the middle of the game.' },
-  rook: { act: 'Act III', title: 'The Endgame', place: 'The Slopes of Olympus', move: [['h8', 'h7', 'h6', 'h5', 'h4', 'h3']], from: 'h8', isaac: ['e5', 'e6'],
+  rook: { act: 'Act IV', title: 'The Endgame', place: 'The Slopes of Olympus', move: [['h8', 'h7', 'h6', 'h5', 'h4', 'h3']], from: 'h8', isaac: ['e5', 'e6'],
     before: ['Few pieces were left, and the board grew quiet.', 'So the Grandmaster sent his Rook: Pyrgos, the Walking Bastion, the corner of the world.'],
     god: 'Rook to h3. The castle walks. Nothing passes a castle.', after: 'The corner of my board has fallen. Come, then. My Queen is waiting for you.', afterN: 'Stone by stone the bastion fell. The white pawn stood at the gates of Olympus.' },
   queen: { act: 'Finale', title: 'Checkmate', place: 'The Board Above Olympus', move: [['d8', 'd7']], from: 'd8', isaac: ['e6', 'd7'],
@@ -55,7 +59,7 @@ export const STORY = {
 };
 // the black army at each act (squares cleared by earlier captures); the boss stands on `from`
 const BLACK = { a8: 'rook', b8: 'knight', c8: 'bishop', d8: 'queen', e8: 'king', f8: 'bishop', g8: 'knight', h8: 'rook' }; for (const f of 'abcdefgh') BLACK[f + '7'] = 'pawn';
-const GONE = { pawn: [], knight: ['d7', 'e7', 'f7'], bishop: ['d7', 'e7', 'f7'], rook: ['d7', 'e7', 'f7', 'h7'], queen: ['d7', 'e7', 'f7', 'h7', 'h8'], king: ['d7', 'e7', 'f7', 'h7', 'h8', 'd8'] };
+const GONE = { pawn: [], trook: ['a7', 'd7', 'e7', 'f7'], knight: ['a7', 'a8', 'd7', 'e7', 'f7'], bishop: ['a7', 'a8', 'd7', 'e7', 'f7'], rook: ['a7', 'a8', 'd7', 'e7', 'f7', 'h7'], queen: ['a7', 'a8', 'd7', 'e7', 'f7', 'h7', 'h8'], king: ['a7', 'a8', 'd7', 'e7', 'f7', 'h7', 'h8', 'd8'] }; // (the a-pawn stepped aside for the queen-side Rook in Act II)
 const SQ = (s) => [s.charCodeAt(0) - 97, +s[1]]; // 'e4' -> [4, 4]
 export const squareXZ = (s) => { const [f, r] = SQ(s); return V(f - 3.5, 0, 4.5 - r); };
 
@@ -231,8 +235,9 @@ const pieceAfterRun = (run) => { const g = run?.map?.nodes?.guardian; const id =
 /** after an act's boss (or the Queen): the fallen piece is taken; the white pawn advances; the god's line; the next act's card */
 export async function playActBeat(game, run, piece = null) {
   piece ||= pieceAfterRun(run); if (piece === 'minor') piece = 'knight'; if (piece === 'knight' || piece === 'bishop') (run.flags ||= {}).minor = piece;
+  await ensureThai(Object.keys(PIECE_OF).filter((k) => PIECE_OF[k] === piece)).catch(() => null); // the Himmapan statuette loads its glb first
   let S; await game.swap(async () => { S = new ChessCineScene(game); game.scene = S; S.build(piece, run, 'after'); }, { style: 'galaxy' });
-  const B = S.B, st = STORY[piece], E = S.engine; const nextPiece = { pawn: 'knight', knight: 'rook', bishop: 'rook', rook: 'queen' }[piece]; const nx = STORY[nextPiece]; // (after the Queen: no card, the King is next on the same board)
+  const B = S.B, st = STORY[piece], E = S.engine; const nextPiece = { pawn: 'trook', trook: 'knight', knight: 'rook', bishop: 'rook', rook: 'queen' }[piece]; const nx = STORY[nextPiece]; // (after the Queen: no card, the King is next on the same board)
   const D = (S.D = new Director(E, S.input)); window.__storyBand = true; const tmp = V(), pos = V(), look = V();
   const fallen = st.move[0].at(-1), lie = B.boss; const side = V(5.2 + (B.captured.length % 2) * 0.7, 0.25, -3.4 + B.captured.length * 0.9); const lieFrom = lie.position.clone();
   const isA = squareXZ(st.isaac[0]), isB = squareXZ(st.isaac[1]); const tt = nx ? title3D(B, nx) : null;
@@ -295,7 +300,7 @@ export async function playFinale(game, run) {
 
 // ================================================================ debug: a run already at a piece's act (main.js ?chess=)
 export function debugRunAt(run, piece) {
-  const area = { pawn: 'wilderness', knight: 'highlands', bishop: 'highlands', rook: 'olympus', queen: 'board', king: 'board' }[piece] || 'wilderness';
+  const area = { pawn: 'wilderness', trook: 'himmapan', knight: 'highlands', bishop: 'highlands', rook: 'olympus', queen: 'board', king: 'board' }[piece] || 'wilderness';
   run.area = area; run.act = AREAS[area].act; run.pos = null; run.path = [];
   run.map = genMap(new RNG((hashString(String(run.seed) + ':' + area) ^ 0x2545f491) >>> 0), area); for (const n of Object.values(run.map.nodes)) nodeEncounter(run, n);
   const id = Object.keys(PIECE_OF).find((k) => PIECE_OF[k] === piece); const g = run.map.nodes.guardian;

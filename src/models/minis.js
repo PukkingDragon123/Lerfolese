@@ -16,10 +16,11 @@ import { nodeEncounter } from '../game/run.js';
 import { TX, toonM, bevelBox, addMesh as M, pixTex, hash, propMats } from './diorama.js';
 import { makeNoise } from '../gfx/pixel.js';
 import { prop } from './lowprops.js';
+import { ensureThai } from './beasts/thai.js'; // the Himmapan figurines need their glb loaded first
 import { chessPiece, marbleTileMat } from './beasts/chess.js'; // story agent: the boss node is a great chessman
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { AREAS } from '../game/run.js';
-const PIECE_ID = { black_pawn: 'pawn', black_knight: 'knight', oracle_bishop: 'bishop', rook_titan: 'rook', black_queen: 'queen', pessokrator: 'king' };
+const PIECE_ID = { black_pawn: 'pawn', yak_rook: 'rook', black_knight: 'knight', oracle_bishop: 'bishop', rook_titan: 'rook', black_queen: 'queen', pessokrator: 'king' };
 function bossPieceOf(nd, run) { const e = nodeEncounter(run, nd); for (const id of e?.enemies || []) if (PIECE_ID[id]) return PIECE_ID[id]; const p = AREAS[run?.area]?.piece; return p === 'minor' ? 'knight' : p || 'king'; }
 
 const V3 = THREE.Vector3; const TAU = Math.PI * 2;
@@ -64,7 +65,7 @@ const idle = () => new Promise((r) => setTimeout(r, 24));
 /** baked figurine poses for a creature id: { guard, wind, strike, height } (built one at a time, cached for the session) */
 export function figureFor(id) {
   if (BANK.has(id)) return BANK.get(id);
-  const p = (chain = chain.then(idle).then(() => {
+  const p = (chain = chain.then(idle).then(() => ensureThai([id])).then(() => {
     let A; try { A = assemble(id, 3); } catch (e) { console.warn('figurine', id, e); return null; }
     const dt = 1 / 60; for (let i = 0; i < 40; i++) A.step(dt); const guard = bake(A.P);
     const it = Math.max(0.2, A.apis[0].impactTime || 0.3); for (const a of A.apis) a.act?.('attack'); let t = 0;

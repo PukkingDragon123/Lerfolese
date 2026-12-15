@@ -16,7 +16,7 @@ import { reachable, AREAS, nodeEncounter } from '../game/run.js';
 import { ENEMIES } from '../game/data/enemies.js';
 // (story agent) the boss of each act is one of the Grandmaster's pieces: its name and its chess move on the hover plate
 function bossInfo(run, nd) { const e = nodeEncounter(run, nd); const d = ENEMIES[(e?.enemies || []).find((id) => ENEMIES[id]?.chess && !ENEMIES[id].minion)];
-  const MOVE = { pawn: 'Three black pawns, shields locked. They promote on the 8th rank.', knight: 'The Black Knight never rides straight: L-leaps over your Block.', bishop: 'The Bishop of Delphi walks the diagonals: his rays turn cards to stone.', rook: 'The Walking Bastion: walls that keep their Block, straight charges.', queen: 'The Black Queen moves as every piece moves.', king: 'The Grandmaster himself. Break his CHECK, or be mated.' };
+  const MOVE = { pawn: 'Three black pawns, shields locked. They promote on the 8th rank.', knight: 'The Black Knight never rides straight: L-leaps over your Block.', bishop: 'The Bishop of Delphi walks the diagonals: his rays turn cards to stone.', rook: 'The Walking Bastion: walls that keep their Block, straight charges.', trook: 'The Temple Gate: the same hand twice running scores x0.5; his gate keeps its Block.', queen: 'The Black Queen moves as every piece moves.', king: 'The Grandmaster himself. Break his CHECK, or be mated.' };
   return d ? [d.chess === 'pawn' ? 'THE BLACK PHALANX' : d.name.toUpperCase(), MOVE[d.chess] || d.title] : NODE_INFO.guardian; }
 import { ItemToken } from './reward.js';
 import { tweens, Spring } from '../core/tween.js';

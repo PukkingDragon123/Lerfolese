@@ -29,12 +29,12 @@ export const MOVES = {
   cyclops: ['club'], chimera: ['bite', 'spit'], talos: ['club'], frog_wizard: ['spit'], bookworm_queen: ['bite'], bookworm: ['bite'], sphinx: ['claw', 'bite'],
   eagle: ['claw', 'gust'], raccoon: ['claw', 'bite'], karkinos: ['claw'], boar: ['charge', 'bite'], stymphalian: ['gust', 'claw'], salamander: ['spit', 'bite'],
   ice_nymph: ['spit', 'claw'], siren: ['claw', 'spit'], teumessian_fox: ['bite'], empusa: ['claw', 'bite'], automaton: ['club'], magnet_golem: ['club'],
-  bronze_bull: ['charge', 'rear'], ladon: ['bite'], black_pawn: ['stab'], pawn_guard: ['stab'], board_pawn: ['stab'], black_knight: ['rear', 'stab'],
+  bronze_bull: ['charge', 'rear'], ladon: ['bite'], naga: ['bite'], yaksha: ['club', 'stomp'], yak_rook: ['club', 'stomp'], kinnaree: ['gust', 'claw'], singha: ['claw', 'bite'], gate_singha: ['claw', 'bite'], garuda: ['claw', 'gust'], black_pawn: ['stab'], pawn_guard: ['stab'], board_pawn: ['stab'], black_knight: ['rear', 'stab'],
   board_knight: ['stab'], oracle_bishop: ['spit', 'club'], board_bishop: ['spit'], rook_titan: ['club'], black_queen: ['claw', 'bite'], pessokrator: ['club', 'claw'],
 };
 const SPIT = { salamander: 'fire', chimera: 'fire', ice_nymph: 'ice', frog_wizard: 'venom', siren: 'water', oracle_bishop: 'light', board_bishop: 'light' };
 // reach beyond the body (m, before size scaling) and how far the final lunge travels
-const REACH = { bite: 0.15, claw: 0.3, club: 0.45, stab: 0.6, kick: 0.3, rear: 0.3, charge: -0.2 };
+const REACH = { bite: 0.15, claw: 0.3, club: 0.45, stab: 0.6, kick: 0.3, rear: 0.3, stomp: 0.35, charge: -0.2 };
 
 // ---------------------------------------------------------------- bones by role (Limbo base names, then the beasts kit)
 const NAMES = {
@@ -46,7 +46,7 @@ const NAMES = {
 export function boneRoles(flex) {
   const by = new Map(); for (const B of flex?.bones || []) if (!by.has(B.name)) by.set(B.name, B.b);
   const R = {}; for (const [role, list] of Object.entries(NAMES)) { const n = list.find((x) => by.has(x)); if (n) R[role] = n; }
-  R.tail = [...by.keys()].filter((n) => /^tail\d*$/.test(n)).sort(); R.limbo = !!(R.thighL && R.uarmR && by.get('thighL')?.userData?.rigBone && !by.get('thighL').isBone);
+  R.tail = [...by.keys()].filter((n) => /^tail\d*$/.test(n)).sort(); R.limbo = !!(R.thighL && R.uarmR && ((by.get('thighL')?.userData?.rigBone && !by.get('thighL').isBone) || by.get('thighL')?.userData?.humanGait)); // (the Himmapan's Blender humanoids opt in: models/beasts/thai.js)
   R.quad = !!(R.fLegR && R.hLegR); R.headObj = R.head ? by.get(R.head) : null; return R;
 }
 
@@ -109,7 +109,8 @@ export class Performer {
   /** a blow landed: dust and weight at the feet, a bite's spray, a club's slam */
   impactFx(style, D, big) {
     const F = this.S.fx3d, h = this.h; const feet = this.root.position.clone(); feet.y = 0.05;
-    F?.dust(feet.clone().addScaledVector(D, 0.3), big ? 10 : 5); this.S.engine?.shake?.(Math.min(0.35, 0.06 + h * 0.05) * (style === 'club' || style === 'rear' ? 1.5 : 1));
+    F?.dust(feet.clone().addScaledVector(D, 0.3), big ? 10 : 5); this.S.engine?.shake?.(Math.min(0.35, 0.06 + h * 0.05) * (style === 'club' || style === 'rear' || style === 'stomp' ? 1.5 : 1));
+    if (style === 'stomp') { F?.shockwave?.(feet.clone().addScaledVector(D, 0.45), 0.7 + h * 0.2, { dust: true }); F?.dust(feet.clone().addScaledVector(D, 0.5), 12); audio.play('hoof_stomp', { vol: 0.6, rate: 0.6, minGap: 0.1 }); }
     if (style === 'club' || style === 'rear') F?.shockwave?.(feet.clone().addScaledVector(D, 0.9 + 0.2 * h), 0.5 + h * 0.18, { dust: true });
     if (style === 'bite') audio.play('apple_crunch', { vol: 0.35, rate: 0.6, minGap: 0.1 });
   }
@@ -216,6 +217,7 @@ export class Performer {
     if (st === 'rear') { if (R.quad) { F.pitch += -0.5 * a + 0.08 * s; add(R.fLegL, -1.3 * a + 0.2 * s); add(R.fLegR, -1.0 * a + 0.4 * s); add(R.fKneeL, 1.2 * a); add(R.fKneeR, 1.1 * a); add(R.hKneeL, 0.3 * a); add(R.hKneeR, 0.3 * a); }
       if (R.uarmR) { add(R.uarmR, -2.4 * a - 1.0 * s); add(R.farmR, -0.4 * a); } }
     if (st === 'charge') { add(R.neck, 0.35 * (w + s)); add(R.head, 0.25 * (w + s)); }
+    if (st === 'stomp' && R.thighR) { add(R.thighR, -1.25 * a + 0.1 * s); add(R.shinR, 1.35 * a - 0.05 * s); add(R.footR, 0.35 * a); add(R.spine, -0.12 * a + 0.22 * s, 0, 0.12 * a); add(R.chest, -0.1 * a + 0.2 * s); add(R.thighL, 0.15 * a - 0.3 * s); add(R.shinL, 0.25 * a + 0.5 * s); add(R.uarmL, -0.3 * a, 0, 0.7 * a + 0.3 * s); add(R.uarmR, -0.2 * a, 0, -0.6 * a - 0.3 * s); add(R.head, 0.15 * s); } // a giant's stamp: the knee comes up, the whole weight comes down
     if (st === 'spit' || st === 'gust') { add(R.neck, -0.3 * a + 0.35 * s); add(R.head, -0.2 * a + 0.15 * s);
       if (st === 'gust' && R.uarmR) { add(R.uarmL, -0.6 * a, 0, 1.5 * a + 0.2 * s); add(R.uarmR, -0.6 * a, 0, -1.5 * a - 0.2 * s); add(R.farmL, -0.3 * a); add(R.farmR, -0.3 * a); }
       if (st === 'spit' && R.uarmR) { add(R.uarmL, -0.8 * a - 1.2 * s, 0, 0.6 * a); add(R.uarmR, -0.8 * a - 1.2 * s, 0, -0.6 * a); } }

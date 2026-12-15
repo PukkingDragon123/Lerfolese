@@ -27,10 +27,11 @@ export function mkMove(ids, name) { const comps = ids.map((id) => ({ id, up: 0 }
 // (the Rook), and the finale THE BOARD ABOVE OLYMPUS: a short fixed road to the Queen, then to the King himself.
 // floor0: added to a node's row for the foes' floor scaling (the acts climb); rows: node rows + the boss.
 export const AREAS = {
-  wilderness: { name: 'Mythical Wilderness', act: 1, chapter: 'The Opening', rows: 11, floor0: 0, enc: ENCOUNTERS.wilderness, next: 'highlands', piece: 'pawn' },
-  highlands: { name: 'Highlands of Delphi', act: 2, chapter: 'The Middlegame', rows: 10, floor0: 5, enc: ENCOUNTERS.highlands, next: 'olympus', piece: 'minor' },
-  olympus: { name: 'Slopes of Olympus', act: 3, chapter: 'The Endgame', rows: 10, floor0: 9, enc: ENCOUNTERS.olympus, next: 'board', piece: 'rook' },
-  board: { name: 'The Board Above Olympus', act: 4, chapter: 'Checkmate', rows: 4, floor0: 12, enc: ENCOUNTERS.board, next: null, piece: 'king', fixed: true },
+  wilderness: { name: 'Mythical Wilderness', act: 1, chapter: 'The Opening', rows: 11, floor0: 0, enc: ENCOUNTERS.wilderness, next: 'himmapan', piece: 'pawn' },
+  himmapan: { name: 'The Himmapan Forest', act: 2, chapter: 'The Temple Gate', rows: 10, floor0: 5, enc: ENCOUNTERS.himmapan, next: 'highlands', piece: 'trook' }, // Act II: the Thai temple bestiary (data/enemies.js)
+  highlands: { name: 'Highlands of Delphi', act: 3, chapter: 'The Middlegame', rows: 10, floor0: 7, enc: ENCOUNTERS.highlands, next: 'olympus', piece: 'minor' },
+  olympus: { name: 'Slopes of Olympus', act: 4, chapter: 'The Endgame', rows: 10, floor0: 10, enc: ENCOUNTERS.olympus, next: 'board', piece: 'rook' },
+  board: { name: 'The Board Above Olympus', act: 5, chapter: 'Checkmate', rows: 4, floor0: 12, enc: ENCOUNTERS.board, next: null, piece: 'king', fixed: true },
 };
 export const actOf = (run) => AREAS[run?.area || 'wilderness'] || AREAS.wilderness;
 /** a node's floor for the difficulty scaling (the act's offset + its row) */

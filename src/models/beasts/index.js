@@ -14,6 +14,7 @@ import { createRaccoon, warmRaccoon } from './raccoon.js';
 import { BESTIARY_IDS, createBestiary, warmBestiary } from './bestiary.js'; // the experimental bestiary (beasts)
 import { NYMPH_IDS, createNymph, warmNymphs } from './nymphs.js'; // the experimental bestiary (humanoids on the Limbo base)
 import { CHESS_MODEL_IDS, createChessPiece, warmChessPiece } from './chess.js'; // the Grandmaster's pieces (story agent)
+import { THAI_IDS, createThai, ensureThai } from './thai.js'; // Act II, the Himmapan: Blender-built glb creatures (tools/blender)
 
 const BUILD = {
   minotaur: (s) => createMinotaur(s, false),
@@ -33,6 +34,7 @@ const BUILD = {
 for (const id of BESTIARY_IDS) BUILD[id] = (s) => createBestiary(id, s);
 for (const id of NYMPH_IDS) BUILD[id] = (s) => createNymph(id, s);
 for (const id of CHESS_MODEL_IDS) BUILD[id] = (s) => createChessPiece(id, s);
+for (const id of THAI_IDS) BUILD[id] = (s) => createThai(id, s);
 for (const [id, m] of Object.entries({ board_knight: 'black_knight', board_bishop: 'oracle_bishop', board_pawn: 'black_pawn', pawn_guard: 'black_pawn' })) BUILD[id] = (s) => createChessPiece(m, s); // the Grandmaster's lesser pieces wear the same bodies
 export const isBeast = (id) => id in BUILD;
 export function createBeast(id, seed = 1) {
@@ -44,5 +46,6 @@ const WARM = { cyclops: warmCyclops, talos: warmTalos, wolf: warmWolf, chimera: 
 for (const id of BESTIARY_IDS) WARM[id] = () => warmBestiary(id);
 for (const id of NYMPH_IDS) WARM[id] = () => warmNymphs(id);
 for (const id of CHESS_MODEL_IDS) WARM[id] = () => warmChessPiece(id);
+for (const id of THAI_IDS) WARM[id] = () => void ensureThai([id]);
 for (const [id, m] of Object.entries({ board_knight: 'black_knight', board_bishop: 'oracle_bishop', board_pawn: 'black_pawn', pawn_guard: 'black_pawn' })) WARM[id] = () => warmChessPiece(m);
 export function warmBeast(id) { if (id.startsWith('minotaur')) warmMinotaur(id === 'minotaur_king'); else if (id.startsWith('hydra')) warmHydra(id === 'hydra_elder'); else WARM[id]?.(); }

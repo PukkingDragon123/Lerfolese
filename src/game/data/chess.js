@@ -102,6 +102,28 @@ export const CHESS = {
     async act(B, e, it) { e.castled = true; e.block += B.ward(e, it.block); await B.fx.chessMove?.(e, 'castle'); await spawnPieces(B, e, ['pawn_guard', 'pawn_guard']); await B.fx.bark?.(e, 'CASTLING.'); B.learn(e, 'castle'); },
     sweep: true,
   },
+  // ================================================================ ACT II: THE QUEEN-SIDE ROOK, A TEMPLE YAKSHA
+  yak_rook: {
+    rule: 'gate', name: 'Yak Prang', title: 'The Black Rook of the Temple Gate', hp: [204, 210], model: 'yak_rook', scale: 0.95, guardian: true, boss: true, chess: 'trook', keepBlock: true, loot: { items: ['aegis', 'prism'], gold: [40, 50] },
+    weakness: 'THE TEMPLE GATE: strike with the same hand twice running and it scores ×0.5. His gate KEEPS its Block. He charges straight down the file; a Boulder stops him (stunned, 15). Sound rings his bronze ×1.5; the lacquer shrugs off Heat ×0.75.',
+    resist: [{ tag: 'sound', mul: 1.5, text: 'Sound rings his bronze ×1.5' }, { tag: 'heavy', mul: 1.25, text: 'Mass batters the gate ×1.25' }, { tag: 'hot', mul: 0.75, text: 'Lacquer shrugs off Heat ×0.75' }],
+    barks: { start: ['*a black-and-gold giant steps off his plinth, tower-crown scraping the sky*', 'I AM THE GATE OF THE CORNER. NOTHING PASSES TWICE THE SAME WAY.', '*mirror tiles flash down his armour*'], hurt: ['*lacquer cracks*', '*a tusk rings like a bell*'], die: ['*the giant kneels, and the gate falls open*', 'THE CORNER... IS... OPEN...'], special: ['*the stone lions at his feet open their eyes*', 'CLOSE THE GATE.'] },
+    ai(e) {
+      if (!e.awoken && e.hp <= e.maxHp / 2) return { kind: 'special', id: 'lions', custom: true, icon: 'up', label: 'WAKE THE GATE LIONS: two Singha (Block 18)', block: 18 };
+      const t = e.turn % 4, k = Math.floor(e.turn / 4);
+      if (t === 0) return { kind: 'block', id: 'gate', icon: 'shield', label: 'Close the Temple Gate: Block 22 (it stays), discards -1', deck: { discards: 1 }, block: 22 };
+      if (t === 1) return A(6, 3, { label: 'Krabong Flurry' });
+      if (t === 2) return A(24 + k * 4, 1, { id: 'charge', charge: true, label: 'DOWN THE FILE: a straight charge', icon: 'skull' });
+      return { kind: 'debuff', id: 'quake', icon: 'eye', label: 'Temple Quake: Doubt ×2 and a Discord', dmg: 9, status: { weak: 1 }, deck: { add: 'doubt', n: 2, to: 'draw', curse: 'discord' } };
+    },
+    async act(B, e, it) { e.awoken = true; e.block += B.ward(e, it.block); await B.fx.chessMove?.(e, 'castle'); await spawnPieces(B, e, ['gate_singha', 'gate_singha']); await B.fx.bark?.(e, 'WAKE.'); B.learn(e, 'lions'); },
+    sweep: true,
+  },
+  gate_singha: {
+    name: 'Gate Singha', title: 'Woken from the Plinth', hp: [28, 30], model: 'gate_singha', scale: 0.85, minion: true, guardian: true,
+    barks: { start: [], hurt: ['*a stone snarl*'], die: ['*it turns back to stone*'], special: [] },
+    ai(e) { return e.turn % 2 ? { kind: 'block', id: 'wall', icon: 'shield', label: 'Guard the Gate', block: 8 } : A(7, 1, { label: 'Stone Claws' }); },
+  },
   pawn_guard: {
     name: 'Pawn of the Walls', title: 'Castled In', hp: [28, 30], model: 'black_pawn', scale: 0.95, minion: true, guardian: true, pawn: true,
     barks: { start: [], hurt: ['*clang*'], die: ['*it tips over*'], special: [] },

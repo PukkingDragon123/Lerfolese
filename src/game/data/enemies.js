@@ -334,6 +334,76 @@ Object.assign(ENEMIES, {
     ai(e) { const t = rot(e, 4); const k = Math.floor(e.turn / 4); if (t === 0) return A(5, 2, { id: 'coil', label: 'Tighten the Coils', block: 18, str: 2 }); if (t === 1) return { kind: 'debuff', id: 'hiss', icon: 'eye', label: 'Hundred-Voiced Hiss', dmg: 8, status: { weak: 2, vulnerable: 1 } }; if (t === 2) return A(6, 3, { label: 'Venom Fangs', venom: 2 }); return A(24 + k * 4, 1, { label: 'CONSTRICT', icon: 'skull' }); },
   },
 });
+// ================================================================ ACT II: THE HIMMAPAN, the forest beyond the world's rim
+// Creatures of Thai temple lore (original designs; models: tools/blender, models/beasts/thai.js). Harder than the Wilds:
+// each one fouls your DECK in its own way, telegraphed (the coils bind Matter, the stomp shakes your hand, the gust
+// steals a discard, the swan-dance locks a charm, the roar fills your draws with Doubt, the king of birds carries cards off).
+const himmapan = (e, n) => e.turn % n;
+Object.assign(ENEMIES, {
+  naga: {
+    name: 'Naga', title: 'Five Hoods of the Temple Stair', hp: [40, 44], model: 'naga', scale: 1.0, loot: { items: ['fang'], chance: 0.25 },
+    weakness: 'Coils of the River: its coils bind your MATTER cards (they score nothing next turn). Heat dries its scales ×1.5; Water only refreshes it ×0.5.',
+    resist: [{ tag: 'hot', mul: 1.5, text: 'Heat dries its scales ×1.5' }, { tag: 'wet', mul: 0.5, text: 'Water refreshes it ×0.5' }],
+    barks: { start: ['*five hoods open, one after another*', '*a hiss like rain on the river*', 'You climb MY stair, little scholar.'], hurt: ['*five heads shriek*', 'HSSSS!'], die: ['*the coils slacken, gold scales dulling*', 'The river... will remember...'], special: ['*the coils tighten round your thoughts*', '*it tastes the air with five tongues*'] },
+    ai(e) {
+      const t = himmapan(e, 4);
+      if (t === 0) return A(5, 2, { label: 'Five-Headed Strike', venom: 1 });
+      if (t === 1) return { kind: 'block', id: 'coil', icon: 'shield', label: 'Coils of the River: your Matter is bound', deck: { debuff: { kind: 'matter', turns: 1 } }, block: 10 };
+      if (t === 2) return A(12, 1, { label: 'The Rain-Bringer Bites', status: { weak: 1 } });
+      return { kind: 'buff', id: 'snort', icon: 'up', label: 'Raise the Hoods', str: 2, deck: { add: 'doubt', n: 1, to: 'draw' } };
+    },
+  },
+  yaksha: {
+    name: 'Yaksha', title: 'Giant at the Temple Gate', hp: [46, 50], model: 'yaksha', scale: 0.8, loot: { items: ['lever'], chance: 0.2 },
+    weakness: 'Temple Stomp shakes your grip: one card fewer in your next hand. Sound rings his bronze ×1.5; his lacquered hide shrugs off Heat ×0.75.',
+    resist: [{ tag: 'sound', mul: 1.5, text: 'Sound rings his bronze ×1.5' }, { tag: 'hot', mul: 0.75, text: 'Lacquer shrugs off Heat ×0.75' }],
+    barks: { start: ['*the giant shoulders his club and grins with both tusks*', 'NO ONE PASSES THE GATE.', '*mirror-glass glitters on his armour*'], hurt: ['*a tusk chips*', 'HRAAH!'], die: ['*he falls like a toppled temple door*', 'The gate... is... open...'], special: ['*the ground jumps under his foot*', 'STAND. AND. WAIT.'] },
+    ai(e) {
+      const t = himmapan(e, 3);
+      if (t === 0) return A(16, 1, { label: 'Krabong Swing' });
+      if (t === 1) return A(9, 1, { label: 'Temple Stomp: your next hand -1', deck: { hand: 1 }, block: 6 });
+      return { kind: 'block', id: 'gate', icon: 'shield', label: 'Stand the Gate', block: 12, str: 2, deck: { add: 'doubt', n: 1, to: 'draw' } };
+    },
+  },
+  kinnaree: {
+    name: 'Kinnaree', title: 'Swan-Maiden of the Lotus Lake', hp: [34, 38], model: 'kinnaree', scale: 1.0, loot: { items: ['wings', 'thread'], chance: 0.3 },
+    weakness: 'Her Wing Gust blows away one of your discards; her dance locks a charm. Sound breaks her rhythm ×1.5; Light only makes her shine ×0.75.',
+    resist: [{ tag: 'sound', mul: 1.5, text: 'Sound breaks her dance ×1.5' }, { tag: 'light', mul: 0.75, text: 'Light makes her shine ×0.75' }],
+    barks: { start: ['*she lands on one foot, wings spread like a fan*', 'Dance with me, or not at all.', '*bells chime on her ankles*'], hurt: ['*feathers scatter*', 'Ah!'], die: ['*she folds her wings, and is still*', 'The lake... is so far...'], special: ['*she turns, and the air turns with her*', 'Watch my feet. Only my feet.'] },
+    ai(e) {
+      const t = himmapan(e, 4);
+      if (t === 0) return A(4, 3, { label: 'Talon Pirouette', status: { frail: 1 } });
+      if (t === 1) return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Dance of the Swan: a charm is locked', evade: 1, deck: { lock: 1 } };
+      if (t === 2) return { kind: 'debuff', id: 'gust', icon: 'eye', label: 'Wing Gust: one discard fewer', dmg: 7, status: { weak: 1 }, deck: { discards: 1 } };
+      return A(11, 1, { label: 'Swan Dive' });
+    },
+  },
+  singha: {
+    name: 'Singha', title: 'Lion of the Temple Steps', hp: [40, 44], model: 'singha', scale: 0.95, loot: { items: ['fang'], chance: 0.25 },
+    weakness: "The Guardian's Roar fills your draw pile with Doubt. Falling weight pins him ×1.25; his gilt mane shrugs off Light ×0.75.",
+    resist: [{ tag: 'fall', mul: 1.25, text: 'Falling weight pins him ×1.25' }, { tag: 'light', mul: 0.75, text: 'Gilt shrugs off Light ×0.75' }],
+    barks: { start: ['*a stone lion shakes off its stillness*', '*ROAR*', '*gold leaf flakes from its mane as it stretches*'], hurt: ['*a cracked snarl*', 'GRRAH!'], die: ['*it settles back onto its plinth, stone again*', '*a last rumble*'], special: ['*the roar rattles your thoughts*', '*it crouches, tail lashing*'] },
+    ai(e) {
+      const t = himmapan(e, 3);
+      if (t === 0) return { kind: 'buff', id: 'snort', icon: 'up', label: "Guardian's Roar: Doubt in your draws", str: 2, deck: { add: 'doubt', n: 2, to: 'draw' } };
+      if (t === 1) return A(10, 1, { label: 'Pounce', status: { vulnerable: 1 } });
+      return A(4, 3, { label: 'Raking Claws' });
+    },
+  },
+  garuda: {
+    name: 'Garuda', title: 'King of Birds, Bane of Serpents', hp: [100, 108], model: 'garuda', scale: 1.05, elite: true, loot: { items: ['wings', 'prism'], gold: [30, 40] },
+    weakness: 'Seize & Carry Off takes the next cards you would draw for the rest of the fight. Flies: falling weight drags him down ×1.5. Born of the sun, he shrugs off Heat ×0.75.',
+    resist: [{ tag: 'fall', mul: 1.5, text: 'Dragged out of the sky ×1.5' }, { tag: 'hot', mul: 0.75, text: 'Sun-born: Heat ×0.75' }],
+    barks: { start: ['*a shadow crosses the sun, then the sun itself seems to stoop*', 'I HAVE EATEN NAGAS. YOU ARE SMALLER.', '*wings like temple roofs beat once*'], hurt: ['*gold feathers burst*', 'KRRAAH!'], die: ['*he tumbles out of the sky, wings folding*', 'The sun... sets...'], special: ['*he climbs into the glare*', 'MINE.'] },
+    ai(e) {
+      const t = himmapan(e, 4); const k = Math.floor(e.turn / 4);
+      if (t === 0) return A(5, 3, { label: 'Talon Rake' });
+      if (t === 1) return { kind: 'debuff', id: 'devour', icon: 'steal', label: 'Seize & Carry Off: 2 draws taken', dmg: 10, devour: 2 };
+      if (t === 2) return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Soar into the Sun: next hand -1', evade: 1, str: 4, deck: { hand: 1 } };
+      return A(22 + k * 3, 1, { label: 'Dive from the Sun', icon: 'skull' });
+    },
+  },
+});
 // map figurine / battle scale hints for the new bestiary live in models (FIG_SCALE, beasts/index.js)
 
 export const ENCOUNTERS = {
@@ -356,4 +426,11 @@ Object.assign(ENEMIES, CHESS);
   ENCOUNTERS.olympus = { easy: W.hard, hard: W.hard, elite: [...W.elite.slice(2), ...MID], guardian: [['rook_titan']], event: W.event };
   ENCOUNTERS.board = { easy: W.hard, hard: W.hard, elite: [['black_queen']], guardian: [['pessokrator', 'board_knight', 'board_bishop']], event: W.event, midboss: [['black_queen']] };
   for (const k of ['highlands', 'olympus']) ENCOUNTERS[k].midboss = MID;
+  // ACT II, THE HIMMAPAN: its own bestiary (pairs and trios on the hard rows), the Garuda as its elite, and the
+  // Grandmaster's queen-side Rook in the form of a temple Yaksha (data/chess.js) as its boss
+  ENCOUNTERS.himmapan = {
+    easy: [['naga'], ['yaksha'], ['kinnaree'], ['singha'], ['kinnaree', 'kinnaree']],
+    hard: [['naga', 'kinnaree'], ['yaksha', 'singha'], ['singha', 'singha'], ['naga', 'singha'], ['yaksha', 'kinnaree'], ['kinnaree', 'kinnaree', 'singha'], ['naga', 'naga']],
+    elite: [['garuda'], ['garuda'], ['naga', 'yaksha', 'naga']], guardian: [['yak_rook']], event: W.event,
+  };
 }

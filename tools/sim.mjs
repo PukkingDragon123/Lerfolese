@@ -5,7 +5,8 @@
 // reads the thought bubbles and BLOCKS what it can of the telegraphed damage first (Slay-the-Spire style), eats when
 // hurt, cycles with the draw / discard cards (Notebook, Hypothesis, Scratchpad, Recycle), uses the combinators
 // (Echo clones, Looking-Glass twins), and answers each fight's story dilemma at random (riddles 70% right).
-// Event bosses (the Sphinx, Prometheus' eagle) count as elites; guardians are the act bosses.
+// Event bosses (the Sphinx, Prometheus' eagle) count as elites; guardians are the act bosses. ACT II (the Himmapan) is
+// reported apart: normal2 / elite2 / guardian2 are its encounters met with the deck a run carries into Act II.
 // Card economy (build loop): the extra cards a deck has by each tier come from the card pick after each won fight (one
 // of three, at random here, sometimes skipped), Discoveries (first-time merges) and events; a few are upgraded (shop,
 // laboratory). APPLE HEAT: the player vents before it would overheat, keeps merges that would
@@ -33,7 +34,12 @@ const TIER = {
   normal: { floor: [0, 4], extra: [0, 4], arts: [0, 1], ups: [0, 0], shops: [0, 1], levels: [0, 0] },
   elite: { floor: [5, 8], extra: [4, 7], arts: [0, 1], ups: [0, 2], shops: [1, 3], levels: [0, 2] },
   guardian: { floor: [11, 12], extra: [7, 11], arts: [1, 2], ups: [1, 3], shops: [3, 5], levels: [2, 4] },
+  // ACT II (the Himmapan, floors 5-14): the deck that beat the Pawn, then growing through the act
+  normal2: { floor: [5, 9], extra: [8, 12], arts: [1, 2], ups: [1, 3], shops: [3, 5], levels: [2, 4] },
+  elite2: { floor: [9, 12], extra: [10, 14], arts: [1, 3], ups: [2, 4], shops: [4, 6], levels: [3, 5] },
+  guardian2: { floor: [14, 14], extra: [12, 16], arts: [2, 3], ups: [3, 5], shops: [5, 7], levels: [4, 6] },
 };
+const E2 = ENCOUNTERS.himmapan; const ACT2 = new Set((E2?.guardian || []).map((g) => g.join()));
 // the bot's taste in charms: ×mult and retriggers first, then +mult, then chips; downsides only when rare enough
 const charmValue = (id) => { const C = CHARMS[id]; const t = C.tags; return ({ common: 1, uncommon: 2, rare: 3, legendary: 4 })[C.rarity] + (t.includes('xmult') ? 3 : 0) + (t.includes('retrigger') ? 2 : 0) + (t.includes('mult') ? 1.5 : 0) + (t.includes('active') ? 1 : 0) - (t.includes('downside') ? 1.5 : 0) - (t.includes('gold') ? 1 : 0); };
 const charmUse = {}; const scoreByFloor = {}; let bestScore = 0; let deckFx = 0, statusDiscards = 0, activesUsed = 0; const ruleSeen = {};
@@ -41,12 +47,15 @@ const charmUse = {}; const scoreByFloor = {}; let bestScore = 0; let deckFx = 0,
 const BOSSES = []; for (const A of Object.values(ENCOUNTERS)) for (const g of [...(A.guardian || []), ...(A.midboss || [])]) if (!BOSSES.some((b) => b.join() === g.join())) BOSSES.push(g);
 const ONLY = process.argv.find((x) => x.startsWith('--only='))?.slice(7); // e.g. --only=guardian
 const MATCH = (() => { const m = process.argv.find((x) => x.startsWith('--match='))?.slice(8); return m ? new RegExp(m) : null; })(); // e.g. --match=pawn|knight
-const list = [...E.easy.map((g) => ['normal', g]), ...E.hard.map((g) => ['normal', g]), ...E.elite.map((g) => ['elite', g]), ...Object.values(E.event || {}).map((g) => ['elite', g]), ...BOSSES.map((g) => ['guardian', g])].filter(([t, g]) => (!ONLY || t === ONLY) && (!MATCH || MATCH.test(g.join('+'))));
+const list = [...E.easy.map((g) => ['normal', g]), ...E.hard.map((g) => ['normal', g]), ...E.elite.map((g) => ['elite', g]), ...Object.values(E.event || {}).map((g) => ['elite', g]), ...BOSSES.filter((g) => !ACT2.has(g.join())).map((g) => ['guardian', g])].filter(([t, g]) => (!ONLY || t === ONLY) && (!MATCH || MATCH.test(g.join('+'))));
+// ACT II runs after Act I's fights (so Act I's samples stay put): half normals, a quarter elites, a quarter the boss
+const T2 = E2 ? { normal2: [...E2.easy, ...E2.hard], elite2: E2.elite, guardian2: E2.guardian } : {}; const N2 = E2 && !process.argv.includes('--act1') ? Math.round(N / 2) : 0;
+const list2 = Array.from({ length: N2 }, (_, j) => { const t = ['normal2', 'normal2', 'elite2', 'guardian2'][j % 4]; const L = T2[t]; return [t, L[Math.floor(j / 4) % L.length]]; }).filter(([t, g]) => (!ONLY || t === ONLY || t === ONLY + '2') && (!MATCH || MATCH.test(g.join('+'))));
 const ARTS = Object.keys(ITEMS).filter((id) => !ITEMS[id].charm && ['talaria', 'aegis', 'greaves', 'ram', 'lever', 'horn_shard', 'plumb_bob', 'gorgon_scale', 'wine_flask'].includes(id)).filter(unlocked);
 const TOP = process.argv.includes('--top') ? [] : null; const stats = {}; const tiers = {}; const oneTurn = {}; const bigBlows = {}; let blockedTot = 0, takenTot = 0, discards = 0; let overheats = 0, vents = 0, heatSum = 0, heatN = 0; const tierN = {}; let errors = 0, placed = 0, laws = 0, fizzles = 0, best = 0, dilemmas = 0, twins = 0, clones = 0; const picks = {};
 
-for (let i = 0; i < N; i++) {
-  const [tier, enemies] = list[i % list.length]; const T = TIER[tier]; const key = enemies.join('+');
+for (let i = process.argv.includes('--act2') ? N : 0; i < N + list2.length; i++) { // --act2: only Act II (same seeds)
+  const [tier, enemies] = i < N ? list[i % list.length] : list2[i - N]; const T = TIER[tier]; const base = tier.replace(/2$/, ''); const key = enemies.join('+');
   const run = newRun(1000 + i, { start: START }); const r = new RNG(i * 13 + 5);
   run.floor = r.int(T.floor[0], T.floor[1]); if (process.argv.includes('--noheat')) run.flags.noHeat = true; // compare: the same fights without apple Heat
   // a deck and curios found by this point of a run
@@ -55,10 +64,10 @@ for (let i = 0; i < N; i++) {
   for (let k = r.int(T.arts[0], T.arts[1]); k > 0; k--) { const a = r.pick(ARTS); if (!run.items.includes(a)) run.items.push(a); }
   // CHARMS: a few shop visits (3 on offer, buy the best value, sell the weakest when full), elite offers; then order them
   run.gold = 0; for (let k = r.int(T.shops[0], T.shops[1]); k > 0; k--) {
-    run.gold += r.int(70, 130); const offer = charmChoices(run, 3, { rare: tier === 'guardian' ? 1 : 0, rng: r }).sort((x, y) => charmValue(y) - charmValue(x));
+    run.gold += r.int(70, 130); const offer = charmChoices(run, 3, { rare: base === 'guardian' ? 1 : 0, rng: r }).sort((x, y) => charmValue(y) - charmValue(x));
     for (const id of offer) { if (run.gold < CHARMS[id].price) continue; if (run.charms.length >= charmSlots(run)) { const worst = run.charms.reduce((a, c, i) => (charmValue(c.id) < charmValue(run.charms[a].id) ? i : a), 0); if (charmValue(run.charms[worst].id) >= charmValue(id)) continue; sellCharm(run, worst); } run.gold -= CHARMS[id].price; addCharm(run, id); break; }
   }
-  run.charms.sort((x, y) => charmPhase(x.id) - charmPhase(y.id)); for (const c of run.charms) if (CHARMS[c.id].on?.win || CHARMS[c.id].on?.discard || CHARMS[c.id].on?.overheat) c.n = tier === 'guardian' ? 6 : tier === 'elite' ? 2 : 0; // (the scaling ones have grown a little)
+  run.charms.sort((x, y) => charmPhase(x.id) - charmPhase(y.id)); for (const c of run.charms) if (CHARMS[c.id].on?.win || CHARMS[c.id].on?.discard || CHARMS[c.id].on?.overheat) c.n = base === 'guardian' ? (tier === 'guardian2' ? 9 : 6) : base === 'elite' ? (tier === 'elite2' ? 5 : 2) : (tier === 'normal2' ? 4 : 0); // (the scaling ones have grown a little)
   for (let k = r.int(T.levels[0], T.levels[1]); k > 0; k--) levelHand(run, r.pick(['pair', 'reaction', 'toss', 'twopair', 'triple', r.pick(HAND_ORDER)]));
   run.gold = r.int(20, 120); const charmsHeld = run.charms.map((c) => c.id);
   const fx = {
@@ -82,7 +91,7 @@ for (let i = 0; i < N; i++) {
   fx.enemyAct = async () => { if (roundDmg) { M.round = Math.max(M.round, roundDmg); roundDmg = 0; } };
   fx.release = async (o, mv, t) => { if (mv.attack.heatTier) { tierN[mv.attack.heatTier] = (tierN[mv.attack.heatTier] || 0) + 1; heatSum += b.heat; heatN++; }
     if (TOP) { const c = b.calc(mv, t, { obj: o }); TOP.push({ total: c.total, tier, key: mv.key, lines: c.lines.map((l) => l.kind === 'base' || l.kind === 'total' ? l.text : `x${+(l.mul ?? 1).toFixed(2)} ${l.text}`).join(' | ') }); } };
-  const b = new Battle({ run, enemies, rng: new RNG(i * 7 + 1), fx, kind: tier });
+  const b = new Battle({ run, enemies, rng: new RNG(i * 7 + 1), fx, kind: base });
   try {
     await b.start(); let guard = 0;
     const TRACE = process.argv.includes('--trace') && i < 3; // print each turn: your HP and Block, the foes' HP and intents
@@ -99,7 +108,7 @@ for (let i = 0; i < N; i++) {
     t.turns.push(b.turn); t.blow = Math.max(t.blow, M.blow); t.foeTurn = Math.max(t.foeTurn, M.foeTurn); t.hit.push(run.stats.bestHit || 0); t.round.push(M.round / Math.max(1, b.enemies.reduce((k, e) => k + (e.def.isHead || e.def.minion ? 0 : e.maxHp), 0)));
     blockedTot += b.stats.blocked; takenTot += b.stats.taken; overheats += b.flags.overheats || 0;
     best = Math.max(best, run.stats.bestHit || 0);
-    battleRewards(run, tier, enemies);
+    battleRewards(run, base, enemies);
     for (const id of new Set(charmsHeld)) { const u = (charmUse[id] ||= { n: 0, won: 0 }); u.n++; if (b.phase === 'won') u.won++; }
   } catch (e) { errors++; if (errors < 4) console.error(key, e.stack); }
 }
@@ -163,8 +172,8 @@ async function playTurn(b, r) {
 const pct = (a, b) => `${(100 * a / Math.max(1, b)).toFixed(0)}%`;
 if (!quiet) for (const k in stats) { const s = stats[k]; console.log(`${s.tier.padEnd(9)} ${k.padEnd(24)} win ${pct(s.won, s.n).padStart(4)}  turns ${(s.turns / s.n).toFixed(1)}  hpLeft ${(s.hpLeft / s.n).toFixed(0)}  worst foe turn ${pct(s.foeTurn, 1)}  (n=${s.n})`); }
 const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0; };
-for (const t of ['normal', 'elite', 'guardian']) if (tiers[t]) { const T = tiers[t];
-  console.log(`TIER ${t.padEnd(9)} win ${pct(T.won, T.n).padStart(4)}  turns med ${q(T.turns, 0.5)} p90 ${q(T.turns, 0.9)} (won: med ${q(T.wturns, 0.5)})  max blow ${pct(T.blow, 1)} of max HP  worst foe turn ${pct(T.foeTurn, 1)} raw / ${pct(T.foeLoss, 1)} lost  1-turn deaths from full ${oneTurn[t] || 0}  best hit ${Math.max(...T.hit)} (p90 ${q(T.hit, 0.9)}, med ${q(T.hit, 0.5)})  best round ${pct(Math.max(...T.round), 1)} of foe HP${t === 'normal' ? `  won T1-2 ${pct(T.quick, T.n)}` : ''}  (n=${T.n})`); }
+for (const t of ['normal', 'elite', 'guardian', 'normal2', 'elite2', 'guardian2']) if (tiers[t]) { const T = tiers[t];
+  console.log(`TIER ${t.padEnd(9)} win ${pct(T.won, T.n).padStart(4)}  turns med ${q(T.turns, 0.5)} p90 ${q(T.turns, 0.9)} (won: med ${q(T.wturns, 0.5)})  max blow ${pct(T.blow, 1)} of max HP  worst foe turn ${pct(T.foeTurn, 1)} raw / ${pct(T.foeLoss, 1)} lost  1-turn deaths from full ${oneTurn[t] || 0}  best hit ${Math.max(...T.hit)} (p90 ${q(T.hit, 0.9)}, med ${q(T.hit, 0.5)})  best round ${pct(Math.max(...T.round), 1)} of foe HP${t.startsWith('normal') ? `  won T1-2 ${pct(T.quick, T.n)}` : ''}  (n=${T.n})`); }
 if (TOP) { TOP.sort((a, b) => b.total - a.total); for (const h of TOP.slice(0, 15)) console.log('   hit', h.total, h.tier, h.key, '::', h.lines); const ks = {}; for (const h of TOP) for (const m of h.lines.matchAll(/x([0-9.]+) ([^|]+)/g)) if (+m[1] > 1) { const k = m[2].replace(/[0-9]+/g, '#').trim().slice(0, 40); ks[k] = (ks[k] || 0) + 1; } console.log('   mult lines >1:', Object.entries(ks).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `${k}: ${v}`).join(' ; ')); }
 if (process.argv.includes('--blows')) for (const [k, v] of Object.entries(bigBlows).sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log('   big blow', k, v);
 console.log(`dilemmas ${dilemmas} (${(dilemmas / Math.max(1, N)).toFixed(2)} per fight) · twins ${twins} · clones ${clones}`);

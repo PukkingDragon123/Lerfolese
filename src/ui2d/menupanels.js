@@ -26,7 +26,7 @@ const FOES = ['satyr', 'kobalos', 'medusa', 'minotaur', 'hydra', 'harpy', 'centa
 const portraits = new Map();
 function portrait(game, id) { // a painted portrait of the creature from its own 3D model (cached)
   if (portraits.has(id)) return portraits.get(id);
-  const p = (async () => { const [{ getForge }, { createCreature }] = await Promise.all([import('../gfx/forge.js'), import('../models/creatures.js')]); const api = createCreature(id); const pc = getForge(game.engine.renderer).paint(api.root, { w: 120, h: 90, fit: 0.86, yaw: 0.55, levels: 6 }); return pc.scaled(2); })().catch(() => null);
+  const p = (async () => { const [{ getForge }, { createCreature }] = await Promise.all([import('../gfx/forge.js'), import('../models/creatures.js')]); await (await import('../models/beasts/thai.js')).ensureThai([id]); const api = createCreature(id); const pc = getForge(game.engine.renderer).paint(api.root, { w: 120, h: 90, fit: 0.86, yaw: 0.55, levels: 6 }); return pc.scaled(2); })().catch(() => null);
   portraits.set(id, p); return p;
 }
 const px = (n) => `calc(var(--k) * ${n}px)`;
