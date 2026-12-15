@@ -187,7 +187,9 @@ export class HeldLayer {
     if (!S.plain) S.burst(from, 'magic', 8); S.engine.shake(style === 'hurl' || style === 'gravity' ? 0.25 : 0.1);
     cam.shot(V((from.x + to.x) / 2 - 0.6, Math.max(from.y, to.y) + 0.9, Math.max(from.z, to.z) + 4.6), V((from.x * 0.3 + to.x * 0.7), to.y, to.z), { speed: 5.5, fov: 31 });
     const dur = mv.art.falling ? 0.62 : style === 'hurl' ? 0.5 : mv.art.fast ? 0.28 : 0.42; const fl = { k: 0 }; tweens.to(v.model.scale, { x: s0, y: s0, z: s0 }, 0.18, { ease: 'outQuad' });
+    const hv = S.plain || !foe ? null : S.haloVolley?.([foe], dur); if (!S.plain) prof.recoil?.(style === 'hurl' || style === 'gravity' ? 1.1 : 0.7); // his orbiting apples fly with it
     await tweens.to(fl, { k: 1 }, dur, { ease: mv.art.falling ? 'linear' : 'inQuad', onUpdate: () => { v.g.position.copy(path(fl.k)); v.model.rotation.x += mv.art.spin || style === 'spin' ? 0.7 : 0.25; v.model.rotation.z += 0.2; if (!S.plain && Math.random() < 0.7) S.glowParts.spawn({ pos: [v.g.position.x, v.g.position.y, v.g.position.z], vel: [0, 0, 0], life: 0.3, size: 26, size1: 4, color: mv.art.hot ? '#ffb04a' : mv.art.electric ? '#fff3b0' : '#e8e0d0', sprite: 'star4' }); } });
+    await hv;
     // 4. impact framing: hold on the foe a moment, then ease back (the battle applies the damage right after this)
     cam.shot(V(to.x - 1.8, to.y + 0.7, to.z + 3.6), to, { speed: 8, fov: 29 }); setTimeout(() => { if (!this._cutDone) cam.release(2.2); }, 650); prof.face(S.profRy ?? 0.55); setTimeout(() => prof.face(null), 1200);
     this.remove(o);

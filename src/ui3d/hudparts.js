@@ -276,6 +276,17 @@ export class HudShelf {
     this.board = new Tag({ w: BW, h: BH, kind: 'leather', depth: 0.14, shape: 'oct', seed: 21 }); this.board.group.position.z = -0.7; this.group.add(this.board.group);
     this.board.paint((S) => {
       const A = S.w, B = S.h, c = Math.round(Math.min(BW, BH) * 0.2 * 16); const inO = (x, y, i) => x >= i && y >= i && x < A - i && y < B - i && Math.min(x, A - 1 - x) + Math.min(y, B - 1 - y) >= c + Math.round(i * 0.42);
+      // the hide itself, re-grained: a fine PEBBLED morocco (3 px cells with creased edges and a lit crown on some pebbles), dark oxblood
+      // going to walnut at the foot, a blind-pressed diamond lattice, and a little honest wear (scuffs, a crease): no big blotches
+      const J = (i, j, k) => hash2(i, j, 31 + k);
+      for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { if (!inO(x, y, 0)) continue;
+        const gx = x / 3, gy = y / 3, ci = Math.floor(gx), cj = Math.floor(gy); let d1 = 9, d2 = 9, best = 0, bx = 0, by = 0;
+        for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) { const px = i + 0.15 + J(i, j, 0) * 0.7, py = j + 0.15 + J(i, j, 1) * 0.7; const d = Math.hypot(gx - px, gy - py); if (d < d1) { d2 = d1; d1 = d; best = J(i, j, 2); bx = gx - px; by = gy - py; } else if (d < d2) d2 = d; }
+        const fall = y / B; let t = best < 0.3 || (fall > 0.62 && best < 0.55) ? 1 : 2; // pebbles: most mid, a few raised, darker toward the foot
+        if (d2 - d1 < 0.16) t = 0; else if (d1 < 0.2 && bx < 0 && by < 0 && best > 0.6) t = 3; // creases between pebbles; a lit crown up-left
+        const u = (x + y) % 14, v = (x - y + 1400) % 14; if ((u === 0 || v === 0) && fall < 0.8) t = Math.max(0, t - 1); // the blind-pressed lattice
+        if (J(x, y, 7) > 0.994) t = 3; if (Math.abs(y - (B * 0.38 + Math.sin(x * 0.09) * 3)) < 0.6 && x > A * 0.55 && x < A * 0.8) t = 1; // a scuff, an old crease
+        S.set(x, y, t === 0 ? RAMP.walnut : RAMP.leather, t === 0 ? 1 : t); }
       for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { if (!inO(x, y, 0)) continue; const e5 = inO(x, y, 5), e6 = inO(x, y, 6); if (!e5) S.shift(x, y, 1); else if (!e6) S.shift(x, y, -2); else if (!inO(x, y, 7)) S.shift(x, y, 1); // a blind-tooled groove with a lit lip
         else if (!inO(x, y, 10) && inO(x, y, 9) && (x + y) % 3 === 0) S.set(x, y, RAMP.gold, (x + y) % 6 === 0 ? 4 : 3); } // a dotted gilt fillet
       for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inO(x, y, 12) && y > B - 22) S.shift(x, y, -1); // the shelf's shadow on the leather

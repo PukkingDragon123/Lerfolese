@@ -22,6 +22,8 @@ import { hud, BattleHUD, chapterTitle } from '../ui3d/hud.js';
 import { FloatNumbers, FloatSpeech } from '../ui3d/floatlabel.js';
 import { titleDrop, ScrapTip, TimeRift } from '../ui3d/worldkit.js'; // UI remake: cast-gold titles, parchment-scrap tips, the time rift
 import { Flex } from '../gfx/ragdoll.js';
+import { AppleHalo, FLIGHT_ACT, FLIGHT } from '../models/orbitapples.js'; // Isaac's floating apples: his orbiting weapons
+import { Performer } from '../gfx/acting.js'; // the shared acting layer: approach / strike / recover, idle life, flinches
 import { ShotCam, Prepare, dilemmaScene, dilemmaReply, chooseCards, Tutorial } from './battlecine.js';
 import { uiRig } from '../ui3d/craft.js';
 import { fieldView, projectileModel } from './fieldviews.js';
@@ -123,7 +125,7 @@ export class BattleScene {
     this.shotCam = new ShotCam(this); this.prepT = new Prepare(this); this.wt = 0; // cinematic shots; slow-motion prepare
     // professor
     this.prof = enc.tutorial?.hero?.(this) || createProfessor(); this.prof.root.position.set(-3.5, stage.hAt ? stage.hAt(-3.5, 0.9) : 0, 0.9); this.prof.root.rotation.y = this.profRy = 0.55; this.profHome = this.prof.root.position.clone(); sc.add(this.prof.root); // on his feet
-    this.wear = wearArtifacts(this.prof, this.runData?.items); // he wears / uses every curio he owns (models/wearables.js)
+    this.wear = wearArtifacts(this.prof, this.runData?.items); this.halo = this.plain ? null : new AppleHalo(this); if (!this.plain) this.prof.setIdleMode('ready'); // he wears / uses every curio he owns (models/wearables.js)
     this.profHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.6, 1.2), new THREE.MeshBasicMaterial({ visible: false })); this.profHit.position.set(-3.5, 1.3, 0.9); this.profHit.userData.target = { type: 'self' }; sc.add(this.profHit);
     // field target (the ground between the fighters)
     this.fieldHit = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.3, 3.2), new THREE.MeshBasicMaterial({ visible: false })); this.fieldHit.position.set(-1.0, 0.1, 1.3); this.fieldHit.userData.target = { type: 'field' }; sc.add(this.fieldHit);
@@ -148,7 +150,7 @@ export class BattleScene {
     const h = api.height * s; const hit = new THREE.Mesh(new THREE.BoxGeometry(e.def.isHead ? 1.2 : 1.6 * s, e.def.isHead ? 1.2 : h, 1.4), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.copy(p).add(new THREE.Vector3(0, e.def.isHead ? 0 : h / 2, 0)); hit.userData.target = { type: 'enemy', uid: e.uid }; this.scene.add(hit);
     if (e.def.isHead) { const body = this.enemyViews.get(e.parent); if (body) { api.anchorPos = new THREE.Vector3(); api.anchorIdx = this.battle.enemies.filter((x) => x.parent === e.parent).indexOf(e); this.scene.add(api.neckGroup); } }
-    const v = { e, api, hit, hud: this.hudB.plate(e.def.name), h, flash: 0, spawnT: 0, flex: e.def.isHead ? null : new Flex(api, { ground: e.def.flying ? 0 : p.y }) }; this.enemyViews.set(e.uid, v); this.refreshEnemy(e); // procedural reactions + ragdoll
+    const v = { e, api, hit, hud: this.hudB.plate(e.def.name), h, flash: 0, spawnT: 0, flex: e.def.isHead ? null : new Flex(api, { ground: e.def.flying ? 0 : p.y }) }; v.perf = new Performer(v, this); this.enemyViews.set(e.uid, v); this.refreshEnemy(e); // procedural reactions + ragdoll
     if (this.battle.phase !== 'start') { api.root.scale.setScalar(0.01); tweens.to(api.root.scale, { x: s, y: s, z: s }, 0.6, { ease: 'outBack' }); }
     return v;
   }
@@ -194,13 +196,13 @@ export class BattleScene {
     // PREPARE in slow motion: while you plan, the world (foes, field, fires, particles, critters, grass) crawls
     const prep = B.phase === 'player' && !this.busy && !this.done && !this.cine && !this.dilemmaOn && !this.choosing;
     const ws = this.prepT.update(rdt, prep && !this.plain); // (plain: the world never freezes or greys) dt = rdt * ws; this.wt += dt; t = this.wt;
-    this.prof.update(rdt); this.wear?.update(rdt);
+    this.prof.update(rdt); this.wear?.update(rdt); this.halo?.update(rdt, B.heatOn?.() ? B.heat : 0);
     for (const [, v] of this.enemyViews) {
-      v.api.update(dt); v.flex?.update(dt);
+      v.api.update(dt); v.perf?.update(dt); v.flex?.update(dt);
       if (v.api.anchorPos) { const body = this.enemyViews.get(v.e.parent); if (body?.api.anchor) body.api.anchor(v.api.anchorIdx ?? 0, v.api.anchorPos); if (!body?.e.alive) v.api.anchorPos = null; }
       const top = new THREE.Vector3().copy(v.api.root.position); top.y += v.e.def.isHead ? 1.0 : v.h + 0.45; const bot = v.api.root.position.clone(); bot.y += v.e.def.isHead ? -0.9 : -0.1;
       const pt = this.engine.worldToUI(top), pb = this.engine.worldToUI(bot);
-      v.hud.update(dt, pb.x, Math.max(pb.y - 0.5, -this.ui.H + 7.4), pt.y + 0.6); v.hud.setVisible(v.e.alive && !this.dilemmaOn);
+      v.hud.update(dt, pb.x, Math.max(pb.y - 0.5, -this.ui.H + 7.4), pt.y + 0.6); v.hud.setVisible(v.e.alive && !this.dilemmaOn && !v.perf?.active); // (hidden while it performs a blow: the side-on shot needs the body clear)
     }
     for (const [, fv] of this.fieldViews) fv.update(dt, t);
     for (const f of this.fires) {
@@ -246,7 +248,7 @@ export class BattleScene {
       this.camera.position.lerp(tp.add(new THREE.Vector3(Math.sin(t * 0.21) * 0.12, Math.sin(t * 0.17) * 0.06, 0)), k * 0.9); this.camera.lookAt(this.camLook.clone().lerp(tl, k * 0.9));
     }
     const g = this.engine.grade?.uniforms; void g; // (remake) no planning vignette: the world stays bright and daylit
-    if (prep) { this.thinkT = (this.thinkT ?? 0.6) - dt; if (this.thinkT <= 0 && !this.hand.drag) { this.thinkT = 3.2; this.prof.act('think'); } } else this.thinkT = 0.4;
+    if (prep) { this.thinkT = (this.thinkT ?? 0.6) - dt; if (this.thinkT <= 0 && !this.hand.drag) { this.thinkT = 3.2; if (this.halo) this.halo.pulse(0.35); else this.prof.act('think'); } } else this.thinkT = 0.4; // (with his apples he holds the battle stance and stirs them; the kid ponders)
   }
   // where a dropped card really goes: Matter is PLACED (on the field, or aimed at the foe it was dropped on); Laws
   // MERGE into the object they land on (or the newest one); on Newton it is used on him. One objective: build, merge.
@@ -511,7 +513,7 @@ export class BattleScene {
       ...chessFx(S), // the Grandmaster's pieces (story agent): leaps, beams, promotion, fork, CHECK
       // a blow lands: the foe lunges (the camera has already cut to it in enemyAct)
       async blow(e, h, it, dmg) {
-        const v = S.enemyViews.get(e.uid); if (!v) return; if (h > 0) { v.api.act('attack'); if (!it?.charge) await S.fx3d.lunge(v.api.root, S.enemySlotPos(e), S.prof.root.position.x); else await tweens.wait(0.15); }
+        const v = S.enemyViews.get(e.uid); if (!v) return; if (h > 0) { if (v.perf && !v.perf.dead) { await v.perf.strike({ quick: true, it }); return; } v.api.act('attack'); if (!it?.charge) await S.fx3d.lunge(v.api.root, S.enemySlotPos(e), S.prof.root.position.x); else await tweens.wait(0.15); }
       },
       // a story dilemma (data/dilemmas.js): a full zoom-in scene (battlecine.js): the camera moves in, the foe speaks, the
       // options float as 3D letters, and Isaac physically does what you chose
@@ -577,7 +579,7 @@ export class BattleScene {
         hud.feed(`${mv.name}${kind === 'self' ? ' on Sir Isaac' : kind === 'field' ? ' takes the field' : ''}`, 'hit'); audio.play('card_whoosh'); S._throwNext = null;
         if (kind === 'attack' && S.reck) { // the cards burn into the reckoner; the count-up runs (fx.score), THEN he throws
           const k = S.reck.k; S.hand.removeViews(slot.cards.map((c) => c.uid), { x: 0, y: S.reck.yc - 2.9 * k, s: 0.3, flip: 0 }); S.prof.setExpr('think');
-          S._throwNext = async () => { S.prof.act('throw'); S.prof.setExpr('smug'); await tweens.wait(0.18); await S.throwProjectile(mv, target); };
+          S._throwNext = async () => { const act = S.halo ? FLIGHT_ACT[FLIGHT[S._lastScore?.hand?.id] || 'arc'] || 'throw' : 'throw'; const imp = S.prof.act(act) ?? 0.6; S.prof.setExpr('smug'); await tweens.wait(Math.max(0.18, imp - 0.42)); S.prof.recoil?.(0.8); await S.throwProjectile(mv, target); };
           await tweens.wait(0.12); return;
         }
         S.hand.removeViews(slot.cards.map((c) => c.uid), { x: to.x, y: to.y, s: 0.3, flip: 0 });
@@ -588,7 +590,7 @@ export class BattleScene {
       eureka(mv) { S.eureka(mv); },
       async enemyHit(e, dmg, o) {
         const v = S.enemyViews.get(e.uid); const p = S.enemyPos(e);
-        if (v) { v.api.act('hurt'); v.lastDmg = dmg; if (dmg > 0 && v.flex) { const dir = p.clone().sub(S.prof.root.position).setY(0).normalize(); v.flex.hit(o.fall ? new THREE.Vector3(0, -1, 0).add(dir.multiplyScalar(0.3)) : dir, Math.min(2, 0.35 + dmg / 18)); } }
+        if (v) { v.api.act('hurt'); v.lastDmg = dmg; if (dmg > 0 && v.flex) { const dir = p.clone().sub(S.prof.root.position).setY(0).normalize(); v.perf?.flinch(dmg, dmg / Math.max(1, e.maxHp), dir); v.flex.hit(o.fall ? new THREE.Vector3(0, -1, 0).add(dir.multiplyScalar(0.3)) : dir, Math.min(2, 0.35 + dmg / 18)); } }
         const big = dmg >= 25; const col = o.kind === 'zap' ? '#fff3b0' : o.kind === 'burn' ? '#f08a2a' : o.kind === 'venom' ? '#9cb84a' : '#fff6cf';
         if (dmg > 0) { S.popNumber(p.clone().add(new THREE.Vector3(0, 0.6, 0)), dmg, { color: col, size: big ? 2.0 : 1.4, stroke: '#5a1a22' }); hud.feed(`${e.def.name} takes ${dmg}${o.kind && o.kind !== 'hit' ? ' ' + o.kind : ''}${big ? '!' : ''}`); }
         if (o.blocked) S.popNumber(p.clone().add(new THREE.Vector3(-0.6, 1.2, 0)), `-${o.blocked}`, { color: '#a8dcef', stroke: '#16304f', size: 1.0 });
@@ -603,7 +605,7 @@ export class BattleScene {
         S.refreshEnemy(e); await tweens.wait(dmg > 0 ? 0.16 : 0.05);
       },
       async miss(t, src, why) { if (why === 'wings') S.wear?.trigger('wings'); const p = t === 'player' ? S.prof.headWorld(new THREE.Vector3()) : S.enemyPos(t); S.popNumber(p, why === 'wings' ? 'FLAP!' : 'MISS', { color: '#cdb6f0', stroke: '#22183f', size: 1.2 }); audio.play('whoosh_soft'); await tweens.wait(0.25); },
-      async enemyDie(e) { const v = S.enemyViews.get(e.uid); if (!v) return; v.api.act('die'); S.fx3d.death(e, v.api.root);
+      async enemyDie(e) { const v = S.enemyViews.get(e.uid); if (!v) return; v.perf?.die(); v.api.act('die'); S.fx3d.death(e, v.api.root);
         // the ragdoll: the killing blow's knockback, a topple, slack limbs; dust, grit and a thud where it lands
         if (v.flex) { const dir = v.api.root.position.clone().sub(S.prof.root.position).setY(0).normalize(); v.flex.die(dir, Math.min(2, 0.4 + (v.lastDmg || 10) / 20), (pos) => { S.burst(pos.clone().add(new THREE.Vector3(0, 0.15, 0)), 'smoke', 22); S.burst(pos.clone().add(new THREE.Vector3(0, 0.2, 0)), 'stone', 10); S.engine.shake(0.2 + Math.min(0.3, v.h * 0.06)); audio.play('body_fall', { vol: 0.8 }); }); v.corpse = true; } S.burst(S.enemyPos(e), 'smoke', 30); S.burst(S.enemyPos(e), 'magic', 24); audio.play('enemy_death'); if (!e.def.isHead) S.bark('player', vpick(PLAYER_BARKS.kill), 1.6); const j = S.game.journal; if (j.enemies[e.id]) j.enemies[e.id].killed++; v.hud.setVisible(false); hud.feed(`${e.def.name} falls.`, 'kill'); if (!v.flex) setTimeout(() => { tweens.to(v.api.root.scale, { x: 0.001, y: 0.001, z: 0.001 }, 0.5, { ease: 'inBack' }); }, 900); else setTimeout(() => { if (S.battle && v.flex) { v.flex.sinking = true; tweens.to(v.api.root.position, { y: v.api.root.position.y - 1.6 }, 2.5, { ease: 'inQuad' }); } }, 5000); await tweens.wait(0.3); },
       async enemySpawn(e) { S.addEnemyView(e); audio.play('monster_roar', { vol: 0.6 }); S.burst(S.enemyPos(e), 'smoke', 14); await tweens.wait(0.3); },
@@ -621,18 +623,23 @@ export class BattleScene {
         const v = S.enemyViews.get(e.uid); if (!v) return;
         // a cut to the foe: over Newton's shoulder for a blow (a harder push-in for a big one), a closer look for a spell
         const fp = S.enemyPos(e, 0.6), pp = S.prof.root.position; const big = (it.dmg || 0) * (it.hits || 1) >= 14 || e.def.boss || e.def.guardian || e.def.elite;
-        if (it.kind === 'attack' || it.dmg) S.shotCam.shot(new THREE.Vector3(pp.x - 1.4, 2.0 + (big ? -0.2 : 0), pp.z + (big ? 3.4 : 4.6)), new THREE.Vector3((fp.x * 2 + pp.x) / 3, fp.y, fp.z), { snap: big, speed: 7, fov: big ? 28 : 31 });
+        const melee = v.perf && !v.perf.dead && !v.perf.static && it.kind === 'attack'; // a performed blow: a side-on two-shot that holds the run-in and the bite
+        if (melee) { const sty = v.perf.pick(it), wide = sty === 'charge' || sty === 'spit' || sty === 'gust'; // a charge paws and a spitter rears at home: hold both of them in frame
+          const my = 1.0 + Math.min(1.0, v.h * 0.2); const mid = wide ? new THREE.Vector3((pp.x + fp.x) / 2 - 0.3, my, (pp.z + fp.z) / 2) : new THREE.Vector3(pp.x + 1.7 + Math.min(1.2, v.h * 0.25), my, (pp.z + fp.z) / 2);
+          const back = wide ? Math.max(8.2, Math.abs(fp.x - pp.x) * 1.45) : 6.4 + Math.min(3, v.h * 0.6); S.shotCam.shot(mid.clone().add(new THREE.Vector3(0.5, 0.9 + Math.min(1, v.h * 0.15), back)), mid, { snap: big, speed: 6, fov: 30 }); }
+        else if (it.kind === 'attack' || it.dmg) S.shotCam.shot(new THREE.Vector3(pp.x - 1.4, 2.0 + (big ? -0.2 : 0), pp.z + (big ? 3.4 : 4.6)), new THREE.Vector3((fp.x * 2 + pp.x) / 3, fp.y, fp.z), { snap: big, speed: 7, fov: big ? 28 : 31 });
         else S.shotCam.shot(new THREE.Vector3(fp.x - 2.2, fp.y + 0.6, fp.z + 4.2), fp, { speed: 5, fov: 30 });
-        S.foeLabel?.(e, it); v.api.act(it.kind === 'attack' ? 'attack' : 'cast'); if (it.kind === 'attack' && !it.charge) await S.fx3d.lunge(v.api.root, S.enemySlotPos(e), S.prof.root.position.x);
+        S.foeLabel?.(e, it); const perf = v.perf && !v.perf.dead ? v.perf : null; // the acting layer performs the blow: wind-up, the run in, the strike landing on the impact frame
+        if (perf && it.kind === 'attack') await perf.strike({ it, big }); else { v.api.act(it.kind === 'attack' ? 'attack' : 'cast'); if (it.kind !== 'attack') perf?.cast(); if (it.kind === 'attack' && !it.charge) await S.fx3d.lunge(v.api.root, S.enemySlotPos(e), S.prof.root.position.x); }
         if (it.label) S.bark(e, it.kind === 'attack' ? null : vpick(e.def.barks.special), 1.4);
         audio.play(it.kind === 'attack' ? 'whoosh_heavy' : it.kind === 'buff' ? 'buff' : 'debuff', { vol: 0.8 });
         const sfx = { satyr: it.kind === 'attack' ? 'drunk_laugh' : 'hiccup', medusa: 'snake_hiss', kobalos: 'goblin_laugh', minotaur: it.charge ? 'bull_roar' : 'bull_snort', minotaur_king: 'bull_roar', hydra: 'monster_growl', hydra_head: 'monster_growl', hydra_elder: 'monster_roar', frog_wizard: it.kind === 'attack' ? 'gurgle' : 'magic_shimmer', bookworm_queen: 'monster_growl', bookworm: 'goblin_squeak', sphinx: 'monster_roar', eagle: 'whoosh_heavy', karkinos: 'stone_grind', boar: it.charge ? 'bull_roar' : 'bull_snort', teumessian_fox: 'goblin_laugh', salamander: 'sizzle', stymphalian: 'glass_clink', ice_nymph: 'magic_shimmer', siren: 'pan_flute', empusa: 'snake_hiss', automaton: 'clockwork', magnet_golem: 'stone_grind', bronze_bull: it.charge ? 'bull_roar' : 'fire_whoosh', ladon: 'snake_hiss' }[e.id];
         if (sfx) audio.play(sfx, { vol: 0.8 });
-        if (it.charge) { await tweens.to(v.api.root.position, { x: v.api.root.position.x - 4.5 }, 0.35, { ease: 'inQuad' }); audio.play('hoof_stomp'); S.engine.shake(0.5); setTimeout(() => tweens.to(v.api.root.position, { x: S.enemySlotPos(e).x }, 0.6, { ease: 'outCubic' }), 300); }
-        await tweens.wait(0.35); setTimeout(() => { if (S.battle?.phase === 'enemy') S.shotCam.release(3); }, 700);
+        if (it.charge && !perf) { await tweens.to(v.api.root.position, { x: v.api.root.position.x - 4.5 }, 0.35, { ease: 'inQuad' }); audio.play('hoof_stomp'); S.engine.shake(0.5); setTimeout(() => tweens.to(v.api.root.position, { x: S.enemySlotPos(e).x }, 0.6, { ease: 'outCubic' }), 300); }
+        await tweens.wait(perf && it.kind === 'attack' ? 0.02 : 0.35); setTimeout(() => { if (S.battle?.phase === 'enemy') S.shotCam.release(3); }, 700);
       },
       async playerHit(dmg, o) {
-        S.prof.act('hurt', { k: Math.min(1.6, 0.5 + dmg / 12) }); if (dmg >= 10) { S.camPunch = Math.min(1, dmg / 30); S.engine.hitStop(60); } const p = S.prof.headWorld(new THREE.Vector3()); if (dmg > 0) S.fx3d.hitPlayer(S.prof.root, p, dmg);
+        S.prof.act('hurt', { k: Math.min(1.6, 0.5 + dmg / 12) }); S.halo?.pulse(Math.min(1.5, 0.4 + dmg / 15)); /* the blow jolts his orbiting apples */ if (dmg >= 10) { S.camPunch = Math.min(1, dmg / 30); S.engine.hitStop(60); } const p = S.prof.headWorld(new THREE.Vector3()); if (dmg > 0) S.fx3d.hitPlayer(S.prof.root, p, dmg);
         if (dmg > 0) { hud.feed(`Sir Isaac takes ${dmg}`, 'hurt'); S.popNumber(p, dmg, { color: '#f6b3a0', stroke: '#3a0f18', size: 1.5 }); S.burst(p.clone().add(new THREE.Vector3(0, -0.6, 0)), 'wood', 16); audio.play('hit_wood'); S.engine.shake(Math.min(0.55, 0.12 + dmg / 50)); S.engine.flash(0.12, 0xc8443a, 0.25); if (Math.random() < 0.12) S.bark('player', vpick(PLAYER_BARKS.hit), 1.3); }
         if (o.blocked) { S.popNumber(p.clone().add(new THREE.Vector3(0.8, 0.4, 0)), `-${o.blocked}`, { color: '#a8dcef', stroke: '#16304f', size: 1.0 }); audio.play('shield_block'); }
         await tweens.wait(0.22);
@@ -698,7 +705,14 @@ export class BattleScene {
       await tweens.to(o, { k: 1 }, dur, { delay: i * 0.06, ease: 'inQuad', onUpdate: () => { obj.position.lerpVectors(from, to, o.k); obj.position.y += Math.sin(o.k * Math.PI) * arc; obj.rotation.x += 0.3; obj.rotation.z += art.spin ? 0.6 : 0.15; if (Math.random() < 0.5) this.glowParts.spawn({ pos: [obj.position.x, obj.position.y, obj.position.z], vel: [0, 0, 0], life: 0.35, size: 26, color: art.hot ? '#f08a2a' : art.electric ? '#fff3b0' : '#e8fbff', sprite: 'spark2' }); } });
       this.scene.remove(obj);
     });
+    flights.push(this.haloVolley(targets)); // the orbiting apples go with it, flown by the shape of the hand
     await Promise.all(flights);
+  }
+  /** Isaac's floating apples launch at the foes (orbitapples.js), shaped by the scored hand and scaled by its total */
+  haloVolley(targets, dur) {
+    if (!this.halo || !targets?.length) return Promise.resolve(); const res = this._lastScore; this._lastScore = null; const e0 = targets[0];
+    const tg = targets.map((t) => ({ pos: this.enemyPos(t), e: t }));
+    return this.halo.volley(tg, { hand: res?.hand?.id || 'toss', total: res?.total || 0, maxHp: e0?.maxHp || 60, dur }).catch((err) => console.warn('halo', err));
   }
   async dropOnto(to, art, delay = 0) {
     const obj = projectileModel(art); const start = to.clone().add(new THREE.Vector3(vrange(-0.3, 0.3), 7, 0)); obj.position.copy(start); this.scene.add(obj);
@@ -716,7 +730,7 @@ export class BattleScene {
 
   dispose() {
     this.input.remove(this.handler); this.engine.remove(this); this.prepT?.dispose(); this.rift?.dispose(); this.tut?.dispose(); for (const b of this.barks || []) b.note.dispose(); this.camera.fov = this.baseFov;
-    this.ui.scene.remove(this.ui.root); this.heatUI?.dispose(); this.heatUI = null; this.rail?.dispose(); this.rail = null; this.reck?.dispose(); this.reck = null; this.plaque?.dispose(); this.plaque = null; this.marks?.dispose(); this.marks = null; this.hudB.dispose(); this.tooltip.dispose(); this.preview.dispose(); hud.clear(); for (const [, v] of this.hand.views) this.ui.scene.remove(v.group);
+    this.ui.scene.remove(this.ui.root); this.heatUI?.dispose(); this.heatUI = null; this.rail?.dispose(); this.rail = null; this.reck?.dispose(); this.reck = null; this.halo?.dispose(); this.halo = null; this.plaque?.dispose(); this.plaque = null; this.marks?.dispose(); this.marks = null; this.hudB.dispose(); this.tooltip.dispose(); this.preview.dispose(); hud.clear(); for (const [, v] of this.hand.views) this.ui.scene.remove(v.group);
     this.numbers.clear(); this.battle = null;
   }
 }

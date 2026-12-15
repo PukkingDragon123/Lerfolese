@@ -10,6 +10,7 @@ import { FloatText } from '../ui3d/floatlabel.js';
 import { createCreature } from '../models/creatures.js';
 import { Spring } from '../core/tween.js';
 import { deckText } from '../game/data/cards.js';
+import { titleUp } from '../ui3d/worldkit.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 // the echo's material: the apple's gold, a cool fresnel rim, a slow band of "time" rolling down it, crisp (no blur)
@@ -87,7 +88,7 @@ class Echo {
     if (!v) return; const head = (this.ghost?.root.visible ? this.ghost.root.position : v.api.root.position); _w.copy(head); _w.y += (this.small ? 0.9 : (v.h || 1.6) + 0.35); const p = S.engine.worldToUI(_w);
     const z = 4.2, kz = (40 - z) / 40; const s = (this.small ? 0.7 : 0.95) * (1 + this.hl.value * 0.12) * kz;
     for (const [T, dy] of [[this.num, 0], [this.sub, -0.95], [this.lab, 0.95]]) { T.group.position.set(p.x * kz, (p.y + dy * (this.small ? 0.75 : 1)) * kz, z); T.group.scale.setScalar(s); T.update(dt); }
-    if (vis) { this.num.show(); if (sc.sub) this.sub.show(); if (focus && sc.label && !this.small) this.lab.show(); else this.lab.hide(); } else { this.num.hide(); this.sub.hide(); this.lab.hide(); }
+    if (vis && !titleUp()) { this.num.show(); if (sc.sub) this.sub.show(); if (focus && sc.label && !this.small) this.lab.show(); else this.lab.hide(); } else { this.num.hide(); this.sub.hide(); this.lab.hide(); }
     const H = this.hand; H.visible = vis && !this.small; if (H.visible) { const tick = Math.floor(this.L.t) + Math.min(1, (this.L.t % 1) * 8); H.userData.hand.rotation.z = -tick * (Math.PI / 6); H.position.set((p.x - (this.num.w * 0.5 + 0.45) * (s / kz)) * kz, (p.y + 0.05) * kz, z); H.scale.setScalar(s * 0.9); for (const m of H.userData.mats) m.opacity = Math.min(1, this.num.fade.value) * 0.95; }
   }
   dispose() { for (const T of [this.num, this.sub, this.lab]) T.dispose(); this.hand.parent?.remove(this.hand); if (this.ghost) { this.ghost.root.parent?.remove(this.ghost.root); this.ghost = null; } this.mat?.dispose(); }

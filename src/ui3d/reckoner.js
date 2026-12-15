@@ -11,7 +11,7 @@
 //   markDebuffed()    ink blots and cracks on the hand's cards of a debuffed kind
 import * as THREE from 'three';
 import { Surf, RAMP, rivet, inkHull, uiPos, pxTex } from './craft.js';
-import { Tag } from './worldkit.js';
+import { Tag, titleClear } from './worldkit.js';
 import { Card3D, CARD_W, CARD_H } from './cards3d.js';
 import { COARSE_K } from './charms3d.js';
 import { Spring } from '../core/tween.js';
@@ -136,7 +136,7 @@ export class Reckoner {
   }
   /** play one strike's step list; resolves once the DAMAGE plate reaches the foe */
   async play(res, { to = null, rail = null } = {}) {
-    if (!res?.steps?.length) return; this.busy = true; this.leaveT = -1; this.spd = 1; this.root.visible = true; this.layout(); this.clearRow();
+    if (!res?.steps?.length) return; titleClear(); this.busy = true; /* a title still hanging drops away: the plate never sits under it */ this.leaveT = -1; this.spd = 1; this.root.visible = true; this.layout(); this.clearRow();
     const inH = { down: () => { this.spd = 4; return true; }, click: () => true, dragstart: () => true, key: (e) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') this.spd = 4; return true; } }; this.S.input.push(inH);
     try {
       const steps = res.steps; if (this.y.value > 1) { this.y.target = 0; audio.play('metal_clang', { vol: 0.22, rate: 0.75 }); audio.play('clockwork', { vol: 0.3, rate: 1.2 }); }

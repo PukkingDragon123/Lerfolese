@@ -53,7 +53,7 @@ function limboHumanoid(id, cfg, seed) {
   const sc = cfg.height / (cfg.refH || L.P.crown); L.root.scale.setScalar(sc); root.add(L.root);
   const anim = new LimboAnim(L, { sway: cfg.sway ?? 1, speed: cfg.speed ?? 1, fall: cfg.fall ?? true }); anim.t += seed * 1.7;
   const head = new THREE.Group(); L.bones.head.add(head); head.position.set(0, 0.14, 0.03);
-  const R_ = rig(root, cfg.height); R_.head = head; R_.impactTime = IMPACT; const M = { L, B: L.bones, P: L.P, anim, x: {}, root, sc };
+  const R_ = rig(root, cfg.height); R_.head = head; R_.L = L; R_.impactTime = IMPACT; const M = { L, B: L.bones, P: L.P, anim, x: {}, root, sc };
   R_.onAct = (mode) => { const a = { ...ANIM, attack: cfg.attack || 'attack', cast: cfg.cast || 'cast' }[mode]; if (a) anim.play(a, { hold: mode === 'die' }); if (mode === 'hurt') L.setExpression('pain', 0.9); if (mode === 'attack' || mode === 'cast') L.setExpression(cfg.angry || 'angry', 1.2); };
   R_.talk = (s = 1) => { R_.st.talk = s; L.talk(s); };
   cfg.build?.(M);

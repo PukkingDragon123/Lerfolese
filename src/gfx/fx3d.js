@@ -28,6 +28,10 @@ function appleGeo() { // skin on one side, flesh on the cut faces (vertex colour
   const g = chunkGeo(3, 1, 0.8, 1); const p = g.attributes.position; const col = new Float32Array(p.count * 3); const skin = new THREE.Color('#b8202a'), flesh = new THREE.Color('#f6e2b8');
   for (let i = 0; i < p.count; i++) { const c = p.getY(i) > -0.1 ? skin : flesh; col.set([c.r, c.g, c.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
 }
+function leafGeo(w = 1) { // a pointed leaf blade with a folded midrib (petals: a shorter, rounder blade)
+  const sh = new THREE.Shape(); sh.moveTo(0, -1); sh.quadraticCurveTo(0.62 * w, -0.35, 0.05, 1); sh.quadraticCurveTo(-0.62 * w, -0.35, 0, -1);
+  const g = new THREE.ShapeGeometry(sh, 3); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(p.getX(i)) * 0.45); g.computeVertexNormals(); return g;
+}
 const TYPES = {
   apple: { geo: () => appleGeo(), mat: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }), size: [0.05, 0.11], bounce: 0.25, life: 1.6 },
   stone: { geo: () => chunkGeo(7, 1, 0.75, 0.9, 0), mat: () => new THREE.MeshStandardMaterial({ color: '#8a8078', roughness: 0.9, flatShading: false }), size: [0.04, 0.12], bounce: 0.35, life: 2.0 },
@@ -35,29 +39,36 @@ const TYPES = {
   blood: { geo: () => new THREE.IcosahedronGeometry(1, 1), mat: () => new THREE.MeshStandardMaterial({ color: '#4a0408', roughness: 0.25, metalness: 0.1, emissive: '#1e0204', emissiveIntensity: 0.6 }), size: [0.022, 0.05], bounce: 0, life: 2.5, stretch: true, splat: 'blood' },
   wine: { geo: () => new THREE.IcosahedronGeometry(1, 1), mat: () => new THREE.MeshStandardMaterial({ color: '#4a0a34', roughness: 0.2, metalness: 0.1, emissive: '#1e0414', emissiveIntensity: 0.6 }), size: [0.022, 0.05], bounce: 0, life: 2.5, stretch: true, splat: 'wine' },
   paint: { geo: () => chunkGeo(11, 1.2, 0.18, 0.9, 0), mat: () => new THREE.MeshStandardMaterial({ color: '#5a3a8a', roughness: 0.6 }), size: [0.03, 0.06], bounce: 0.2, life: 1.8 },
+  // fine natural bursts: leaves and petals flutter down (low gravity, drag, a tumbling flip), pips, venom and fire spit
+  leaf: { geo: () => leafGeo(1), mat: () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, side: THREE.DoubleSide, flatShading: true }), size: [0.05, 0.09], bounce: 0, life: 2.4, grav: 2.2, drag: 2.6, flutter: true, tints: ['#5f8a2e', '#7fa83a', '#a8b842', '#c89a3a', '#4a7228'] },
+  petal: { geo: () => leafGeo(0.55), mat: () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, side: THREE.DoubleSide, flatShading: true }), size: [0.035, 0.06], bounce: 0, life: 2.6, grav: 1.6, drag: 3, flutter: true, tints: ['#f4d8e0', '#ffffff', '#f0b8c8', '#fff0d0'] },
+  seed: { geo: () => chunkGeo(13, 0.55, 0.55, 1.25, 1), mat: () => new THREE.MeshStandardMaterial({ color: '#4a2a16', roughness: 0.35, metalness: 0.05 }), size: [0.018, 0.028], bounce: 0.3, life: 1.6, stretch: true },
+  venom: { geo: () => new THREE.IcosahedronGeometry(1, 1), mat: () => new THREE.MeshStandardMaterial({ color: '#7ac03a', roughness: 0.15, emissive: '#2a5a10', emissiveIntensity: 0.6 }), size: [0.02, 0.045], bounce: 0, life: 1.2, stretch: true, splash: true },
+  spark3: { geo: () => chunkGeo(17, 0.4, 0.4, 1.6, 0), mat: () => new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.5, 0.6), toneMapped: false }), size: [0.012, 0.022], bounce: 0.2, life: 0.55, stretch: true },
+  ice: { geo: () => chunkGeo(19, 0.5, 0.5, 1.4, 0), mat: () => new THREE.MeshStandardMaterial({ color: '#cfeeff', roughness: 0.05, metalness: 0.2, emissive: '#2a6a9a', emissiveIntensity: 0.5, flatShading: true }), size: [0.02, 0.045], bounce: 0.2, life: 1.0, stretch: true, splash: true },
   water: { geo: () => new THREE.IcosahedronGeometry(1, 2), mat: () => new THREE.MeshStandardMaterial({ color: '#7cc6ff', roughness: 0.05, metalness: 0.1, emissive: '#1a4a7a', emissiveIntensity: 0.5 }), size: [0.025, 0.06], bounce: 0, life: 0.9, splash: true },
 };
 class Debris {
   constructor(scene, cap = 90) {
     this.sets = {};
-    for (const k in TYPES) { const T = TYPES[k]; const m = new THREE.InstancedMesh(T.geo(), T.mat(), cap); m.count = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); this.sets[k] = { T, m, list: [], cap }; }
+    for (const k in TYPES) { const T = TYPES[k]; const m = new THREE.InstancedMesh(T.geo(), T.mat(), cap); m.count = 0; if (T.tints) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); this.sets[k] = { T, m, list: [], cap }; }
     this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.mx = new THREE.Matrix4(); this.s = new THREE.Vector3(); this.fwd = new THREE.Vector3(0, 0, 1); this.dir = new THREE.Vector3(); this.onSplat = null;
   }
   burst(kind, pos, n, dir = 1, power = 1, vel = null) {
     const S = this.sets[kind] || this.sets.stone;
-    for (let i = 0; i < n && S.list.length < S.cap; i++) S.list.push({ p: pos.clone().add(new THREE.Vector3(rnd(-0.15, 0.15), rnd(-0.1, 0.2), rnd(-0.15, 0.15))), v: vel ? vel.clone().add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(-0.6, 0.8), rnd(-0.6, 0.6))) : new THREE.Vector3(dir * rnd(1, 4.5) * power + rnd(-1.5, 1.5), rnd(2.5, 6.5) * power, rnd(-2, 2)), r: new THREE.Vector3(rnd(0, 6), rnd(0, 6), rnd(0, 6)), w: new THREE.Vector3(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)), size: rnd(...S.T.size), t: 0, rest: 0 });
+    for (let i = 0; i < n && S.list.length < S.cap; i++) S.list.push({ p: pos.clone().add(new THREE.Vector3(rnd(-0.15, 0.15), rnd(-0.1, 0.2), rnd(-0.15, 0.15))), v: vel ? vel.clone().add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(-0.6, 0.8), rnd(-0.6, 0.6))) : new THREE.Vector3(dir * rnd(1, 4.5) * power + rnd(-1.5, 1.5), rnd(2.5, 6.5) * power, rnd(-2, 2)), r: new THREE.Vector3(rnd(0, 6), rnd(0, 6), rnd(0, 6)), w: new THREE.Vector3(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)), size: rnd(...S.T.size), t: 0, rest: 0, col: S.T.tints ? new THREE.Color(pick(S.T.tints)) : null, ph: Math.random() * 6.28 });
   }
   update(dt) {
     for (const k in this.sets) {
       const S = this.sets[k]; const T = S.T; let n = 0;
       for (let i = S.list.length - 1; i >= 0; i--) {
-        const d = S.list[i]; d.t += dt; d.v.y -= 15 * dt; d.p.addScaledVector(d.v, dt); d.r.addScaledVector(d.w, dt);
+        const d = S.list[i]; d.t += dt; d.v.y -= (T.grav ?? 15) * dt; if (T.drag) { d.v.multiplyScalar(Math.exp(-T.drag * dt)); if (T.flutter) { d.v.x += Math.sin(d.t * 5 + d.ph) * 2.2 * dt; d.w.x = Math.sin(d.t * 3.1 + d.ph) * 6; } } d.p.addScaledVector(d.v, dt); d.r.addScaledVector(d.w, dt);
         const floor = d.size * 0.6;
         if (d.p.y < floor) { d.p.y = floor; if (T.splat) { this.onSplat?.(T.splat, d.p, d.size); S.list.splice(i, 1); continue; } if (T.splash) { d.t = Math.max(d.t, T.life); } else { d.v.y = Math.abs(d.v.y) * T.bounce; d.v.x *= 0.55; d.v.z *= 0.55; d.w.multiplyScalar(0.5); if (Math.abs(d.v.y) < 0.4) { d.v.y = 0; d.rest += dt; d.v.multiplyScalar(Math.max(0, 1 - dt * 8)); d.w.multiplyScalar(Math.max(0, 1 - dt * 8)); } } }
         if (d.t > T.life + 0.35) { S.list.splice(i, 1); continue; }
       }
-      for (const d of S.list) { const fade = d.t > T.life ? 1 - (d.t - T.life) / 0.35 : 1; if (T.stretch) { const sp = d.v.length(); this.q.setFromUnitVectors(this.fwd, this.dir.copy(d.v).normalize()); this.s.set(d.size, d.size, d.size * (1 + sp * 0.35)); } else { this.e.set(d.r.x, d.r.y, d.r.z); this.q.setFromEuler(this.e); this.s.setScalar(d.size); } this.s.multiplyScalar(Math.max(0.01, fade)); this.mx.compose(d.p, this.q, this.s); S.m.setMatrixAt(n++, this.mx); }
-      S.m.count = n; S.m.instanceMatrix.needsUpdate = true;
+      for (const d of S.list) { const fade = d.t > T.life ? 1 - (d.t - T.life) / 0.35 : 1; if (T.stretch) { const sp = d.v.length(); this.q.setFromUnitVectors(this.fwd, this.dir.copy(d.v).normalize()); this.s.set(d.size, d.size, d.size * (1 + sp * 0.35)); } else { this.e.set(d.r.x, d.r.y, d.r.z); this.q.setFromEuler(this.e); this.s.setScalar(d.size); } this.s.multiplyScalar(Math.max(0.01, fade)); this.mx.compose(d.p, this.q, this.s); if (d.col) S.m.setColorAt(n, d.col); S.m.setMatrixAt(n++, this.mx); }
+      S.m.count = n; S.m.instanceMatrix.needsUpdate = true; if (S.m.instanceColor) S.m.instanceColor.needsUpdate = true;
     }
   }
 }
@@ -138,11 +149,41 @@ const BLOOM_FS = `uniform float uT, uLife; uniform vec3 uCol; varying vec2 vUv;
 const TRAIL_VS = `attribute float aU; varying float vU; varying float vS; attribute float aS; void main(){ vU = aU; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const TRAIL_FS = `uniform vec3 uCol; uniform float uFade; varying float vU; varying float vS;
   void main(){ float b = floor(pow(vU, 1.4) * 4.0) / 4.0; float edge = step(abs(vS), 0.35 + 0.65 * vU); float a = b * edge * uFade; if (a <= 0.01) discard;
-    gl_FragColor = vec4(mix(uCol, vec3(1.0), step(0.75, b) * step(abs(vS), 0.45)) * a * 1.8, a); }`;
+    gl_FragColor = vec4(mix(uCol, min(vec3(1.0), uCol * 1.9 + 0.15), step(0.75, b) * step(abs(vS), 0.45)) * a * 1.8, a); }`; // (a hot core of its own colour, never a white slab)
 // fine pixel sparkles: a 5x5-texel cross that twinkles (arms shrink), white core, tinted arms
 const SPARK_VS = `attribute vec4 aC; varying vec4 vC; uniform float uPx, uPointK; void main(){ vC = aC; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(5.0, uPx * aC.a * uPointK); gl_Position = projectionMatrix * mv; }`;
 const SPARK_FS = `varying vec4 vC; void main(){ vec2 g = floor(gl_PointCoord * 5.0) - 2.0; float d = abs(g.x) + abs(g.y); float cross = step(min(abs(g.x), abs(g.y)), 0.0);
     float arm = step(d, vC.a > 0.6 ? 2.0 : 1.0); float m = cross * arm; if (m < 0.5) discard; gl_FragColor = vec4(mix(vC.rgb, vec3(1.0), step(d, 0.0)) * 1.8, 1.0); }`;
+// GRAVITY LENS: a square grid of fine lines bent by a travelling ripple and pulled into a well (space itself warping),
+// pixel-quantised, with a Chebyshev-blended (square-ish) falloff: reads as distortion, never as a round glow
+const LENS_FS = `uniform float uT, uLife; uniform vec3 uCol; varying vec2 vUv;
+  void main(){ vec2 uv = (floor(vUv * 112.0) + 0.5) / 112.0; vec2 p = uv * 2.0 - 1.0; float r = length(p);
+    float front = 0.12 + uLife * 1.05; float wave = sin((r - front) * 24.0) * exp(-abs(r - front) * 6.0);
+    vec2 q = p + (p / max(r, 1e-3)) * wave * 0.07 * (1.0 - uLife); q *= 1.0 + 0.45 * exp(-r * r * 5.0) * (1.0 - uLife);
+    vec2 g = abs(fract(q * 5.0) - 0.5); float line = step(min(g.x, g.y), 0.04);
+    float m = max(abs(p.x), abs(p.y)) * 0.55 + r * 0.45; float mask = 1.0 - smoothstep(0.55, 1.0, m);
+    float crest = 1.0 - smoothstep(0.0, 0.09, abs(r - front)); float life = smoothstep(0.0, 0.08, uLife) * (1.0 - smoothstep(0.55, 1.0, uLife));
+    float a = line * mask * (0.22 + crest * 1.1) * life; if (a < 0.01) discard;
+    gl_FragColor = vec4(mix(uCol, vec3(1.0), crest * 0.55) * a * 1.7, a); }`;
+// TIME-FREEZE GLASS: a cluster of Voronoi shards (bright fracture edges, a faint tint per facet, a glint sweeping across),
+// grown out to a jagged edge (whole cells only), pixel-quantised
+const GLASS_FS = `uniform float uT, uLife; uniform vec3 uCol; varying vec2 vUv;
+  vec2 h2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+  void main(){ vec2 uv = (floor(vUv * 96.0) + 0.5) / 96.0; vec2 p = uv * 2.0 - 1.0; vec2 c = p * 3.2; vec2 i = floor(c), f = fract(c); float d1 = 8.0, d2 = 8.0; vec2 id = vec2(0.0);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 pt = o + h2(i + o); float d = length(pt - f); if (d < d1) { d2 = d1; d1 = d; id = i + o; } else if (d < d2) d2 = d; }
+    float rid = h2(id).x; vec2 cc = (id + h2(id)) / 3.2; float grow = smoothstep(0.0, 0.25, uLife); float keep = step(length(cc) * (0.75 + 0.5 * rid), 0.95 * grow);
+    float edge = step(d2 - d1, 0.07); float glint = 1.0 - smoothstep(0.0, 0.12, abs(p.x * 0.7 + p.y - (uT * 2.2 - 1.6)));
+    float life = 1.0 - smoothstep(0.7, 1.0, uLife); float a = keep * (edge * 0.95 + (0.07 + 0.08 * rid) + glint * 0.35 * (0.4 + rid)) * life; if (a < 0.01) discard;
+    gl_FragColor = vec4(mix(uCol, vec3(1.0), edge * 0.6 + glint * 0.4) * a * 1.6, a); }`;
+function crackTex() { // radial ground fractures (jagged forks, a chipped centre): dark grey values, tinted per use
+  const N = 96, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); const img = g.createImageData(N, N); const d = img.data; let s = 11; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const put = (x, y, v) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= N || y >= N) return; const i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; };
+  const crack = (x, y, a, len, w) => { for (let k = 0; k < len; k++) { a += (r() - 0.5) * 0.5; x += Math.cos(a); y += Math.sin(a); for (let j = 0; j < w; j++) put(x + j * Math.sin(a), y - j * Math.cos(a), 30 + j * 20); if (k > 6 && r() < 0.06 && w > 1) crack(x, y, a + (r() < 0.5 ? -0.7 : 0.7), len * 0.45, w - 1); } };
+  for (let k = 0; k < 9; k++) crack(48, 48, (k / 9) * 6.283 + r() * 0.4, 18 + r() * 24, 2 + (r() < 0.4 ? 1 : 0));
+  for (let y = 40; y < 57; y++) for (let x = 40; x < 57; x++) if (Math.abs(x - 48) + Math.abs(y - 48) < 7 + r() * 2) put(x, y, 40 + r() * 40);
+  g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t;
+}
+let CRACK = null;
 class Sparkles {
   constructor(scene, cap = 260) {
     this.cap = cap; this.list = []; const g = new THREE.BufferGeometry(); this.pos = new Float32Array(cap * 3); this.col = new Float32Array(cap * 4);
@@ -160,7 +201,7 @@ class Sparkles {
     this.g.setDrawRange(0, n); this.g.attributes.position.needsUpdate = true; this.g.attributes.aC.needsUpdate = true;
   }
 }
-class Trail {
+export class Trail {
   constructor(scene, col, n = 26, width = 0.11) {
     this.n = n; this.w = width; this.hist = []; const g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 2 * 3); const u = new Float32Array(n * 2), sd = new Float32Array(n * 2); const idx = [];
     for (let i = 0; i < n; i++) { u[i * 2] = u[i * 2 + 1] = i / (n - 1); sd[i * 2] = -1; sd[i * 2 + 1] = 1; if (i < n - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
@@ -179,7 +220,7 @@ class Trail {
 }
 
 export class FX3D {
-  constructor(S) { this.S = S; this.scene = S.scene; this.debris = new Debris(S.scene); this.splats = new Splats(S.scene); this.debris.onSplat = (kind, p, size) => this.splats.add(kind, p, size * rnd(4, 7)); this.knocks = []; this.items = []; this.emitters = []; this.falls = []; this.sparkles = new Sparkles(S.scene); this.trails = []; this.lastMode = ''; this.castCol = '#9fd8ff'; this.pendingCast = null; this.castAt = -9; this.clock = 0; }
+  constructor(S) { this.S = S; this.scene = S.scene; this.debris = new Debris(S.scene); this.splats = new Splats(S.scene); this.debris.onSplat = (kind, p, size) => this.splats.add(kind, p, size * rnd(4, 7)); this.knocks = []; this.items = []; this.emitters = []; this.falls = []; this.sparkles = new Sparkles(S.scene); this.trails = []; this.follows = []; this.lastMode = ''; this.castCol = '#9fd8ff'; this.pendingCast = null; this.castAt = -9; this.clock = 0; }
   // ---- gore (medieval storytelling: dark crimson, physical)
   blood(p, n, dir = 1, kind = 'blood') { this.debris.burst(kind, p, n, dir, 0.8); }
   spurt(p, dir = 1, dur = 0.35, up = 0.6, kind = 'blood') { this.emitters.push({ p: p.clone(), vel: new THREE.Vector3(dir * 3.2, 3 + up * 3, 0.4), t: 0, dur, acc: 0, kind }); }
@@ -195,7 +236,7 @@ export class FX3D {
     if (mat) this.debris.burst(mat, p, big ? 14 : 8, dir, power);
     this.dust(new THREE.Vector3(p.x, 0.05, p.z), big ? 10 : 5);
     this.sparks(p, big ? 10 : 5, okind === 'burn' || kind === 'fire' ? 'fire' : okind === 'zap' ? 'zap' : 'hit');
-    if (v) this.knock(v.api.root, dir, Math.min(1.4, 0.35 + dmg / 30) * (crit ? 1.4 : 1));
+    if (v) { const kk = Math.min(1.4, 0.35 + dmg / 30) * (crit ? 1.4 : 1); if (v.perf && !v.perf.dead) v.perf.knock(new THREE.Vector3(dir, 0, 0), kk); else this.knock(v.api.root, dir, kk); }
     this.bloom(p.clone().add(new THREE.Vector3(0, 0, 0.35)), kind === 'apple' ? '#ffd890' : okind === 'zap' || kind === 'zap' ? '#9ef0ff' : okind === 'burn' || kind === 'fire' ? '#ffa040' : kind === 'magic' ? '#c8b0ff' : '#fff0c8', (big ? 1.3 : 0.9) * (crit ? 1.25 : 1));
     // magic looks only for energy / elemental / untyped (law) moves
     if (okind === 'zap' || kind === 'zap') this.lightning(p.clone().add(new THREE.Vector3(-0.6, 2.2, 0.2)), p);
@@ -229,6 +270,51 @@ export class FX3D {
     this.dust(new THREE.Vector3(root.position.x, 0.05, root.position.z), 4);
     tweens.to(root.position, { x: rest.x }, 0.5, { delay: 0.5, ease: 'outCubic', onUpdate: (e) => { root.rotation.z = rz0 - dx * 0.18 * (1 - e); } }).then(() => { root.rotation.z = rz0; });
   }
+  // ---- quality: low halves the counts and drops the shader layers; medium trims
+  get Q() { const q = this.S.engine?.quality; return q === 'low' ? 0.5 : q === 'medium' ? 0.75 : 1; }
+  /** IMPACT SHOCKWAVE: a ring of debris and dust thrown out along the ground, and the ground cracked under it (no round blobs) */
+  shockwave(pos, size = 1, { dust = true, leaves = false } = {}) {
+    const Q = this.Q, n = Math.round((8 + 10 * size) * Q), g = new THREE.Vector3(pos.x, 0.06, pos.z);
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rnd(-0.15, 0.15), sp = rnd(2.6, 4.6) * Math.sqrt(size); this.debris.burst('stone', g, 1, 1, 1, new THREE.Vector3(Math.cos(a) * sp, rnd(1.2, 2.6) * Math.sqrt(size), Math.sin(a) * sp * 0.7)); }
+    if (dust) { const P = this.S.parts; if (P) { const m = Math.round((14 + 12 * size) * Q); for (let i = 0; i < m; i++) { const a = (i / m) * 6.283 + rnd(-0.1, 0.1), sp = rnd(2.2, 3.4) * size; P.spawn({ pos: [g.x + Math.cos(a) * 0.2, 0.08, g.z + Math.sin(a) * 0.15], vel: [Math.cos(a) * sp, rnd(0.2, 0.6), Math.sin(a) * sp * 0.7], life: rnd(0.5, 0.9), size: rnd(10, 16), size1: 26, color: pick(['#b8a684', '#9a8a6a', '#d0c0a0']), alpha: 0.6, sprite: 'chip', drag: 3.6, grav: 0.6, floor: 0.04 }); } } }
+    if (leaves) { for (let i = 0; i < Math.round(10 * size * Q); i++) { const a = rnd(0, 6.283), sp = rnd(1.5, 3.5); this.debris.burst(i % 3 ? 'leaf' : 'petal', g, 1, 1, 1, new THREE.Vector3(Math.cos(a) * sp, rnd(2, 4), Math.sin(a) * sp * 0.7)); } }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: CRACK ||= crackTex(), color: '#4a3a2c', transparent: true, alphaTest: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+    m.position.set(g.x, 0.02, g.z); m.rotation.y = rnd(0, 6.28); m.userData.noInk = true; const S0 = 0.9 + size * 1.3; m.scale.setScalar(0.2);
+    return this.add(m, 2.6, (k) => { m.scale.setScalar(S0 * Math.min(1, k * 14)); m.material.opacity = 1 - Math.max(0, (k - 0.6) / 0.4); });
+  }
+  /** a burst of leaves and petals (a blow into the greenery, a regrown apple) */
+  leaves(pos, n = 10, power = 1, petals = 0.35) { const N = Math.round(n * this.Q); for (let i = 0; i < N; i++) { const a = rnd(0, 6.283); this.debris.burst(Math.random() < petals ? 'petal' : 'leaf', pos, 1, 1, 1, new THREE.Vector3(Math.cos(a) * rnd(0.8, 2.6) * power, rnd(1.2, 3.2) * power, Math.sin(a) * rnd(0.6, 1.8) * power)); } }
+  /** GRAVITY LENS: space warps round a point (a bent grid, a ripple travelling out, pulled into a well) */
+  lens(pos, size = 1.8, col = '#bfe4ff', life = 0.9) { if (this.Q < 0.75) return null; const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), smat(LENS_FS, col)); m.position.copy(pos); m.renderOrder = 7; m.userData.noInk = true; return this.add(m, life, () => m.quaternion.copy(this.S.camera.quaternion)); }
+  /** TIME-FREEZE GLASS: a cluster of shards hangs round a point frozen in time, a glint sweeping across */
+  freeze(pos, size = 1.2, life = 0.9, col = '#ffe7a8') { if (this.Q < 0.75) { this.sparks(pos, 6, 'hit'); return null; } const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), smat(GLASS_FS, col)); m.position.copy(pos); m.renderOrder = 7; m.userData.noInk = true; return this.add(m, life, () => m.quaternion.copy(this.S.camera.quaternion)); }
+  /** a glowing banded trail that follows get() while live() (golden force trails behind the orbiting apples) */
+  follow(get, live, col = '#ffcf6a', width = 0.075, n = 22, spark = true) { const tr = new Trail(this.scene, col, n, width); this.follows.push({ tr, get, live, t: 0, sp: 0, spark }); return tr; }
+  /** SPIT: a ballistic stream of stretched drops from the mouth onto Isaac (venom, fire, ice, water, light) */
+  spit(from, to, kind = 'venom', dur = 0.3) {
+    const type = kind === 'fire' ? 'spark3' : kind === 'ice' ? 'ice' : kind === 'water' ? 'water' : kind === 'light' ? 'spark3' : 'venom'; const T = TYPES[type]; const g = T.grav ?? 15; const n = Math.round(16 * this.Q);
+    for (let i = 0; i < n; i++) { const tt = dur * rnd(0.85, 1.15); const v = new THREE.Vector3().subVectors(to, from).multiplyScalar(1 / tt); v.y += 0.5 * g * tt; v.add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.3, 0.3))); this.debris.burst(type, from, 1, 1, 1, v); }
+    const col = kind === 'fire' ? '#ffb040' : kind === 'ice' ? '#cfeeff' : kind === 'light' ? '#fff2b0' : kind === 'water' ? '#8fd0ff' : '#b8f070';
+    for (let i = 0; i < Math.round(10 * this.Q); i++) { const v = new THREE.Vector3().subVectors(to, from).multiplyScalar(1 / dur).add(new THREE.Vector3(rnd(-0.6, 0.6), rnd(-0.2, 0.8), rnd(-0.4, 0.4))); this.sparkles.spawn(from, { vel: v, life: dur * 1.1, col, drag: 0.2 }); }
+    this.after(dur, () => { this.sparks(to, 6, kind === 'fire' ? 'fire' : 'hit'); if (kind === 'fire') this.flame(new THREE.Vector3(to.x, 0, to.z + 0.2), 1.0); this.bloom(to, col, 0.8); });
+  }
+  /** GUST: a wing-beat of air: pale streaks curving onto Isaac, leaves torn along, dust kicked at his feet */
+  gust(from, to, dur = 0.3) {
+    const D = new THREE.Vector3().subVectors(to, from); const side = new THREE.Vector3(-D.z, 0, D.x).normalize();
+    for (let k = 0; k < Math.round(5 * this.Q); k++) { const o = (k - 2) * 0.22, ph = rnd(0, 6.28), t0 = this.clock; const P = new THREE.Vector3();
+      const tr = this.follow(() => { const u = Math.min(1, (this.clock - t0) / dur); return P.copy(from).addScaledVector(D, u).addScaledVector(side, o * (1 - u) + Math.sin(u * 9 + ph) * 0.12).add(new THREE.Vector3(0, o * 0.6 * (1 - u), 0)); }, () => this.clock - t0 < dur, '#4e6e66', 0.022, 14, false); tr.mat.uniforms.uFade.value = 0.5; } // (faint air lines, never white slabs)
+    for (let i = 0; i < Math.round(12 * this.Q); i++) { const v = D.clone().multiplyScalar(1 / dur * rnd(0.6, 1.0)).add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0, 1.2), rnd(-0.6, 0.6))); this.debris.burst(i % 4 ? 'leaf' : 'petal', from.clone().addScaledVector(D, rnd(0, 0.3)), 1, 1, 1, v); }
+    this.after(dur, () => this.dust(new THREE.Vector3(to.x, 0.05, to.z), 10));
+  }
+  /** an apple strike landing, scaled by the reckoner's score tier (0 .. 4): bigger numbers, more spectacle */
+  appleImpact(p, tier = 1, { kind = 'arc', col = '#ffd27a' } = {}) {
+    const Q = this.Q; this.debris.burst('apple', p, Math.round((5 + tier * 3) * Q), 1, 0.8 + tier * 0.15); this.sparks(p, 3 + tier * 3, 'hit'); this.bloom(p.clone().add(new THREE.Vector3(0, 0, 0.3)), col, 0.7 + tier * 0.25);
+    for (let i = 0; i < Math.round((6 + tier * 5) * Q); i++) { const a = (i / 12) * 6.283; this.sparkles.spawn(p, { vel: new THREE.Vector3(Math.cos(a) * (1.4 + tier * 0.5), Math.sin(a) * (1.4 + tier * 0.5), rnd(-0.6, 0.6)), life: 0.4 + tier * 0.08, col: i % 3 ? col : '#fff2c8', drag: 3 }); }
+    if (kind === 'seeds') this.debris.burst('seed', p, Math.round(10 * Q), 1, 1.1);
+    if (tier >= 2) { this.shockwave(new THREE.Vector3(p.x, 0, p.z), 0.6 + tier * 0.3, { leaves: tier >= 3 }); this.lens(p, 1.4 + tier * 0.5); }
+    if (tier >= 3) { this.leaves(p.clone().add(new THREE.Vector3(0, 0.3, 0)), 8 + tier * 3, 1.2); this.debris.burst('spark3', p, Math.round(12 * Q), 1, 1.2); }
+    if (tier >= 4) { this.freeze(p.clone().add(new THREE.Vector3(0, 0, 0.4)), 2.6, 0.7, '#d8a24a'); this.lens(p.clone().add(new THREE.Vector3(0, 0.2, 0.1)), 4.2, '#c8a060', 1.2); this.S.engine?.flash?.(0.12, 0xfff2cf, 0.25); }
+  }
   // ---- magic meshes
   add(mesh, life, upd) { this.scene.add(mesh); this.items.push({ mesh, life, t: 0, upd }); return mesh; }
   rune(pos, size = 2.2, col = '#a888ff') { const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), smat(RUNE_FS, col)); m.position.set(pos.x, 0.04, pos.z); m.renderOrder = 2; return this.add(m, 1.4, (k, it) => { m.rotation.y = it.t * 0.6; }); }
@@ -254,10 +340,12 @@ export class FX3D {
     for (let i = this.trails.length - 1; i >= 0; i--) { const T = this.trails[i]; T.t += dt; const ap = P?.appleWorld?.(new THREE.Vector3()); const live = md === 'throw' && mt > 0.3 && mt < 1.05;
       if (ap && live) { T.tr.push(ap, this.S.camera); T.spark += dt; while (T.spark > 0.025) { T.spark -= 0.025; this.sparkles.spawn(ap.clone().add(new THREE.Vector3(rnd(-0.06, 0.06), rnd(-0.06, 0.06), rnd(-0.06, 0.06))), { vel: new THREE.Vector3(rnd(-0.4, 0.4), rnd(-0.2, 0.5), rnd(-0.3, 0.3)), life: rnd(0.3, 0.6), col: pick(['#ffd890', '#ffb060', '#ffffff']) }); } }
       if (!live) { T.tr.mat.uniforms.uFade.value -= dt * 4; if (T.tr.mat.uniforms.uFade.value <= 0 || T.t > 3) { T.tr.dispose(); this.trails.splice(i, 1); } } }
+    for (let i = this.follows.length - 1; i >= 0; i--) { const F = this.follows[i]; F.t += dt; const on = F.live(); if (on) { const q = F.get(); if (q) { F.tr.push(q, this.S.camera); F.sp += dt; if (F.spark && F.sp > 0.04) { F.sp = 0; this.sparkles.spawn(q, { vel: new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.1, 0.4), rnd(-0.3, 0.3)), life: 0.4, col: '#ffe9a8', drag: 2 }); } } }
+      else { F.tr.mat.uniforms.uFade.value -= dt * 4; if (F.tr.mat.uniforms.uFade.value <= 0 || F.t > 6) { F.tr.dispose(); this.follows.splice(i, 1); } } }
     for (let i = this.emitters.length - 1; i >= 0; i--) { const em = this.emitters[i]; em.t += dt; em.acc += dt; while (em.acc > 0.03) { em.acc -= 0.03; this.debris.burst(em.kind, em.p, 2, 1, 1, em.vel); } if (em.t > em.dur) this.emitters.splice(i, 1); }
     for (let i = this.falls.length - 1; i >= 0; i--) { const f = this.falls[i]; f.t += dt; f.v.y -= 15 * dt; f.root.position.addScaledVector(f.v, dt); f.root.rotation.z -= f.w * dt; if (f.root.position.y < 0) { f.root.position.y = 0; f.v.y = Math.abs(f.v.y) * 0.35; f.v.x *= 0.6; f.w *= 0.6; } if (f.t > 2) this.falls.splice(i, 1); }
     for (let i = this.knocks.length - 1; i >= 0; i--) {
-      const k = this.knocks[i]; k.t += dt; const acc = -150 * k.off - 15 * k.v; k.v += acc * dt; k.off += k.v * dt; const tacc = -110 * k.tilt - 11 * k.tv; k.tv += tacc * dt; k.tilt += k.tv * dt;
+      const k = this.knocks[i]; k.t += dt; const ns = Math.ceil(dt / (1 / 120)), h = dt / ns; for (let j = 0; j < ns; j++) { k.v += (-150 * k.off - 15 * k.v) * h; k.off += k.v * h; k.tv += (-110 * k.tilt - 11 * k.tv) * h; k.tilt += k.tv * h; } // (sub-stepped: stable at any frame time)
       k.root.position.x = k.x0 + k.off; k.root.rotation.z = k.rz0 + k.tilt; k.root.position.y = k.y0 - 0.08 * k.s * Math.exp(-k.t * 7) * Math.abs(Math.sin(k.t * 16));
       if (k.t > 1.4) { k.root.position.x = k.x0; k.root.position.y = k.y0; k.root.rotation.z = k.rz0; this.knocks.splice(i, 1); }
     }

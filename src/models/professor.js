@@ -75,7 +75,7 @@ function appleParts() {
   for (const k of ['mat', 'matB', 'stemMat', 'leafMat']) APPLE[k].flatShading = true;
   return APPLE;
 }
-function makeApple() {
+export function makeApple() {
   const A = appleParts(); const g = new THREE.Group(); const body = K.mesh(A.geo, A.mat, g); K.mesh(A.stem, A.stemMat, g);
   const leaf = K.mesh(A.leaf, A.leafMat, g); leaf.position.set(0.008, 0.07, 0); leaf.rotation.set(0.3, 0.6, 0.5);
   g.userData = { body, bite: (on) => { body.geometry = on ? A.bitten : A.geo; body.material = on ? A.matB : A.mat; } }; return g;
@@ -220,7 +220,7 @@ const ACT = {
 const ACT_DUR = { throw: 1.45, cast: 1.7, eat: 2.1, dodge: 1.0, hurl: 1.6, spin: 1.45, gravity: 1.5, timestop: 1.8, grab: 0.9 };
 const ACT_IMPACT = { throw: 0.6, hurl: 0.85, spin: 0.78, gravity: 0.72, timestop: 0.95, grab: 0.3 };
 const ATTACKS = ['throw', 'hurl', 'spin', 'gravity', 'timestop', 'grab'];
-const IDLES = ['float', 'chill', 'think', 'ponder', 'invent', 'write', 'heroic'];
+const IDLES = ['float', 'chill', 'think', 'ponder', 'invent', 'write', 'heroic', 'ready'];
 export function createProfessor() {
   const root = new THREE.Group(); root.name = 'professor';
   const body = new THREE.Group(); body.name = 'hero'; root.add(body);
@@ -274,10 +274,17 @@ export function createProfessor() {
       a('thighL', -0.04, 0.1, -0.2); a('thighR', 0.02, -0.1, 0.18); a('shinL', 0.08); a('shinR', 0.04); a('footL', -0.03, 0, 0.12); a('footR', 0, 0, -0.12); a('hips', 0, 0.05, 0);
       a('chest', -0.1, -0.08, 0); a('neck', -0.06); a('head', -0.12, 0.28 + Math.sin(t * 0.3) * 0.05, 0.03);
       a('uarmR', 0.25, 0, -0.75); a('farmR', -1.7); a('handR', 0.5); a('uarmL', -0.55, 0.1, 0.35); a('farmL', -0.9); a('handL', 0.4); },
+    ready(a, t) { // BATTLE STANCE: side-on, the left foot forward and both knees soft, weight low; the left palm up and open, conducting the
+      // apples that circle him (a slow figure in the air), the right hand drawn back by the hip ready to fling; he breathes
+      const br = Math.sin(t * 1.7), c = Math.sin(t * 1.15), c2 = Math.cos(t * 0.85);
+      a('thighL', -0.2, 0.1, -0.12); a('shinL', 0.26); a('footL', -0.08, 0, 0.06); a('thighR', 0.16, -0.08, 0.12); a('shinR', 0.2); a('footR', -0.06, 0, -0.06);
+      a('hips', 0.02, 0.2, 0); a('spine', 0.03, -0.06, 0); a('chest', 0.05 + br * 0.015, -0.14, 0.02); a('neck', -0.03); a('head', -0.06 + br * 0.01, -0.06 + c2 * 0.04, 0);
+      a('uarmL', -0.72 + c * 0.06, 0.12, 0.26 + c2 * 0.04); a('farmL', -0.92 + c2 * 0.08); a('handL', 0.5 + c * 0.1, 0.3);
+      a('uarmR', 0.16 + br * 0.02, 0, -0.36); a('farmR', -0.42); a('handR', 0.25, 0, -0.15); },
     sleep(a, t) { a('uarmL', -2.7, 0, 0.6); a('uarmR', -2.7, 0, -0.6); a('farmL', -2.0); a('farmR', -2.0); a('chest', Math.sin(t * 1.1) * 0.04); a('head', 0.25 + Math.sin(t * 1.1) * 0.02, 0.35, 0.1); a('thighL', -0.7); a('shinL', 1.3); a('thighR', -0.08, 0, 0.12); a('shinR', 0.05); a('footR', 0.3); },
   };
   // body offsets per pose: [lift (m), rotX (recline), posZ, posX]
-  const BODY = { heroic: [0, 0, 0, 0], float: [0, 0, 0, 0], chill: [0, -0.06, 0, 0], think: [0, 0, 0, 0], ponder: [0, 0, 0, 0], invent: [0, 0, 0, 0], write: [0, 0.04, 0, 0], sleep: [0.08, -1.42, 0.0, 0] }; // grounded
+  const BODY = { ready: [0, 0, 0, 0], heroic: [0, 0, 0, 0], float: [0, 0, 0, 0], chill: [0, -0.06, 0, 0], think: [0, 0, 0, 0], ponder: [0, 0, 0, 0], invent: [0, 0, 0, 0], write: [0, 0.04, 0, 0], sleep: [0.08, -1.42, 0.0, 0] }; // grounded
   const bonkPose = (a, m) => { // ~2.5 s from lying asleep: jolt -> sit up rubbing head -> look up -> EUREKA finger up -> rise into the float
     const sit = ease((m - 0.12) / 0.5), rub = m > 0.25 && m < 1.0 ? 1 : 0, look = ease((m - 0.9) / 0.3) * (1 - ease((m - 2.0) / 0.4)), eur = ease((m - 1.35) / 0.25) * (1 - ease((m - 2.15) / 0.3));
     a('uarmR', -2.3 * rub - 2.6 * eur, 0, -0.5 * rub); a('farmR', (-1.7 + Math.sin(m * 22) * 0.25) * rub - 0.2 * eur); a('handR', 0.4 * rub - 0.5 * eur);
@@ -395,6 +402,8 @@ export function createProfessor() {
       return undefined;
     },
     /** grounded locomotion: ground speed in m/s (the scene moves root); the walk cycle blends in above ~0.12 m/s */
+    /** the kick of a launch through his body: a half step back, a dip, a twist (k ~0.5..1.5) */
+    recoil(k = 1) { st.kz.kick(-2.6 * k); st.squash.kick(3.5 * k); st.kx.kick(1.2 * k); st.jolt.kick(4 * k); },
     locomote(speed = 0) { st.walkSpd = Math.max(0, speed); },
     /** turn smoothly to a heading (root.rotation.y), or null to stop steering */
     face(ry) { st.faceRy = ry; },

@@ -21,12 +21,20 @@ function mats() {
   MATS.brass = new THREE.MeshStandardMaterial({ map: texOf((S) => brass(S, 0, 0, 16, 16, { seed: 3, patina: 0.35 }), 16, 16), roughness: 0.38, metalness: 0.45, flatShading: true, toneMapped: false });
   MATS.glass = new THREE.MeshStandardMaterial({ color: 0xd8eef0, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, depthWrite: false, side: THREE.DoubleSide, flatShading: true, toneMapped: false });
   MATS.glassEdge = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.BackSide, toneMapped: false });
-  const sand = (r, g, b) => texOf((S) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const h = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1; S.pix(x, y, '#' + [r * (0.86 + h * 0.22), g * (0.86 + h * 0.2), b * (0.84 + h * 0.2)].map((c) => Math.min(255, Math.round(c)).toString(16).padStart(2, '0')).join('')); } }, 16, 16);
-  MATS.sand = new THREE.MeshStandardMaterial({ map: sand(222, 178, 104), roughness: 0.95, flatShading: true, toneMapped: false, side: THREE.DoubleSide });
-  MATS.sandLow = new THREE.MeshStandardMaterial({ map: sand(214, 110, 82), roughness: 0.95, flatShading: true, toneMapped: false, side: THREE.DoubleSide });
+  // SAND: settled strata (thin darker / paler layers, as real sand lies in a glass), salt-and-pepper grains, dark pips, a few
+  // bright quartz glints; mapped by HEIGHT so the layers stay level through both bulbs (rebuild sets the UVs)
+  const sand = (base, dark, pale) => texOf((S) => { const mix = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k); const hex = (c) => '#' + c.map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+    for (let y = 0; y < 64; y++) { const band = hash2(Math.floor(y / 3), 5, 11); const layer = band > 0.72 ? mix(base, dark, 0.62) : band < 0.2 ? mix(base, pale, 0.55) : base; const wav = Math.round(Math.sin(y * 0.7) * 1.2);
+      for (let x = 0; x < 32; x++) { const h = hash2(x + wav, y, 3), h2 = hash2(x, y, 9); let c = mix(layer, h < 0.5 ? dark : pale, Math.abs(h - 0.5) * 0.5);
+        if (h2 > 0.93) c = mix(dark, [70, 50, 34], 0.35); else if (h2 < 0.035) c = pale.map((v) => v + 18); else if ((x + y) % 7 === 0 && h > 0.7) c = mix(c, dark, 0.3);
+        S.pix(x, y, hex(c)); } } }, 32, 64, false);
+  MATS.sand = new THREE.MeshStandardMaterial({ map: sand([182, 140, 88], [118, 84, 50], [214, 182, 128]), roughness: 0.95, flatShading: true, toneMapped: false, side: THREE.DoubleSide });
+  MATS.sandLow = new THREE.MeshStandardMaterial({ map: sand([184, 98, 70], [120, 52, 40], [214, 150, 112]), roughness: 0.95, flatShading: true, toneMapped: false, side: THREE.DoubleSide });
   MATS.gold = new THREE.MeshStandardMaterial({ map: texOf((S) => brass(S, 0, 0, 8, 8, { seed: 9, ramp: RAMP.gold, patina: 0.1 }), 8, 8), roughness: 0.3, metalness: 0.55, flatShading: true, toneMapped: false });
   MATS.cork = new THREE.MeshStandardMaterial({ map: texOf((S) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const h = Math.abs(Math.sin(x * 7.1 + y * 3.7) * 9137.1) % 1; S.pix(x, y, h > 0.85 ? '#5a3a20' : h > 0.4 ? '#a8784a' : '#c08e5a'); } }, 16, 16), roughness: 0.9, flatShading: true, toneMapped: false });
-  MATS.grain = new THREE.PointsMaterial({ color: 0xe8c07a, size: 0.07, sizeAttenuation: true, toneMapped: false });
+  MATS.grain = new THREE.PointsMaterial({ color: 0xdcbc86, size: 0.06, sizeAttenuation: true, toneMapped: false });
+  // the falling STREAM: a thin ribbon of pixel grains (two crossed cards) whose texture scrolls down while it pours
+  MATS.stream = new THREE.MeshBasicMaterial({ map: texOf((S) => { for (let y = 0; y < 64; y++) for (let x = 0; x < 4; x++) { const h = hash2(x, y, 21); if ((x === 1 || x === 2) ? h > 0.3 : h > 0.82) S.pix(x, y, h > 0.9 ? '#f2dcaa' : h > 0.6 ? '#d6b47e' : '#a88456'); } }, 4, 64), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, toneMapped: false, depthWrite: false });
   MATS.spark = new THREE.PointsMaterial({ color: 0xfff0b0, size: 0.09, sizeAttenuation: true, transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false });
   return MATS;
 }
@@ -62,6 +70,7 @@ export class Hourglass extends Body {
     // the falling stream + the bouncing grains (and climbing sparks when healing)
     this.NS = 70; this.sp = new Float32Array(this.NS * 3); this.sv = Array.from({ length: this.NS }, () => ({ y: 0, vy: 0, x: 0, z: 0, vx: 0, vz: 0, on: false, up: false }));
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(this.sp, 3)); this.grains = new THREE.Points(sg, m.grain); this.grains.frustumCulled = false; p.add(this.grains);
+    this.stream = new THREE.Group(); for (const r of [0, Math.PI / 2]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1).translate(0, -0.5, 0), m.stream.clone()); q.rotation.y = r; this.stream.add(q); } this.stream.position.y = 0.02; p.add(this.stream);
     this.SP = new Float32Array(30 * 3); this.spv = Array.from({ length: 30 }, () => ({ t: 9, a: 0, y0: 0 })); const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.BufferAttribute(this.SP, 3)); this.sparks = new THREE.Points(kg, m.spark); this.sparks.frustumCulled = false; p.add(this.sparks);
     // the reading: an engraved brass plate on the base
     this.lab = new Tag({ w: 2.6, h: 0.72, kind: 'brass', depth: 0.1 }); this.lab.group.position.set(0, -GH - 0.62, 1.05); p.add(this.lab.group); // the count, engraved on a brass plate
@@ -70,13 +79,19 @@ export class Hourglass extends Body {
     this.hp = null; this.max = 1; this.shown = 1; this.target = 1; this.lastBuild = -1; this.shake = new Spring(0, 30, 0.2); this.spin = new Spring(0, 7, 0.35); this.flow = 0; this.low = false; this.hit = this.glass;
   }
   rebuild(f) {
-    const n = 10, m = mats(); const uT = 0.06 + 0.86 * Math.pow(Math.max(0, f), 0.85), uB = 0.06 + 0.82 * Math.pow(Math.max(0, 1 - f), 0.85);
-    // top: from the axis at the surface (dipping into a funnel above the neck) out to the wall, down the wall to the neck
-    const tp = [[0.0005, uT * GH - 0.12 * Math.min(1, f * 3)], [bulbR(uT) * 0.55, uT * GH - 0.03], [bulbR(uT) * 0.93, uT * GH]]; for (let i = 6; i >= 0; i--) { const u = (uT * i) / 6; tp.push([bulbR(u) * 0.93, u * GH]); } tp.push([0.0005, 0.01]);
-    this.topS.geometry.dispose(); this.topS.geometry = f > 0.004 ? lathe(tp.reverse(), n) : new THREE.BufferGeometry();
-    // bottom: a heap (cone on top), resting on the base of the lower bulb
-    const yb = (u) => -u * GH; const top = 1 - uB; const bp = [[0.0005, yb(top) + 0.22 * Math.min(1, (1 - f) * 2.5)], [bulbR(top) * 0.5, yb(top) + 0.08], [bulbR(top) * 0.93, yb(top)]]; for (let i = 1; i <= 6; i++) { const u = top + (0.985 - top) * (i / 6); bp.push([bulbR(u) * 0.93, yb(u)]); } bp.push([0.0005, yb(0.985)]);
-    this.botS.geometry.dispose(); this.botS.geometry = lathe(bp, n);
+    const n = 10, m = mats(); const uT = 0.06 + 0.7 * Math.pow(Math.max(0, f), 0.85), uB = 0.06 + 0.72 * Math.pow(Math.max(0, 1 - f), 0.85); // (never brim-full: an air gap shows the sand's surface)
+    // height-mapped UVs (the strata stay level), and a little unevenness on the free surface (real sand never lies true)
+    const finish = (g, nSurf, np, seed) => { const P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) { const j = i % np, a = Math.floor(i / np) % n; if (j < nSurf && j > 0) P.setY(i, P.getY(i) + (hash2(a, j, seed) - 0.5) * 0.035); U.setY(i, (P.getY(i) + GH) / (2 * GH)); } P.needsUpdate = true; U.needsUpdate = true; g.computeVertexNormals(); return g; };
+    // top: a stepped crater (slumped ledges) draining into the funnel over the neck, then down the wall to the neck
+    const yT = uT * GH, rT = bulbR(uT) * 0.93, dip = 0.2 * Math.min(1, f * 3) * (f < 0.98 ? 1 : 0.4);
+    const tp = [[0.0005, yT - dip], [rT * 0.14, yT - dip * 0.86], [rT * 0.26, yT - dip * 0.56], [rT * 0.38, yT - dip * 0.5], [rT * 0.56, yT - dip * 0.22], [rT * 0.7, yT - dip * 0.17], [rT, yT]];
+    const nT = tp.length; for (let i = 5; i >= 0; i--) { const u = (uT * i) / 5; tp.push([bulbR(u) * 0.93, u * GH]); } tp.push([0.0005, 0.01]);
+    this.topS.geometry.dispose(); this.topS.geometry = f > 0.004 ? finish(lathe(tp, n), nT, tp.length, 7) : new THREE.BufferGeometry();
+    // bottom: a heap that has slumped in terraces (angle of repose), resting on the floor of the lower bulb
+    const yb = (u) => -u * GH; const top = 1 - uB, y0 = yb(top), rB = bulbR(top) * 0.93, hk = 0.26 * Math.min(1, (1 - f) * 2.5);
+    const bp = [[0.0005, y0 + hk], [rB * 0.1, y0 + hk * 0.9], [rB * 0.2, y0 + hk * 0.64], [rB * 0.3, y0 + hk * 0.6], [rB * 0.46, y0 + hk * 0.33], [rB * 0.58, y0 + hk * 0.29], [rB * 0.78, y0 + hk * 0.1], [rB, y0]];
+    const nB = bp.length; for (let i = 1; i <= 5; i++) { const u = top + (0.985 - top) * (i / 5); bp.push([bulbR(u) * 0.93, yb(u)]); } bp.push([0.0005, yb(0.985)]);
+    this.botS.geometry.dispose(); this.botS.geometry = finish(lathe(bp, n), nB, bp.length, 13); this.heapTop = y0 + hk;
     for (const s of [this.topS, this.botS]) s.material = this.low ? m.sandLow : m.sand;
   }
   paint(hp, max) {
@@ -99,14 +114,15 @@ export class Hourglass extends Body {
     this.flow += ((draining ? 1 : this.target > 0.002 && this.target < 0.999 ? 0.08 : 0) - this.flow) * Math.min(1, dt * 6);
     if (Math.abs(this.shown - this.lastBuild) > 0.004) { this.lastBuild = this.shown; this.rebuild(this.shown); }
     // grains: a thin column from the neck to the heap (plus a trickle always, like a real glass), bouncing a little
-    const heapY = -(1 - (0.06 + 0.82 * Math.pow(Math.max(0, 1 - this.shown), 0.85))) * GH + 0.12;
+    const heapY = -(1 - (0.06 + 0.72 * Math.pow(Math.max(0, 1 - this.shown), 0.85))) * GH + 0.12;
     for (let i = 0; i < this.NS; i++) { const g = this.sv[i];
       if (!g.on && Math.random() < this.flow * dt * 60 * 0.35) { g.on = true; g.up = false; g.x = (Math.random() - 0.5) * 0.03; g.z = (Math.random() - 0.5) * 0.03; g.y = -0.02; g.vy = -0.6 - Math.random() * 0.4; g.vx = 0; g.vz = 0; }
       if (!g.on && filling && Math.random() < dt * 25) { g.on = true; g.up = true; const a = Math.random() * TAU, r = Math.random() * 0.4; g.x = Math.cos(a) * r; g.z = Math.sin(a) * r; g.y = heapY; g.vy = 1.6 + Math.random(); }
       if (g.on) { if (g.up) { g.y += g.vy * dt; g.x *= 1 - dt * 3; g.z *= 1 - dt * 3; if (g.y > 0.02) { g.y = 0.02 + Math.random() * 0.3; g.on = Math.random() < 0.0; } }
         else { g.vy -= 9.8 * dt; g.y += g.vy * dt; g.x += g.vx * dt; g.z += g.vz * dt; if (g.y < heapY) { if (Math.abs(g.vy) > 1.2 && Math.random() < 0.4) { g.vy = -g.vy * 0.22; g.vx = (Math.random() - 0.5) * 0.8; g.vz = (Math.random() - 0.5) * 0.8; g.y = heapY; } else g.on = false; } } }
       this.sp.set(g.on ? [g.x, g.y, g.z] : [0, -99, 0], i * 3); }
-    this.grains.geometry.attributes.position.needsUpdate = true; this.grains.material.color.set(this.low ? 0xe0886a : 0xe8c07a);
+    this.grains.geometry.attributes.position.needsUpdate = true; this.grains.material.color.set(this.low ? 0xd88a6c : 0xdcbc86);
+    { const len = Math.max(0.05, 0.02 - (this.heapTop ?? heapY)); const on = this.flow > 0.15 && this.shown > 0.004; this.stream.visible = on; if (on) { this.stream.scale.set(0.6 + this.flow * 0.5, len, 1); const mp = this.stream.children[0].material.map; mp.offset.y = (mp.offset.y + dt * 2.6) % 1; mp.repeat.y = len * 1.6; for (const q of this.stream.children) { q.material.opacity = Math.min(1, this.flow * 1.4); q.material.color.set(this.low ? 0xe8a084 : 0xffffff); } } }
     // healing sparks climbing round the glass (time rewinds)
     for (let i = 0; i < 30; i++) { const s = this.spv[i]; s.t += dt; if (s.t > 1 && filling && Math.random() < dt * 20) { s.t = 0; s.a = Math.random() * TAU; s.y0 = -GH * 0.9; } const on = s.t < 1; const y = on ? s.y0 + s.t * GH * 1.7 : -99; const r = on ? bulbR(Math.abs(y) / GH) + 0.06 : 0; this.SP.set([Math.cos(s.a + s.t * 4) * r, y, Math.sin(s.a + s.t * 4) * r], i * 3); }
     this.sparks.geometry.attributes.position.needsUpdate = true;

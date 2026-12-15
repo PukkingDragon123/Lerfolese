@@ -53,7 +53,7 @@ export class LimboBody {
     tex.magFilter = tex.minFilter = THREE.LinearFilter; // smooth painted look (the page pads every face, so no bleeding) tex.generateMipmaps = false; tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
     this.tex = tex; this.gg = new GGSkin(hd ? 2 : 1, { tex, data });
     this.root = new THREE.Group(); this.bones = {};
-    for (const b of BONES) { const g = new THREE.Group(); g.name = b; this.bones[b] = g; }
+    for (const b of BONES) { const g = new THREE.Group(); g.name = b; g.userData.rigBone = true; this.bones[b] = g; } // rigBone: the procedural layers (gfx/ragdoll.js Flex, gfx/acting.js) drive these too
     for (const b of BONES) { const p = BONE_PARENT[b]; (p ? this.bones[p] : this.root).add(this.bones[b]); }
     for (const b of SEC_BONES) { const g = new THREE.Group(); g.name = b; this.bones[SEC_PARENT[b]].add(g); this.bones[b] = g; }
     this.dims = rigDims(this.app); for (const b of BONES) this.bones[b].position.fromArray(this.dims.off[b]);

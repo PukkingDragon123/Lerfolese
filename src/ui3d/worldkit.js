@@ -148,8 +148,12 @@ export function titleDrop({ title, sub = '', kind = 'chapter', hold = 0.8, y = n
     if (U) { U.group.position.set(0.4, -th * 0.5 - 0.5, 0.3); U.update(dt); if (falling) U.hide(); } FT?.update(dt);
   } };
   const kill = () => { E.remove(up); root.parent?.remove(root); T.traverse((o) => { if (o.isMesh && !o.geometry?.userData?.shared) { /* cached geometry is shared */ } }); U?.dispose(); FT?.dispose(); if (CUR?.kill === kill) CUR = null; res(); };
-  E.add(up); CUR = { kill }; return done;
+  E.add(up); CUR = { kill, falling: () => falling, drop: () => { if (!falling) { falling = true; vy = 2; } } }; return done;
 }
+/** a title is hanging on screen (not yet falling away): other floating labels keep clear of it */
+export const titleUp = () => !!CUR && !CUR.falling?.();
+/** drop the hanging title now (a strike is being counted up where it hangs) */
+export const titleClear = () => CUR?.drop?.();
 
 // ---------------------------------------------------------------- TIME RIFT: the time stop, made visible
 let SM = null, SE = null;

@@ -210,6 +210,7 @@ export class HeatLayer {
   appleSpots() {
     const S = this.S; const out = []; const B = this.B; if (!B) return out;
     const orb = S.prof?.ctrl?.children?.[0]; if (orb) out.push({ key: 'orbit', root: orb, pos: S.prof.appleWorld(new THREE.Vector3()), scale: 0.45 });
+    for (const a of S.halo?.spots?.() || []) out.push(a); // his floating apples heat up too
     for (const v of S.held?.views?.values?.() || []) if (v.model && hasApple(v.o?.comps)) out.push({ key: v.uid, root: v.model, pos: v.g.position.clone(), scale: 1 });
     return out;
   }
