@@ -106,4 +106,4 @@
 - WATER: absolutely beautiful and realistic in every scene (rivers, lakes, ponds, the map).
 - STYLE: the whole game is a CEL-SHADED PAINTING: clean cel shadow bands with painterly, harmonious colour.
 - UI: a LOT better. A little ink and outline, SUPER INTERACTIVE (everything reacts), so beautiful.
-- MODELS (user, 2026-12-15, FINAL - overrides "Blender from now on / remake old models"): existing models KEEP the OLD base and art style (Isaac and humanoids on the Limbo human base, the existing beasts). Do NOT remake existing models in Blender. Never launch big model or art passes without the user's explicit go-ahead.
+- MODELS (user, 2026-12-15, NEWEST): REMAKE the models, but on the OLD base (Limbo human engine for Isaac and humanoids, the existing beast rigs) in the game's OLD stylised art style. NOT the uncanny "realistic" Blender look (waxy long faces, mannequin realism), NOT crude pixel blocks, NOT visible combined-shape seams: each body reads as one continuous, polished, appealing form. Show the user one finished model before batching the rest.
