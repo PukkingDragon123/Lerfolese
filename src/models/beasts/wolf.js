@@ -151,6 +151,46 @@ export function quadCage(D) {
   return { BONES, J, hx, hxi, W, unW, build, EYES, EARS, GROUP, place, HK };
 }
 
+// ---------------------------------------------------------------- free sweeps (crab legs, bird necks, serpent necks, sprawled limbs)
+/** cross-section profiles in (side, up) unit coords, round the loop: faceted, never round */
+export const PROF = {
+  hex: [[0, 1], [0.86, 0.5], [0.86, -0.5], [0, -1], [-0.86, -0.5], [-0.86, 0.5]],
+  oct: [[0, 1], [0.7, 0.72], [1, 0.05], [0.74, -0.68], [0, -1], [-0.74, -0.68], [-1, 0.05], [-0.7, 0.72]],
+  keel: [[0, 1], [0.62, 0.78], [1, 0.22], [0.92, -0.46], [0.48, -0.9], [0, -1], [-0.48, -0.9], [-0.92, -0.46], [-1, 0.22], [-0.62, 0.78]], // a back ridge, a flat belly
+};
+/** one authored tube through stations [{ p, w, h, b (bone | weights | fn(p)), up?, side?, prof?, rot? }]; each loop is the profile
+ *  scaled by w (side) and h (up) in a frame from the path tangent and an up (or side) hint; o: { up, side, prof, b, start, end } */
+export function sweep(C, S, o = {}) {
+  const rings = S.map((s, i) => {
+    const a = S[Math.max(0, i - 1)].p, b = S[Math.min(S.length - 1, i + 1)].p; const T = v3.norm(v3.sub(b, a)); let X, U; const sd = s.side || o.side;
+    if (sd) { X = v3.norm(v3.sub(sd, v3.mul(T, v3.dot(sd, T)))); U = v3.cross(T, X); } else { const u0 = s.up || o.up || [0, 1, 0]; U = v3.norm(v3.sub(u0, v3.mul(T, v3.dot(u0, T)))); X = v3.cross(U, T); }
+    if (s.rot) { const c = Math.cos(s.rot), n = Math.sin(s.rot); [X, U] = [v3.add(v3.mul(X, c), v3.mul(U, n)), v3.add(v3.mul(U, c), v3.mul(X, -n))]; }
+    const pts = (s.prof || o.prof || PROF.oct).map(([pa, pb]) => v3.add(s.p, v3.mul(X, pa * s.w), v3.mul(U, pb * s.h)));
+    return { pts, w: s.b ?? o.b, c: s.p };
+  });
+  return C.loft(rings, { start: o.start === undefined ? 'flat' : o.start, end: o.end === undefined ? 'flat' : o.end });
+}
+/** skin weights along a bone chain (root -> tip names, joint positions J): each point rides the bone whose segment it
+ *  projects onto, blended 50/50 across a joint within hw */
+export function chainWeights(J, names, hw = 0.06) {
+  const P = names.map((n) => J[n]); const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(...v3.sub(P[i], P[i - 1])));
+  return (p) => {
+    let best = 1e9, s = 0;
+    for (let k = 0; k + 1 < P.length; k++) { const ab = v3.sub(P[k + 1], P[k]); const L2 = v3.dot(ab, ab) || 1e-9; let t = v3.dot(v3.sub(p, P[k]), ab) / L2; if (k > 0) t = Math.max(0, t); if (k + 2 < P.length) t = Math.min(1, t); const d = Math.hypot(...v3.sub(p, v3.add(P[k], v3.mul(ab, t)))); if (d < best) { best = d; s = S[k] + t * Math.sqrt(L2); } }
+    let k = 0; while (k + 1 < S.length && s >= S[k + 1]) k++; k = Math.min(k, names.length - 1);
+    if (k > 0 && s - S[k] < hw) { const t = (s - S[k]) / hw; return [[names[k], 0.5 + 0.5 * t], [names[k - 1], 0.5 - 0.5 * t]]; }
+    if (k + 1 < S.length && S[k + 1] - s < hw) { const t = (S[k + 1] - s) / hw; return [[names[k], 0.5 + 0.5 * t], [names[k + 1], 0.5 - 0.5 * t]]; }
+    return [[names[k], 1]];
+  };
+}
+/** a pair of eyes found on the mesh built so far by casting from inside the head out through the orbit (quadCage's, unwarped) */
+export function eyePair(C, Y) {
+  return [1, -1].map((s) => {
+    const o = [Y.from[0] * s, Y.from[1], Y.from[2]], d = v3.norm([Y.dir[0] * s, Y.dir[1], Y.dir[2]]); const c = v3.add(o, v3.mul(d, C.ray(o, d) - (Y.sink ?? 0))); const n = v3.norm([Y.n[0] * s, Y.n[1], Y.n[2]]);
+    const a = v3.norm(v3.sub(Y.up, v3.mul(n, v3.dot(Y.up, n)))); const b = v3.mul(v3.cross(n, a), s); return { c, n, a, b, s, ca: c, size: Y.size };
+  });
+}
+
 // ---------------------------------------------------------------- eyes: almond lenses set in the orbit, a pixel-painted iris
 const EYE_MATS = {};
 /** iris [rim, lower, upper] colours; pupil 'round' | 'slit' */
@@ -159,7 +199,7 @@ export function eyeMat(key, iris = [[104, 62, 20], [232, 172, 64], [204, 140, 44
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const u = ((x + 0.5) / W) * 2 - 1, v = ((y + 0.5) / H) * 2 - 1; const r = Math.hypot(x + 0.5 - 12.5, y + 0.5 - 6.2); let c;
     const lid = Math.pow(Math.max(0, 1 - u * u), 0.6);
-    const pup = pupil === 'slit' ? Math.abs(x + 0.5 - 12.5) < 1.1 && r < 4.4 : r < 2.1;
+    const pup = pupil === 'slit' ? Math.abs(x + 0.5 - 12.5) < 1.1 && r < 4.4 : pupil === 'bar' ? Math.abs(y + 0.5 - 6.2) < 1.05 && r < 4.6 : r < 2.1;
     if (Math.abs(v) > lid * 0.7 || Math.abs(u) > 0.86) c = [14, 12, 14]; // lids and corners
     else if (pup) c = [8, 6, 8];
     else if (r < 4.9) c = r > 4.1 ? iris[0] : y > 6 ? iris[1] : iris[2]; // iris lit from below, dark limbal ring

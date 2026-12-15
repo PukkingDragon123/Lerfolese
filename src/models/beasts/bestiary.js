@@ -9,56 +9,87 @@
 //   bronze_bull     Khalkotauros: a riveted bronze bull with a furnace glowing through every seam, nostrils and maw
 //   ladon           the hundred-voiced serpent of the Hesperides, coiled round a stump that bears three golden apples
 import { K, THREE, hex, quadRows, sculptQuad, asset, cageAsset, createGeneric, curved, rigidSkinned, add, fallSide } from './kit.js';
-import { quadCage, WOLF_DEF, eyeMat, eyeGeo, ramp, flow, feather, FE, lowN, mixq, sst, v3, lipY, jawTop, loop, F4 } from './wolf.js';
+import { quadCage, WOLF_DEF, eyeMat, eyeGeo, ramp, flow, feather, FE, lowN, mixq, sst, v3, lipY, jawTop, loop, F4, mir, sweep, PROF, chainWeights, eyePair } from './wolf.js';
 
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const J = (rows) => Object.fromEntries(rows.map(([n, , p]) => [n, p]));
 
 // ================================================================== KARKINOS (crab)
+// Hera's crab as an authored cage (wolf.js sweep): a broad pie-crust carapace (wider than long, domed over the gastric
+// region, a sharp toothed anterolateral rim), stalked eyes rising from their orbits, a mouth frame of flat maxilliped plates,
+// four pairs of jointed walking legs (a flattened merus up to a knee above the rim, carpus and propodus down to a pointed
+// dactyl) and folded chelipeds held before the mouth: the right one the crusher, both black-fingered. A few barnacles.
+const CLEG = [[0.15, 0.66, 0.94], [0.01, 0.22, 1], [-0.13, -0.24, 0.97], [-0.25, -0.7, 0.85]]; // [root z, plan angle (+ = forward), length]
+const legPts = (i, s = 1) => {
+  const [z, a, k] = CLEG[i]; const D = [Math.cos(a) * s, 0, Math.sin(a)]; const R = [0.4 * s, 0.5, z]; const K = v3.add(R, v3.mul(D, 0.38 * k)); K[1] = 0.7;
+  const A = v3.add(K, v3.mul(D, 0.22 * k)); A[1] = 0.25; const T = v3.add(A, v3.mul(D, 0.1 * k)); T[1] = 0.004; return { D, R, K, A, T, side: [-D[2], 0, D[0]] };
+};
+const chel = (s) => { const k = s < 0 ? 1.55 : 1.15; const m1 = [0.26 * s, 0.5, 0.3], m2 = [0.44 * s, 0.52, 0.5], cj = [0.38 * s, 0.55, 0.62]; const dir = v3.norm([-0.7 * s, 0.05, 0.85]); const pe = v3.add(cj, v3.mul(dir, 0.24 * k)); return { k, m1, m2, cj, dir, pe, ph: v3.add(pe, [0, 0.04 * k, 0], v3.mul(dir, -0.01 * k)) }; };
 const CRAB = (() => {
-  const rows = [['root', null, [0, 0, 0]], ['body', 'root', [0, 0.52, 0]], ['eye_L', 'body', [0.11, 0.7, 0.36]], ['eye_R', 'body', [-0.11, 0.7, 0.36]], ['mouth', 'body', [0, 0.5, 0.38]]];
+  const rows = [['root', null, [0, 0, 0]], ['body', 'root', [0, 0.52, 0]], ['eye_L', 'body', [0.1, 0.63, 0.35]], ['eye_R', 'body', [-0.1, 0.63, 0.35]], ['mouth', 'body', [0, 0.49, 0.4]]];
   for (const [s, L] of [[1, '_L'], [-1, '_R']]) {
-    const big = s < 0 ? 1.25 : 1; // the right claw is the crusher
-    rows.push(['carm1' + L, 'body', [0.3 * s, 0.5, 0.3]], ['carm2' + L, 'carm1' + L, [0.52 * s, 0.56, 0.5]], ['claw' + L, 'carm2' + L, [0.5 * s, 0.6, 0.78 * big]], ['pincer' + L, 'claw' + L, [0.44 * s, 0.56, 0.92 * big]]);
-    for (let i = 0; i < 4; i++) { const z = 0.16 - i * 0.17; rows.push(['leg' + i + 'a' + L, 'body', [0.42 * s, 0.5, z]], ['leg' + i + 'b' + L, 'leg' + i + 'a' + L, [0.68 * s, 0.6, z * 1.1]], ['leg' + i + 'c' + L, 'leg' + i + 'b' + L, [0.86 * s, 0.3, z * 1.16]]); }
+    const C = chel(s); rows.push(['carm1' + L, 'body', C.m1], ['carm2' + L, 'carm1' + L, C.m2], ['claw' + L, 'carm2' + L, C.cj], ['pincer' + L, 'claw' + L, C.ph]);
+    for (let i = 0; i < 4; i++) { const G = legPts(i, s); rows.push(['leg' + i + 'a' + L, 'body', G.R], ['leg' + i + 'b' + L, 'leg' + i + 'a' + L, G.K], ['leg' + i + 'c' + L, 'leg' + i + 'b' + L, G.A]); }
   }
   return rows;
 })();
 const CJ = J(CRAB);
-const CRAB_PAL = {
-  shell: { s: 'scale', c: hex('#8e3a22'), back: hex('#6a2a18'), backY: 0.55, sz: 0.05, seam: 0.05, age: 0.8, fn: (c, o, q, L) => { if (c.ny > 0.4 && K.vnoise(c.x * 14, c.y * 14, c.z * 14) > 0.7) K.tone(hex('#a85a34'), L + 0.05, o.col); } },
-  belly: { s: 'scale', c: hex('#d2b48e'), sz: 0.06, age: 0.4 }, tip: { s: 'keratin', c: hex('#1e1614'), rings: 120 }, joint: { s: 'skin', c: hex('#c89070'), age: 0.6 },
-  barn: { s: 'rock', c: hex('#bdb6a4'), age: 0.9 }, eye: { s: 'eye', c: hex('#1a1210'), pupil: 'none', iris: 0.95, rim: hex('#2a1810') }, mouth: { s: 'dark', c: hex('#3a1a14') },
-  default: { s: 'scale', c: hex('#8e3a22') },
-};
-function crabSculpt(S) {
-  // the domed carapace: wider than long, a scalloped spiny rim, a ridged brow between the eye stalks
-  S.blob([0, 0.6, 0.0], [0.56, 0.24, 0.42], 'body', { k: 0.08, tag: 'shell' });
-  S.blob([0, 0.72, -0.06], [0.42, 0.16, 0.32], 'body', { k: 0.08, tag: 'shell' });
-  S.blob([0, 0.48, 0.0], [0.44, 0.1, 0.34], 'body', { k: 0.06, tag: 'belly' });
-  S.blob([0, 0.62, 0.32], [0.2, 0.08, 0.08], 'body', { k: 0.04, tag: 'shell' }); // brow
-  S.sym((s) => {
-    for (let i = 0; i < 6; i++) { const a = 0.35 + i * 0.36; const p = [Math.sin(a) * 0.52 * s, 0.6, Math.cos(a) * 0.4]; S.limb(p, [p[0] * 1.12, 0.62, p[2] * 1.12 + 0.02], 0.035, 0.006, 'body', { k: 0.02, tag: 'tip' }); }
-    for (const [x, z, r] of [[0.22, -0.18, 0.05], [0.3, 0.05, 0.035], [0.12, -0.28, 0.04], [0.36, -0.12, 0.03]]) S.blob([x * s, 0.74 - Math.abs(x) * 0.12, z], [r, r * 0.7, r], 'body', { k: 0.015, tag: 'barn' });
-    S.limb([0.1 * s, 0.6, 0.32], [0.11 * s, 0.7, 0.36], 0.022, 0.018, ['body', 'eye' + (s > 0 ? '_L' : '_R')], { k: 0.01, tag: 'joint' });
-    S.blob([0.11 * s, 0.72, 0.37], [0.028, 0.03, 0.028], 'eye' + (s > 0 ? '_L' : '_R'), { k: 0.006, tag: 'eye', dir: [0.2 * s, 0.3, 0.9], imp: 4 });
-  });
-  S.box([0, 0.5, 0.39], [0.08, 0.04, 0.02], 0.01, 'mouth', { k: 0.01, tag: 'mouth' });
+// carapace loops front to back: [z, half-width, top, rim, belly, rim tooth]
+const CARA = [[-0.4, 0.17, 0.585, 0.555, 0.47, 0], [-0.36, 0.29, 0.645, 0.575, 0.445, 0], [-0.29, 0.4, 0.7, 0.59, 0.43, 0], [-0.2, 0.48, 0.74, 0.6, 0.42, 0], [-0.1, 0.535, 0.765, 0.605, 0.415, 0],
+  [-0.02, 0.555, 0.775, 0.61, 0.415, 0.025], [0.04, 0.555, 0.778, 0.612, 0.415, 0], [0.09, 0.545, 0.776, 0.614, 0.418, 0.035], [0.14, 0.52, 0.77, 0.615, 0.42, 0], [0.185, 0.49, 0.762, 0.616, 0.425, 0.04],
+  [0.225, 0.455, 0.75, 0.616, 0.43, 0], [0.26, 0.415, 0.738, 0.615, 0.437, 0.045], [0.293, 0.37, 0.724, 0.614, 0.445, 0], [0.322, 0.32, 0.71, 0.612, 0.452, 0.045], [0.348, 0.27, 0.695, 0.61, 0.46, 0],
+  [0.37, 0.215, 0.68, 0.608, 0.47, 0.04], [0.392, 0.16, 0.66, 0.605, 0.485, 0], [0.41, 0.09, 0.64, 0.6, 0.5, 0.03]];
+const caraRing = ([z, W, T, R, B, th]) => { const H = [[0, T, z], [0.38 * W, T - (T - R) * 0.1, z], [0.7 * W, R + (T - R) * 0.52, z], [0.9 * W, R + (T - R) * 0.18, z], [W * (1 + th), R, z + th * 0.6], [0.88 * W, R - (R - B) * 0.32, z], [0.52 * W, B + (R - B) * 0.04, z]]; return [...H, [0, B, z], ...mir(H.slice(1)).reverse()]; };
+const BARN = [[0.2, -0.16, 0.034], [0.28, 0.02, 0.026], [0.09, -0.27, 0.03], [-0.3, -0.07, 0.024], [-0.15, -0.23, 0.03], [-0.36, -0.2, 0.02]];
+const EYE_TIP = [0.128, 0.725, 0.405];
+function crabBuild(C) {
+  C.loft(CARA.map((r) => ({ pts: caraRing(r), w: 'body', c: [0, (r[2] + r[4]) / 2, r[0]] })), { start: 'flat', end: [0, 0.6, 0.428] });
+  for (const [x, z, r] of BARN) { const y = 1.2 - C.ray([x, 1.2, z], [0, -1, 0]); sweep(C, [{ p: [x, y - 0.016, z], w: r, h: r }, { p: [x, y + 0.012, z], w: r * 0.8, h: r * 0.8 }, { p: [x, y + 0.026, z], w: r * 0.5, h: r * 0.5 }], { side: [1, 0, 0], prof: PROF.hex, b: 'body', start: null }); }
+  sweep(C, [{ p: [0, 0.556, 0.404], w: 0.074, h: 0.012 }, { p: [0, 0.505, 0.408], w: 0.07, h: 0.014 }, { p: [0, 0.462, 0.392], w: 0.056, h: 0.012 }], { up: [0, 0, 1], prof: PROF.hex, b: 'mouth' }); // the maxilliped plates
   for (const [s, L] of [[1, '_L'], [-1, '_R']]) {
-    const big = s < 0 ? 1.25 : 1; const a1 = CJ['carm1' + L], a2 = CJ['carm2' + L], cl = CJ['claw' + L], pc = CJ['pincer' + L];
-    S.limb(a1, a2, 0.07, 0.06, 'carm1' + L, { k: 0.03, tag: 'shell' }); S.limb(a2, cl, 0.065, 0.085 * big, 'carm2' + L, { k: 0.03, tag: 'shell' });
-    S.blob(lerp3(cl, pc, 0.1), [0.14 * big, 0.12 * big, 0.2 * big], 'claw' + L, { k: 0.04, tag: 'shell', dir: [0, 0.05, 1] }); // the palm of the claw
-    S.limb(pc, [pc[0], pc[1] - 0.06 * big, pc[2] + 0.2 * big], 0.06 * big, 0.012, 'claw' + L, { k: 0.02, tag: 'tip' }); // fixed finger
-    S.limb([pc[0], pc[1] + 0.08 * big, pc[2] - 0.02], [pc[0], pc[1] + 0.02, pc[2] + 0.2 * big], 0.05 * big, 0.01, 'pincer' + L, { k: 0.02, tag: 'tip' }); // the moving finger
-    for (let i = 0; i < 3; i++) S.blob([pc[0] + (i - 1) * 0.02, pc[1] + 0.01, pc[2] + 0.02 + i * 0.05], [0.012, 0.012, 0.012], 'claw' + L, { k: 0.006, tag: 'barn' }); // crushing teeth
-    for (let i = 0; i < 4; i++) {
-      const a = CJ['leg' + i + 'a' + L], b = CJ['leg' + i + 'b' + L], c = CJ['leg' + i + 'c' + L]; const tip = [c[0] + 0.03 * s, 0.0, c[2] * 1.04];
-      S.limb(a, b, 0.06, 0.05, 'leg' + i + 'a' + L, { k: 0.02, tag: 'shell' }); S.limb(b, c, 0.05, 0.036, 'leg' + i + 'b' + L, { k: 0.02, tag: 'shell' }); S.limb(c, tip, 0.036, 0.008, 'leg' + i + 'c' + L, { k: 0.01, tag: 'tip' });
-      S.blob(b, [0.035, 0.035, 0.035], ['leg' + i + 'a' + L, 'leg' + i + 'b' + L], { k: 0.01, tag: 'joint' });
+    const m = (p) => [p[0] * s, p[1], p[2]]; const E = 'eye' + L; // the eye stalk and its dark bulb
+    sweep(C, [{ p: m([0.09, 0.6, 0.33]), w: 0.022, h: 0.022 }, { p: m([0.105, 0.655, 0.37]), w: 0.02, h: 0.02 }, { p: m([0.12, 0.703, 0.395]), w: 0.017, h: 0.017 }, { p: m([0.126, 0.72, 0.402]), w: 0.03, h: 0.028 }, { p: m([0.131, 0.742, 0.413]), w: 0.026, h: 0.024 }], { side: [1, 0, 0], prof: PROF.hex, b: E, end: m([0.134, 0.757, 0.42]) });
+    for (let i = 0; i < 4; i++) { // walking legs: coxa, flattened merus, knee, carpus, propodus, dactyl
+      const G = legPts(i, s); const a = 'leg' + i + 'a' + L, b = 'leg' + i + 'b' + L, c = 'leg' + i + 'c' + L; const RK = (t) => lerp3(G.R, G.K, t), KA = (t) => lerp3(G.K, G.A, t);
+      sweep(C, [{ p: v3.add(G.R, v3.mul(G.D, -0.07)), w: 0.044, h: 0.05, b: a }, { p: v3.add(G.R, v3.mul(G.D, 0.03)), w: 0.04, h: 0.052, b: a }, { p: RK(0.2), w: 0.034, h: 0.07, b: a }, { p: RK(0.56), w: 0.037, h: 0.082, b: a }, { p: RK(0.9), w: 0.032, h: 0.066, b: a },
+        { p: G.K, w: 0.025, h: 0.042, b: [[a, 0.5], [b, 0.5]] }, { p: KA(0.2), w: 0.027, h: 0.048, b }, { p: KA(0.62), w: 0.024, h: 0.044, b }, { p: KA(0.96), w: 0.02, h: 0.032, b: [[b, 0.5], [c, 0.5]] }, { p: lerp3(G.A, G.T, 0.4), w: 0.017, h: 0.023, b: c }],
+      { side: G.side, prof: PROF.hex, end: G.T });
     }
+    const K = chel(s), k = K.k, k2 = 1 + (k - 1) * 0.5, A1 = 'carm1' + L, A2 = 'carm2' + L, CW = 'claw' + L; const D = K.dir, at = (t, y = 0) => v3.add(K.pe, v3.mul(D, t * k), [0, y * k, 0]), ap = (t, y = 0) => v3.add(K.ph, v3.mul(D, t * k), [0, y * k, 0]);
+    sweep(C, [{ p: v3.add(K.m1, [-0.03 * s, 0, -0.02]), w: 0.035, h: 0.04, b: A1 }, { p: lerp3(K.m1, K.m2, 0.4), w: 0.04 * k2, h: 0.05 * k2, b: A1 }, { p: lerp3(K.m1, K.m2, 0.85), w: 0.036 * k2, h: 0.046 * k2, b: A1 },
+      { p: K.m2, w: 0.03 * k2, h: 0.036 * k2, b: [[A1, 0.5], [A2, 0.5]] }, { p: lerp3(K.m2, K.cj, 0.5), w: 0.04 * k2, h: 0.044 * k2, b: A2 }, { p: K.cj, w: 0.034 * k2, h: 0.04 * k2, b: [[A2, 0.5], [CW, 0.5]] }], { prof: PROF.hex });
+    sweep(C, [{ p: v3.add(K.cj, v3.mul(D, -0.02)), w: 0.04 * k, h: 0.05 * k }, { p: at(-0.2), w: 0.056 * k, h: 0.078 * k }, { p: at(-0.11), w: 0.064 * k, h: 0.094 * k }, { p: at(-0.03), w: 0.06 * k, h: 0.088 * k }, { p: K.pe, w: 0.05 * k, h: 0.07 * k }], { prof: PROF.oct, b: CW }); // the palm
+    sweep(C, [{ p: at(-0.03, -0.032), w: 0.034 * k, h: 0.032 * k }, { p: at(0.06, -0.027), w: 0.028 * k, h: 0.027 * k }, { p: at(0.12, -0.015), w: 0.02 * k, h: 0.02 * k }], { prof: PROF.hex, b: CW, end: at(0.17, 0) }); // fixed finger
+    sweep(C, [{ p: ap(-0.02), w: 0.032 * k, h: 0.03 * k }, { p: ap(0.06, -0.006), w: 0.027 * k, h: 0.026 * k }, { p: ap(0.12, -0.02), w: 0.02 * k, h: 0.019 * k }], { prof: PROF.hex, b: 'pincer' + L, end: ap(0.175, -0.038) }); // the dactyl
   }
 }
-const crabA = () => asset('karkinos', { bones: CRAB, sculpt: crabSculpt, pal: CRAB_PAL, cell: 0.016, target: 9000, atlas: 512, maxChart: 0.025, woundScale: 0.6, woundSkip: ['eye', 'tip', 'barn'] });
+const CX = { shell: hex('#8e3a22'), deep: hex('#62261a'), rim: hex('#b25c34'), under: hex('#dcc6a0'), underD: hex('#b99c78'), joint: hex('#e3caa2'), tip: hex('#1e1614'), barn: hex('#c4bdaa'), barnD: hex('#4c463c'), eye: hex('#141013'), stalk: hex('#c48656'), mouth: hex('#9a4a30') };
+function crabPaint(c, o) {
+  const b = c.b, ax = Math.abs(c.x), L_ = c.x >= 0 ? '_L' : '_R'; const n1 = lowN(c, 7) - 0.5; let col = CX.shell, L = 0.5 + c.ny * 0.04 + (lowN(c, 13) - 0.5) * 0.05; o.ro = 0.5;
+  const legCol = () => mixq(CX.under, CX.shell, sst(-0.4, 0.1, c.ny + n1 * 0.3), 2);
+  if (b === 'body') {
+    const bn = BARN.find(([x, z, r]) => Math.hypot(c.x - x, c.z - z) < r * 1.08 && c.y > 0.64);
+    if (bn) { col = c.ny > 0.85 && Math.hypot(c.x - bn[0], c.z - bn[1]) < bn[2] * 0.52 ? CX.barnD : CX.barn; o.ro = 0.9; }
+    else if (c.ny < -0.2 || c.y < 0.575) col = mixq(CX.under, CX.underD, sst(0.3, 0.6, ax / 0.5 + n1 * 0.3), 2);
+    else {
+      const t = (c.y - 0.6) / 0.175 + n1 * 0.35; col = t < 0.1 ? CX.rim : mixq(CX.shell, CX.deep, sst(0.5, 0.85, t), 2);
+      const gz = 0.1 - 1.3 * c.x * c.x; if (c.ny > 0.55 && ((Math.abs(c.z - gz) < 0.007 && ax < 0.3) || (Math.abs(ax - 0.13) < 0.006 && c.z > gz && c.z < 0.3))) L -= 0.09; // the cervical and gastric grooves
+      if (t < 0.1 && c.z > -0.05 && c.ny > -0.2 && lowN(c, 40) > 0.62) col = CX.deep; // dark-tipped rim teeth
+    }
+  } else if (b.startsWith('eye')) { if (Math.hypot(ax - EYE_TIP[0], c.y - EYE_TIP[1], c.z - EYE_TIP[2]) < 0.034) { col = CX.eye; o.ro = 0.15; L = 0.45 + c.ny * 0.1; } else col = CX.stalk; }
+  else if (b === 'mouth') col = CX.mouth;
+  else if (b.startsWith('leg')) {
+    col = legCol(); const kn = CJ[b.slice(0, 4) + 'b' + L_], an = CJ[b.slice(0, 4) + 'c' + L_];
+    if (Math.hypot(c.x - kn[0], c.y - kn[1], c.z - kn[2]) < 0.03 || Math.hypot(c.x - an[0], c.y - an[1], c.z - an[2]) < 0.022) col = CX.joint;
+    if (b[4] === 'c') col = mixq(col, CX.tip, sst(0.17, 0.07, c.y), 2);
+  } else if (b.startsWith('carm')) col = legCol();
+  else { // the palm and fingers: red above, cream below, black fingers
+    const K = chel(c.x >= 0 ? 1 : -1); const d = v3.dot(v3.sub([c.x, c.y, c.z], K.pe), K.dir); col = mixq(CX.under, mixq(CX.shell, CX.deep, sst(0.3, 0.9, c.ny + n1 * 0.4), 2), sst(-0.45, 0.05, c.ny + n1 * 0.3), 2);
+    if (d > -0.02 * K.k) col = mixq(col, CX.tip, sst(0.0, 0.05 * K.k, d + n1 * 0.02), 2);
+  }
+  ramp(col, L, o.col);
+}
+const crabA = () => cageAsset('karkinos', { bones: CRAB, build: crabBuild, paint: crabPaint, atlas: 512, maxChart: 0.025, woundScale: 0.6, woundOk: (p, b) => (b === 'body' && p[1] > 0.6) || b.startsWith('carm') || b === 'claw_L' || b === 'claw_R' });
 const legs = (P, f) => { for (let i = 0; i < 4; i++) for (const [s, L] of [[1, '_L'], [-1, '_R']]) f(P, i, s, L); };
 const CRAB_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, 0.06, -0.12], body: [-0.15, 0, 0], carm1_L: [-0.6, 0.4, 0.3], carm1_R: [-0.6, -0.4, -0.3], carm2_L: [-0.5, 0, 0], carm2_R: [-0.5, 0, 0], pincer_L: [-0.6, 0, 0], pincer_R: [-0.7, 0, 0] }],
