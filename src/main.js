@@ -44,7 +44,7 @@ class Game {
       requestAnimationFrame(() => setTimeout(bootGone, 120)); return;
     }
     bootMsg('Tuning gravity strings…', 40); await audio.init();
-    bootMsg('Convincing the gods…', 80); await import('./models/beasts/thai.js').then((m) => m.ensureThai(['isaac'])).catch(() => {}); // Sir Isaac's Blender model, before any scene builds him
+    bootMsg('Convincing the gods…', 80);
     bootGone();
     if (q.get('scene')) { const k = q.get('scene'); if (k === 'studies') return this.toStudies(); if (k === 'stars' || k === 'hall') return this.toStars(); if (k === 'sky') return this.toSky(); if (k === 'gallery') return this.toGallery(); if (k === 'cards') return import('./ui3d/cardinspect.js').then((m) => m.cardShowcase(this)); /* debug: ?scene=cards (&inspect=id) the three forms + the inspect */ if (k === 'won') { this.run = newRun(1234); attachRun(this.run, this.journal); return this.gameWon(); } /* debug: ?scene=won (the run-end unlock reveal; it records a win) */ return this.toMenu({ from: k === 'loading-end' || k === 'intro' ? 'loading' : null }); } // debug: ?scene=tower|intro|studies|stars (&grant=all: mark achievements earned) (old: sky|gallery)
     if (q.get('battle')) return this.debugBattle(q.get('battle').split(','), q.get('kind') || 'normal');
@@ -81,7 +81,7 @@ class Game {
     let done = 0, total = 1; const self = this;
     const promise = (async () => {
       const { preloadTasks } = await import('./models/realworld.js');
-      const tasks = [() => audio.init(), () => import('./models/beasts/thai.js').then((m) => m.ensureThai(['isaac'])), () => import('./scenes/tower.js'), () => import('./scenes/mapscene.js'), () => import('./scenes/event.js'), () => import('./scenes/journal.js'), () => import('./scenes/studies.js'), () => import('./scenes/stars.js'), ...preloadTasks(self.engine.renderer), () => import('./models/vista.js').then((m) => m.buildVista({ groundY: -26 - 2.6, hole: 84 }))]; // the tower view's land is pre-built under the loading time-lapse (models/vista.js caches it)
+      const tasks = [() => audio.init(), () => import('./scenes/tower.js'), () => import('./scenes/mapscene.js'), () => import('./scenes/event.js'), () => import('./scenes/journal.js'), () => import('./scenes/studies.js'), () => import('./scenes/stars.js'), ...preloadTasks(self.engine.renderer), () => import('./models/vista.js').then((m) => m.buildVista({ groundY: -26 - 2.6, hole: 84 }))]; // the tower view's land is pre-built under the loading time-lapse (models/vista.js caches it)
       total = tasks.length; let i = 0;
       const worker = async () => { while (i < tasks.length) { const t = tasks[i++]; try { await t(); } catch (e) { console.warn('preload', e); } done++; } };
       await Promise.all([worker(), worker(), worker()]);

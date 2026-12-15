@@ -18,10 +18,6 @@ import * as THREE from 'three';
 import { Spring } from '../core/tween.js';
 import * as K from './charkit.js';
 import { LimboBody, LimboAnim, IMPACT } from './limbo/rig.js';
-import { BONES } from './limbo/humanModel.js';
-import { SEC_BONES } from './limbo/gg/types.js';
-import { SkinnedCloth } from './limbo/cloth.js';
-import { glbData } from './beasts/thai.js';
 import { runeRingTex } from '../gfx/pixeltex.js';
 
 const { hex } = K;
@@ -192,65 +188,6 @@ function pixelCloth(L) {
   }
   L.gg.base?.set?.(d); L.tex.magFilter = THREE.NearestFilter; L.tex.needsUpdate = true;
 }
-// ---------------------------------------------------------------- the Blender body (assets/models/greek/isaac.glb)
-// A LimboBody look-alike over the Blender model (tools/blender/isaac.py): the same Limbo bone names and world-aligned
-// rest frames, so LimboAnim, the springs, IK, acting.js and the coat-tail cloth (SkinnedCloth on the 'coat' bone) all
-// drive it unchanged. The face is a small bone rig, not a repainted page: jaw, upper lids, eyeballs, brows and mouth
-// corners ease between expressions, the lids blink and follow the gaze, the eyes dart in little saccades.
-const FACE_X = { // brow lift, brow knit (+ inner down), brow asymmetry, mouth corners up, corners out, jaw open, lid squint
-  neutral: {}, smile: { corner: 1, wide: 0.5, brow: 0.2, squint: 0.12, jaw: 0.015 }, happy: { corner: 1.5, wide: 0.9, brow: 0.45, squint: 0.25, jaw: 0.16 },
-  angry: { knit: 1, brow: -0.6, corner: -0.4, wide: -0.2, squint: 0.2, jaw: 0.03 }, pain: { knit: -1, brow: 0.3, corner: -0.9, wide: 0.7, squint: 0.55, jaw: 0.12 },
-  surprised: { brow: 1.25, jaw: 0.22, squint: -0.16, wide: -0.3 }, fear: { knit: -0.9, brow: 0.9, corner: -0.4, wide: 0.6, jaw: 0.1, squint: -0.1 },
-  think: { asym: 1, knit: 0.35, corner: 0.25, squint: 0.15 }, sleepy: { brow: -0.25, squint: 0.62, jaw: 0.03 }, sad: { knit: -0.8, corner: -0.6, squint: 0.2 } };
-const FACE_ALIAS = { wow: 'surprised', love: 'happy', annoyed: 'angry', mad: 'angry', joy: 'happy', shock: 'surprised', tired: 'sleepy', scared: 'fear', hurt: 'pain' };
-const FACE_K = ['brow', 'knit', 'asym', 'corner', 'wide', 'jaw', 'squint'];
-class GlbBody {
-  constructor(D) {
-    const rest = {}, par = {}; for (const [n, p, w] of D.rows) { rest[n] = w; par[n] = p; }
-    const extra = D.rows.map((r) => r[0]).filter((n) => !BONES.includes(n) && !SEC_BONES.includes(n)); const order = [...BONES, ...SEC_BONES, ...extra];
-    this.root = new THREE.Group(); this.bones = {}; this.face = {}; const all = {};
-    for (const n of order) { const g = new THREE.Group(); g.name = n; if (BONES.includes(n)) g.userData.rigBone = true; all[n] = g; }
-    const at = (n) => rest[n] || (par[n] && rest[par[n]]) || rest.head || [0, 0, 0];
-    for (const n of order) { const p = par[n] in all ? par[n] : null; const r = at(n), q = p ? at(p) : [0, 0, 0]; (p ? all[p] : this.root).add(all[n]); all[n].position.set(r[0] - q[0], r[1] - q[1], r[2] - q[2]); }
-    for (const n of order) (BONES.includes(n) || SEC_BONES.includes(n) ? this.bones : this.face)[n] = all[n];
-    this.rest = Object.fromEntries(order.map((n) => [n, at(n)])); this.home = Object.fromEntries(Object.entries(this.face).map(([n, g]) => [n, g.position.clone()]));
-    if (!D.limboGeo) { // skin indices: rows order -> the Limbo order (the cloth finds the coat at BONES.length + SEC_BONES.indexOf('coat'))
-      const g = D.geo.clone(); const map = D.rows.map((r) => order.indexOf(r[0])); const si = g.attributes.skinIndex; const out = new Uint16Array(si.count * 4);
-      for (let i = 0; i < out.length; i++) out[i] = Math.max(0, map[si.array[i]] ?? 0); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out, 4)); D.limboGeo = g;
-    }
-    const geo = D.limboGeo.clone(); // per instance: the cloth writes into its positions
-    this.skeleton = new THREE.Skeleton(order.map((n) => all[n]), order.map((n) => { const r = at(n); return new THREE.Matrix4().makeTranslation(-r[0], -r[1], -r[2]); }));
-    this.mesh = new THREE.SkinnedMesh(geo, D.mat.clone()); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'isaac';
-    this.root.add(this.mesh); this.mesh.bind(this.skeleton, new THREE.Matrix4());
-    geo.computeBoundingBox(); this.box = geo.boundingBox.clone(); this.height = D.height; this.P = { crown: D.height };
-    const hy = at('hips'); this.dims = { off: { hips: [0, hy[1], hy[2]] }, rest: this.rest };
-    this.gg = { look: [0, 0], blink: 0, paintAll() {} }; this.expr = 'neutral'; this.hold = 0; this.talkT = 0; this.flap = 0; this.flapT = 0; this.flapTo = 0; this.saccT = 1; this.sacc = [0, 0];
-    this.fx = Object.fromEntries(FACE_K.map((k) => [k, 0])); this.lidK = 0; this.eye = [0, 0];
-    this.cloth = new SkinnedCloth(this); if (this.cloth.off) this.cloth = null;
-  }
-  restOf(b) { return new THREE.Vector3(...(this.rest[b] || [0, 0, 0])); }
-  attach(obj, bone, cancelScale = 1) { const g = new THREE.Group(); g.position.copy(this.restOf(bone)).multiplyScalar(-1); g.add(obj); const B = this.bones[bone] || this.face[bone] || this.bones.head; if (cancelScale !== 1) { const f = new THREE.Group(); f.scale.setScalar(1 / cancelScale); f.add(g); B.add(f); } else B.add(g); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); return g; }
-  setExpression(name, hold = 0) { if (name === 'talk') { this.talkT = Math.max(this.talkT, hold || 1.5); return; } name = FACE_ALIAS[name] || name; this.expr = FACE_X[name] ? name : 'neutral'; this.hold = hold; }
-  talk(sec) { this.talkT = sec; }
-  update(dt) {
-    const F = this.face, H = this.home; if (this.hold > 0 && (this.hold -= dt) <= 0) this.expr = 'neutral';
-    const T = FACE_X[this.expr] || {}, k = 1 - Math.exp(-dt / 0.11); for (const n of FACE_K) this.fx[n] += ((T[n] || 0) - this.fx[n]) * k; const x = this.fx;
-    this.talkT = Math.max(0, this.talkT - dt); this.flapT -= dt; // talking: the jaw drops through little syllables, a pause now and then
-    if (this.talkT > 0 && this.flapT < 0) { this.flapT = 0.07 + Math.random() * 0.08; const r = Math.random(); this.flapTo = r < 0.15 ? 0 : r < 0.45 ? 0.07 : r < 0.8 ? 0.13 : 0.19; if (Math.random() < 0.07) { this.flapTo = 0; this.flapT += 0.2; } } else if (this.talkT <= 0) this.flapTo = 0;
-    this.flap += (this.flapTo - this.flap) * (1 - Math.exp(-dt / 0.035));
-    if ((this.saccT -= dt) < 0) { this.saccT = 0.6 + Math.random() * 2.2; this.sacc[0] = Math.random() < 0.55 ? 0 : (Math.random() < 0.5 ? -1 : 1) * 0.06; this.sacc[1] = Math.random() < 0.8 ? 0 : 0.04; }
-    const ex = Math.max(-0.42, Math.min(0.42, this.gg.look[0] * 0.15 + this.sacc[0])), ey = Math.max(-0.28, Math.min(0.32, this.gg.look[1] * 0.12 + this.sacc[1]));
-    this.eye[0] += (ex - this.eye[0]) * (1 - Math.exp(-dt / 0.03)); this.eye[1] += (ey - this.eye[1]) * (1 - Math.exp(-dt / 0.03));
-    for (const e of [F.eyeL, F.eyeR]) if (e) e.rotation.set(this.eye[1], this.eye[0], 0);
-    const lid = Math.max(this.gg.blink ? 1 : 0, Math.min(0.85, Math.max(-0.2, x.squint + Math.max(0, this.eye[1]) * 0.9 - Math.max(0, -this.eye[1]) * 0.5)));
-    this.lidK += (lid - this.lidK) * (1 - Math.exp(-dt / (this.gg.blink ? 0.022 : 0.06))); if (F.lids) F.lids.rotation.x = this.lidK * 0.66;
-    if (F.jaw) F.jaw.rotation.x = Math.max(0, x.jaw + this.flap);
-    for (const [n, s] of [['browL', 1], ['browR', -1]]) { const b = F[n]; if (!b) continue; b.position.copy(H[n]); b.position.y += 0.0032 * x.brow + (s > 0 ? 0.003 : -0.001) * x.asym; b.position.z += 0.0008 * x.brow; b.rotation.z = s * 0.32 * (x.knit + (s > 0 ? -0.3 : 0.4) * x.asym); }
-    for (const [n, s] of [['mouthL', 1], ['mouthR', -1]]) { const b = F[n]; if (!b) continue; const c = x.corner + (s > 0 ? 0.35 : -0.1) * x.asym; b.position.copy(H[n]); b.position.x += s * (0.0016 * x.wide + 0.0006 * Math.max(0, c)); b.position.y += 0.0024 * c; b.position.z -= 0.001 * Math.max(0, c); }
-    if (this.cloth && dt > 0) { this.root.updateWorldMatrix(true, true); this.cloth.step(dt); }
-  }
-}
-
 // the lace jabot under his chin: three ruffled tiers (pixel lace texture) on a spring pivot so it swings and lifts
 function laceJabot(L, sc) {
   const m = K.uvMat('hero-jabot', 32, 32, (u, v, o) => { const px = Math.floor(u * 32), py = Math.floor(v * 32); const hole = (px + (py % 4 < 2 ? 0 : 2)) % 4 === 0 && py % 4 === 1; const edge = v > 0.82 && (px % 3 === 0);
@@ -324,12 +261,11 @@ const IDLES = ['float', 'chill', 'think', 'ponder', 'invent', 'write', 'heroic',
 export function createProfessor() {
   const root = new THREE.Group(); root.name = 'professor';
   const body = new THREE.Group(); body.name = 'hero'; root.add(body);
-  const G = glbData('isaac'); // the Blender model (loaded during the boot loading screen); the Limbo build is only the fallback
-  const L = G ? new GlbBody(G) : new LimboBody(APP, OUTFIT, { hook: heroHook, overrides: { hairVolume: 1.25, blush: 0.16, eyeW: 0.92, eyeH: 0.86 }, lowpoly: true }); // realistic low poly: octagon rings, believable eyes
-  if (!G) { L.gg.paintAll(L.spec, L.app, {}, 'base'); L.mesh.material.flatShading = true; L.mesh.material.needsUpdate = true; } // repaint without the anime median clean-up: keep the realistic texel detail
-  const sc = HEIGHT / L.P.crown; L.root.scale.setScalar(sc); body.add(L.root);
-  if (!G) pixelCloth(L); const B = L.bones; const anim = new LimboAnim(L, { sway: 0.6 }); const HIP_H = L.dims.off.hips[1] * sc; // grounded crouch depth unit
-  if (!G) L.attach(wavyLocks(L.P), B.hair ? 'hair' : 'head'); const jabot = G ? L.face.jabot || new THREE.Group() : laceJabot(L, sc);
+  const L = new LimboBody(APP, OUTFIT, { hook: heroHook, overrides: { hairVolume: 1.25, blush: 0.16, eyeW: 0.92, eyeH: 0.86 }, lowpoly: true }); // realistic low poly: octagon rings, believable eyes
+  L.gg.paintAll(L.spec, L.app, {}, 'base'); // repaint without the anime median clean-up: keep the realistic texel detail
+  L.mesh.material.flatShading = true; L.mesh.material.needsUpdate = true; const sc = HEIGHT / L.P.crown; L.root.scale.setScalar(sc); body.add(L.root);
+  pixelCloth(L); const B = L.bones; const anim = new LimboAnim(L, { sway: 0.6 }); const HIP_H = L.dims.off.hips[1] * sc; // grounded crouch depth unit
+  L.attach(wavyLocks(L.P), B.hair ? 'hair' : 'head'); const jabot = laceJabot(L, sc);
   const head = new THREE.Group(); B.head.add(head); head.position.set(0, 0.12, 0.03); const jaw = new THREE.Group(); head.add(jaw); jaw.position.set(0, -0.06, 0.06);
   const headTop = new THREE.Group(); B.head.add(headTop); headTop.position.set(0, 0.22, 0.01);
   const torso = B.chest;
