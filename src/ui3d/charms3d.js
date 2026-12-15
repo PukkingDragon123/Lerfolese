@@ -272,16 +272,19 @@ const _w = new THREE.Vector3();
 
 // ================================================================ the rail: turned brass over a dagged velvet valance
 const SP = 1.95; // slot pitch (units)
-function valanceTex(n, A, B) { // velvet in deep oxblood, a gold galloon along the rail, dagged points with tassels, a gold-thread outline per empty hook
-  const S = new Surf(A, B); const pitch = A / (n + 0.36); const x0 = (A - pitch * n) / 2;
-  const dag = (x) => { const u = ((x - x0) / pitch) % 1; const k = Math.abs(u - 0.5) * 2; return B - 5 - Math.round((1 - k) * 0); }; void dag;
-  const inside = (x, y) => { const u = (x - x0) / pitch; const f = u - Math.floor(u); const tip = (x < x0 || x >= A - x0) ? 0 : 1 - Math.abs(f - 0.5) * 2; return y < B - 8 + Math.round(tip * 7) && x >= 1 && x < A - 1; };
-  cloth(S, 0, 0, A, B, { ramp: RAMP.cloth, base: 2, border: 0, seed: 5, mask: inside });
-  S.bevel(inside, { lit: 0, dark: -1 }); for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inside(x, y) && y < 7) S.shift(x, y, -1); // the rail's shadow on the velvet
-  for (let x = 1; x < A - 1; x++) for (let y = 2; y < 5; y++) S.set(x, y, RAMP.gold, y === 2 ? 4 : y === 3 ? ((x % 4) < 2 ? 5 : 3) : 2); // the galloon
-  for (let x = 1; x < A - 1; x++) { let y = B - 1; while (y > 0 && !inside(x, y)) y--; for (let k = 0; k < 2; k++) S.set(x, y - k, RAMP.gold, k ? 2 : ((x % 3) ? 3 : 4)); }
-  for (let i = 0; i < n; i++) { const cx = Math.round(x0 + pitch * (i + 0.5)); for (let k = 0; k < 5; k++) { S.set(cx, B - 1 - 4 + k, RAMP.thread, k === 4 ? 2 : 4); S.set(cx - 1, B - 1 - 3 + k, RAMP.thread, 3); S.set(cx + 1, B - 1 - 3 + k, RAMP.thread, 3); } S.set(cx, B - 6, RAMP.gold, 5); } // tassels at the points
-  for (let i = 0; i < n; i++) { const cx = x0 + pitch * (i + 0.5); const cy = 16 + 13; for (let a = 0; a < Math.PI * 2; a += 0.2) { const x = Math.round(cx + Math.cos(a) * 10), y = Math.round(cy + Math.sin(a) * 11); if (inside(x, y) && ((a * 10) | 0) % 2 === 0) S.set(x, y, RAMP.thread, 3); } }
+const VELVET = ['#120a0e', '#26121a', '#3a1c24', '#4e2830', '#66373c', '#82504e']; // deep wine velvet, low saturation: the scene breathes past it
+function valanceTex(n, A, B) { // a SHORT valance under the rail: deep wine velvet with a crushed-pile sheen, a gold galloon along the top, small
+  // scalloped dags (three to a hook) edged in gold thread, a fine knotted fringe below them, a small gold-thread arch round each empty hook
+  const S = new Surf(A, B); const pitch = A / (n + 0.36), x0 = (A - pitch * n) / 2, sc = pitch / 3; const FR = 4; // fringe length (px)
+  const edge = (x) => { const f = ((x - x0) / sc) % 1, k = Math.sqrt(Math.max(0, 1 - ((f + 1) % 1 - 0.5) ** 2 * 4)); return B - FR - 4 + Math.round(k * 3); }; // the scallop's lower edge (y)
+  const inside = (x, y) => x >= 1 && x < A - 1 && y < (x < x0 || x >= A - x0 ? B - FR - 4 : edge(x));
+  cloth(S, 0, 0, A, B, { ramp: VELVET, base: 2, border: 0, seed: 5, mask: inside });
+  for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inside(x, y)) { if ((x * 3 + y * 5) % 23 === 0) S.shift(x, y, 1); if (y > 6 && Math.sin(x * 0.21 + y * 0.05) > 0.92) S.shift(x, y, 1); } // the pile catching light in soft folds
+  S.bevel(inside, { lit: 0, dark: -1 }); for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inside(x, y) && y < 6) S.shift(x, y, -1); // the rail's shadow on the velvet
+  for (let x = 1; x < A - 1; x++) for (let y = 1; y < 4; y++) S.set(x, y, RAMP.gold, y === 1 ? 4 : y === 2 ? ((x % 4) < 2 ? 5 : 3) : 2); // the galloon
+  for (let x = 1; x < A - 1; x++) { let y = B - 1; while (y > 0 && !inside(x, y)) y--; S.set(x, y, RAMP.gold, (x % 3) ? 3 : 4); // gold thread round each scallop
+    if (x % 2 === 0) for (let k = 1; k <= FR; k++) S.set(x, y + k, RAMP.thread, k === FR ? 2 : (x % 4 === 0 ? 3 : 4)); } // the fringe: fine knotted threads
+  for (let i = 0; i < n; i++) { const cx = x0 + pitch * (i + 0.5), cy = 10; for (let a = Math.PI * 0.05; a < Math.PI * 0.95; a += 0.16) { const x = Math.round(cx + Math.cos(a) * 6), y = Math.round(cy + Math.sin(a) * 5); if (inside(x, y)) S.set(x, y, RAMP.thread, 3); } } // a small arch under each hook
   return pxTex(S.toCanvas());
 }
 const ROD_M = () => new THREE.MeshLambertMaterial({ color: 0xd2a452, emissive: 0x2a1806, flatShading: true });
@@ -300,7 +303,7 @@ export class CharmRail {
     for (const s of [-1, 1]) { const fin = new THREE.Mesh(new THREE.LatheGeometry([[0.001, 0], [0.16, 0.04], [0.2, 0.14], [0.12, 0.24], [0.16, 0.34], [0.001, 0.42]].map(([x, y]) => new THREE.Vector2(x, y)), 8), ROD_M()); fin.rotation.z = -s * Math.PI / 2; fin.position.x = s * L / 2; fin.userData.own = true; f.add(fin); inkHull(fin, 0.02);
       const br = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.2, 0.16), new THREE.MeshLambertMaterial({ color: 0x6a3c1e, flatShading: true })); br.position.set(s * (L / 2 - 0.55), 0.6, -0.1); br.userData.own = true; f.add(br); inkHull(br, 0.02); }
     for (let i = 0; i < n; i++) { const hk = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 3, 6, Math.PI * 1.3), ROD_M()); hk.position.set(this.slotX(i), -0.1, 0.06); hk.rotation.z = Math.PI * 0.85; hk.userData.own = true; f.add(hk); }
-    const A = Math.round((L - 0.2) * 16), B = 40; const vel = new THREE.Mesh(new THREE.PlaneGeometry(A / 16, B / 16), new THREE.MeshLambertMaterial({ map: valanceTex(n, A, B), transparent: true, alphaTest: 0.5, emissive: 0xffffff, emissiveIntensity: 0.06 })); vel.material.emissiveMap = vel.material.map; vel.position.set(0, -B / 32 + 0.15, -0.3); vel.receiveShadow = true; vel.userData.own = true; f.add(vel);
+    const A = Math.round((L - 0.2) * 16), B = 24; const vel = new THREE.Mesh(new THREE.PlaneGeometry(A / 16, B / 16), new THREE.MeshLambertMaterial({ map: valanceTex(n, A, B), transparent: true, alphaTest: 0.5, emissive: 0xffffff, emissiveIntensity: 0.06 })); vel.material.emissiveMap = vel.material.map; vel.position.set(0, -B / 32 + 0.15, -0.3); vel.receiveShadow = true; vel.userData.own = true; f.add(vel);
     this.layout();
   }
   slotX(i) { return (i - (this.n - 1) / 2) * SP; }

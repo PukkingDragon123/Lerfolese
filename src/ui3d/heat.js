@@ -204,6 +204,9 @@ export class HeatLayer {
       if (!o.isMesh || !o.material || Array.isArray(o.material) || !('emissive' in o.material) || o.userData.noHeat) return;
       if (o.userData.heatMat?.m !== o.material) { const base = o.material; o.material = base.clone(); o.userData.heatMat = { m: o.material, e: base.emissive.clone(), i: base.emissiveIntensity ?? 1 }; } // own copy (apple materials are shared)
       const H = o.userData.heatMat; const flick = tier.id === 'scorch' ? 0.15 * Math.sin(t * 13 + o.id) : 0;
+      if (o.material.userData.cracks) { // Newton's apples split along EMBER CRACKS (their emissive map): the skin keeps its colours, only the cracks glow
+        const on = k > 0 || flare > 0; o.material.emissive.copy(_c); o.material.emissiveIntensity = on ? (0.25 + k * 1.7 + flick * 2.5 + flare * 2) * (0.86 + 0.14 * Math.sin(t * 5.3 + o.id * 1.7)) : 0; return;
+      }
       o.material.emissive.copy(H.e).lerp(_c, Math.min(1, k * 1.15 + flare * 0.5)); o.material.emissiveIntensity = H.i * (1 - k) + (0.08 + k * 0.62 + flick + flare * 1.6) * (k > 0 || flare > 0 ? 1 : 0); // glows from within, keeps its shading
     });
   }

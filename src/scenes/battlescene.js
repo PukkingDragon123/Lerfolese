@@ -122,7 +122,7 @@ export class BattleScene {
       const l = new THREE.PointLight(0xff8a3a, 8, 9, 1.8); l.position.set(x, 1.5, z + 0.4); sc.add(l); this.fires.push({ l, x, z, s, ph: Math.random() * 9 });
       { const o = firePit({ seed: Math.round(x * 3 + z) }); o.position.set(x, 0, z); o.scale.multiplyScalar(s); sc.add(o); }
     }
-    this.spirit = new THREE.PointLight(0xa58cff, 1.6, 5, 2); this.spirit.position.set(-3.5, 2.6, 1.8); sc.add(this.spirit);
+    this.spirit = new THREE.PointLight(0xa58cff, 1.6, 5, 2); this.spirit.position.set(-3.9, 2.5, -0.5); sc.add(this.spirit); // behind him: a violet rim on his hair and shoulders (from the front it washed his face lilac-white)
     this.camera = new THREE.PerspectiveCamera(32, this.engine.aspect, 0.1, 400); this.camBase = new THREE.Vector3(-0.1, 3.0, 11.4); this.camLook = new THREE.Vector3(0.3, 1.7, 0);
     this.camera.position.copy(this.camBase); this.camera.lookAt(this.camLook); this.camOff = new THREE.Vector3(); this.camPunch = 0; this.baseFov = 32;
     this.shotCam = new ShotCam(this); this.prepT = new Prepare(this); this.wt = 0; // cinematic shots; slow-motion prepare
@@ -237,6 +237,7 @@ export class BattleScene {
     for (const b of this.barks) { const p = this.engine.worldToUI(b.anchor()); b.note.at(p.x + b.ox, p.y + b.oy); b.note.update(dt); }
     this.barks = this.barks.filter((b) => { if (b.note.dead) { b.note.dispose(); return false; } return true; });
     this.fieldMarker.material.opacity = this.hand.drag && this.dropTarget?.type === 'field' ? 0.85 : 0;
+    { const tg = this.dropTarget?.type === 'enemy' ? B.enemies.find((e) => e.uid === this.dropTarget.uid && e.alive) : null; const foe = tg || B.alive().find((e) => !e.def.isHead) || B.alive()[0]; this.prof.track?.(foe && !this.cine ? this.enemyPos(foe, 0.8) : null); } // his eyes and head stay on the foe (the one he is aiming at)
     this.prof.lookAt(this.input.view.x * 0.6, this.input.view.y * 0.4);
   }
 

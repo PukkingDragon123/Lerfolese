@@ -270,14 +270,15 @@ export class NumberChips {
 // The hourglass, the coin jar and the backpack stand on one carved walnut wall shelf, in front of a dark, blind-tooled
 // leather backboard with a dotted gilt fillet and brass corner fittings: they read as one set of Isaac's own things, and
 // the glass reads against the leather instead of against a busy landscape. layout() is driven by BattleHUD (shelfTop).
+const TAN = ['#1c110a', '#3e2716', '#5e3d20', '#7c552c', '#9c703a', '#bf9250', '#dcb474']; // rich brown tooled calf (the old oxblood read maroon)
 export class HudShelf {
   constructor() {
     this.group = new THREE.Group(); this.group.name = 'hud-shelf'; const BW = 10.9, BH = 4.85; this.BW = BW; this.BH = BH;
-    this.board = new Tag({ w: BW, h: BH, kind: 'leather', depth: 0.14, shape: 'oct', seed: 21 }); this.board.group.position.z = -0.7; this.group.add(this.board.group);
+    this.board = new Tag({ w: BW, h: BH, kind: 'leather', depth: 0.14, shape: 'oct', seed: 21 }); this.board.group.position.z = -0.7; this.group.add(this.board.group); this.board.mesh.material[1] = sideMat('walnut'); // brown calf stretched in a walnut frame
     this.board.paint((S) => {
       const A = S.w, B = S.h, c = Math.round(Math.min(BW, BH) * 0.2 * 16); const inO = (x, y, i) => x >= i && y >= i && x < A - i && y < B - i && Math.min(x, A - 1 - x) + Math.min(y, B - 1 - y) >= c + Math.round(i * 0.42);
-      // the hide itself, re-grained: a fine PEBBLED morocco (3 px cells with creased edges and a lit crown on some pebbles), dark oxblood
-      // going to walnut at the foot, a blind-pressed diamond lattice, and a little honest wear (scuffs, a crease): no big blotches
+      // the hide itself, re-grained: a fine PEBBLED calf (3 px cells with creased edges and a lit crown on some pebbles), rich brown
+      // darkening at the foot, a blind-pressed diamond lattice, and a little honest wear (scuffs, a crease): no big blotches
       const J = (i, j, k) => hash2(i, j, 31 + k);
       for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { if (!inO(x, y, 0)) continue;
         const gx = x / 3, gy = y / 3, ci = Math.floor(gx), cj = Math.floor(gy); let d1 = 9, d2 = 9, best = 0, bx = 0, by = 0;
@@ -286,7 +287,7 @@ export class HudShelf {
         if (d2 - d1 < 0.16) t = 0; else if (d1 < 0.2 && bx < 0 && by < 0 && best > 0.6) t = 3; // creases between pebbles; a lit crown up-left
         const u = (x + y) % 14, v = (x - y + 1400) % 14; if ((u === 0 || v === 0) && fall < 0.8) t = Math.max(0, t - 1); // the blind-pressed lattice
         if (J(x, y, 7) > 0.994) t = 3; if (Math.abs(y - (B * 0.38 + Math.sin(x * 0.09) * 3)) < 0.6 && x > A * 0.55 && x < A * 0.8) t = 1; // a scuff, an old crease
-        S.set(x, y, t === 0 ? RAMP.walnut : RAMP.leather, t === 0 ? 1 : t); }
+        S.set(x, y, TAN, t === 0 ? 1 : t + 1); }
       for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { if (!inO(x, y, 0)) continue; const e5 = inO(x, y, 5), e6 = inO(x, y, 6); if (!e5) S.shift(x, y, 1); else if (!e6) S.shift(x, y, -2); else if (!inO(x, y, 7)) S.shift(x, y, 1); // a blind-tooled groove with a lit lip
         else if (!inO(x, y, 10) && inO(x, y, 9) && (x + y) % 3 === 0) S.set(x, y, RAMP.gold, (x + y) % 6 === 0 ? 4 : 3); } // a dotted gilt fillet
       for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inO(x, y, 12) && y > B - 22) S.shift(x, y, -1); // the shelf's shadow on the leather

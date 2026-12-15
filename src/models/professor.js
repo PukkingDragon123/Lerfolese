@@ -24,7 +24,7 @@ const { hex } = K;
 const TAU = Math.PI * 2;
 const HEIGHT = 1.88, FLOAT = 0; // grounded (he used to levitate 0.32 m)
 const COAT = [30, 34, 56], SHIRT = [242, 236, 224], VEST = [122, 30, 48], BRASS = [240, 196, 84], GOLD = [232, 184, 72];
-const APP = { skin: 0xf2caa6, hair: 0x3e2618, hairStyle: 'wavy', build: 'slim', bodyShape: 0.12, age: 0, face: 3, nose: 0, brows: 2, mouth: 1, ears: 1, eyeColor: 0x5a86b0, facialHair: 'none', height: 1 };
+const APP = { skin: 0xc8805e, hair: 0x3e2618, hairStyle: 'wavy', build: 'slim', bodyShape: 0.12, age: 0, face: 3, nose: 0, brows: 1, mouth: 1, ears: 1, eyeColor: 0x3e6488, facialHair: 'none', height: 1 }; // warm English skin, heavy straight brows, dark grey-blue eyes (they read at battle distance)
 const OUTFIT = { torso: { tex: 'c_shirt_button', color: 0xf2ece0 }, torsoOuter: { tex: 'c_labcoat', color: 0x1e2238 }, legs: { tex: 'c_slacks', color: 0x2a2028 }, feet: { tex: 'c_shoes_boot', color: 0x1a1418 } };
 const EXPR_MAP = { smug: 'smile', delight: 'happy', annoyed: 'angry', hurt: 'pain', shock: 'surprised', think: 'think' };
 
@@ -51,33 +51,70 @@ function heroHook(paint, P, spec) {
   return { ...paint, body: wrap(paint.body), skin: wrap(paint.skin), hand: wrap(paint.hand) };
 }
 
-// ---------------------------------------------------------------- the apple (glossy red, stem and leaf) — a lofted apple shape, not a sphere
+// ---------------------------------------------------------------- the apple: a real apple, never a tomato
+// A lathed apple silhouette (broad shoulders, a body tapering to five little calyx feet, a deep stem cavity), faceted
+// low poly; a pixel-art skin of red streaks washed over yellow-green with pale lenticels and a russet star round the
+// stem; a woody stem with one veined leaf; the dried calyx sepals underneath. Heat (ui3d/heat.js) lights a network of
+// EMBER CRACKS in its emissive map: the skin keeps its colours, only the cracks glow (warm -> scorching).
 let APPLE = null;
+const APPLE_PROFILE = [[0, -0.66], [0.13, -0.73], [0.27, -0.86], [0.47, -0.9], [0.67, -0.79], [0.84, -0.56], [0.95, -0.27], [1, 0.05], [0.99, 0.33], [0.9, 0.58], [0.72, 0.77], [0.47, 0.86], [0.26, 0.78], [0.11, 0.6], [0, 0.52]];
 function appleParts() {
   if (APPLE) return APPLE;
-  const R = 0.072;
-  const path = (t, p) => p.set(0, (t - 0.5) * 2 * R * 0.92 - (t > 0.9 ? (t - 0.9) * R * 1.6 : 0) + (t < 0.1 ? (0.1 - t) * R * 1.2 : 0), 0);
-  const rad = (t) => { const r = R * Math.sin(Math.PI * Math.min(1, Math.max(0, 0.04 + t * 0.92))) * (1 + 0.1 * Math.sin(t * Math.PI * 1.15) - 0.06 * t); return [r, r]; };
-  const shape = (a) => 1 + 0.025 * Math.cos(a * 5);
-  const geo = new K.Loft(9, 10).set(path, rad, { ref: (t, n) => n.set(0, 0, 1), shape }).geo; // low poly
+  const R = 0.072, sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const geo = new THREE.LatheGeometry(APPLE_PROFILE.map(([r, y]) => new THREE.Vector2(Math.max(0.0004, r * R), y * R)), 10);
+  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z); if (r < 1e-5) continue; const a = Math.atan2(x, z), yn = y / R;
+    const k = 1 + 0.08 * Math.cos(a * 5) * sst(-0.3, -0.82, yn) + 0.045 * Math.cos(a - 0.8) * sst(-0.9, 0.2, yn) + 0.025 * Math.cos(a * 2 + 1.3) * sst(0.1, 0.8, yn); // five calyx feet, one fuller cheek, a lopsided shoulder
+    p.setXYZ(i, x * k, y + 0.035 * R * Math.cos(a - 0.8) * sst(0.2, 0.85, yn), z * k); } geo.computeVertexNormals(); }
   const bitten = geo.clone(); { const p = bitten.attributes.position; const d = new THREE.Vector3(1, 0.1, 0.25).normalize(); for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const k = v.clone().normalize().dot(d); if (k > 0.55) { v.multiplyScalar(1 - (k - 0.55) * 1.1); p.setXYZ(i, v.x, v.y, v.z); } } bitten.computeVertexNormals(); }
-  const skin = (bite) => K.uvMat(bite ? 'apple-bitten' : 'apple', 128, 128, (u, v, o) => {
-    const px = Math.floor(u * 64), py = Math.floor(v * 64); const streak = (Math.floor(u * 23 + Math.sin(v * 5) * 0.4) % 2 === 0) && v > 0.5 && ((px + py) % 3 !== 0);
-    K.tone(streak ? [226, 102, 46] : [200, 30, 42], 0.5, o.col);
-    if (v > 0.9) K.tone([150, 160, 40], 0.45, o.col); else if (v < 0.07) K.tone([120, 30, 30], 0.35, o.col);
-    if (K.vnoise(u * 60, v * 40, 3) > 0.84) K.tone([252, 210, 160], 0.6, o.col); // lenticel speckles
-    if (bite && Math.hypot((u - 0.22) * 2, v - 0.5) < 0.2) { K.tone([250, 238, 200], 0.6, o.col); if (Math.hypot((u - 0.22) * 2, v - 0.5) > 0.18) K.tone([200, 30, 40], 0.4, o.col); }
+  const TAUp = Math.PI * 2, G = 48; const ring = (u, f) => [Math.cos(u * TAUp) * f, Math.sin(u * TAUp) * f]; // seamless round the apple
+  const hp = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const skin = (bite) => K.uvMat(bite ? 'apple2-bitten' : 'apple2', 96, 96, (u, v, o) => {
+    const px = Math.floor(u * G), py = Math.floor(v * G), uu = (px + 0.5) / G, vv = (py + 0.5) / G; const [cx, cy] = ring(uu, 2.4), [sx, sy] = ring(uu, 10);
+    const side = 0.5 + 0.5 * Math.cos((uu - 0.15) * TAUp); const blot = K.fbm(cx, cy, vv * 2.6, 3); const streak = K.vnoise(sx, sy, vv * 0.9 + 7.3), fine = K.vnoise(sx * 1.9, sy * 1.9, vv * 0.7 + 3.1);
+    const cap = sst(0.7, 0.88, vv), foot = sst(0.22, 0.06, vv); // the stem cavity and the calyx end stay paler
+    const red = 0.5 + side * 0.42 + (blot - 0.5) * 0.8 - cap * 0.45 - foot * 0.3 + (streak - 0.5) * 0.3; // the blush: most of the apple, thinning to the shaded cheek
+    let c;
+    if (red > 0.66) c = fine > 0.64 ? [128, 18, 32] : fine < 0.3 ? [192, 40, 40] : [164, 26, 36]; // deep red with darker and brighter fine streaks
+    else if (red > 0.5) c = fine > 0.5 ? [160, 28, 36] : fine > 0.36 ? [196, 64, 44] : [214, 124, 62]; // the blush breaks up into streaks over orange
+    else c = fine > 0.66 ? [196, 84, 48] : blot > 0.5 ? [210, 192, 92] : [186, 182, 78]; // yellow-green ground colour, a stray streak
+    if (vv > 0.86) { const rad = Math.floor(uu * 14) % 2; c = vv > 0.95 ? [92, 76, 38] : rad ? [148, 126, 60] : [122, 136, 58]; } // russet star into the stem cavity
+    if (vv < 0.07) c = vv < 0.035 ? [70, 52, 34] : [128, 118, 54]; // the dried calyx eye
+    const lent = hp(px, py, 3) > 0.976 - vv * 0.016 && vv > 0.1 && vv < 0.9; if (lent) c = red > 0.5 ? [238, 206, 150] : [150, 140, 66]; // lenticels: pale freckles on the red, darker on the green
+    K.tone(c, 0.5 + (hp(px, py, 9) - 0.5) * 0.06, o.col);
+    if (bite) { const bd = Math.hypot((u - 0.21) * 2.2, v - 0.55); if (bd < 0.2) { K.tone(bd > 0.17 ? [236, 214, 160] : [250, 238, 196], bd > 0.17 ? 0.45 : 0.6, o.col); if (bd < 0.03) K.tone([70, 44, 28], 0.4, o.col); } }
   });
-  const stem = new K.Loft(8, 8).set(K.curve([[0, R * 0.62, 0], [0.006, R * 0.95, 0.002], [0.016, R * 1.2, 0.004]]), (t) => 0.0055 * (1 - t * 0.4), { ref: (t, n) => n.set(0, 0, 1) }).geo;
-  const ls = new THREE.Shape(); ls.moveTo(0, 0); ls.quadraticCurveTo(0.022, 0.012, 0.05, 0.004); ls.quadraticCurveTo(0.03, -0.014, 0, 0);
-  const leaf = new THREE.ShapeGeometry(ls, 6); { const p = leaf.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) / 0.05 * Math.PI) * 0.006 - Math.abs(p.getY(i)) * 0.3); leaf.computeVertexNormals(); }
-  APPLE = { geo, bitten, mat: skin(false), matB: skin(true), stem, leaf, stemMat: K.uvMat('apple-stem', 16, 16, (u, v, o) => K.tone([110, 70, 40], 0.5, o.col)), leafMat: K.uvMat('apple-leaf', 32, 32, (u, v, o) => { K.tone([76, 168, 64], Math.abs(v - 0.5) < 0.04 ? 0.7 : u > 0.5 ? 0.42 : 0.56, o.col); }, { side: THREE.DoubleSide }) };
-  for (const k of ['mat', 'matB', 'stemMat', 'leafMat']) APPLE[k].flatShading = true;
+  // EMBER CRACKS (heat.js): bright where the skin splits, a faint seep round them, a whisper everywhere else
+  const cr = K.paintUV(G, G, (u, v, o) => { const [a, b] = ring(u, 1.7), [a2, b2] = ring(u, 4.2);
+    const c1 = K.cells3(a, b, v * 2.6), e1 = c1[1] - c1[0]; const c2 = K.cells3(a2 + 11, b2, v * 6), e2 = c2[1] - c2[0];
+    let k = 0.02; if (e1 < 0.045 && c1[5] > 0.25) k = 1; else if (e1 < 0.1 && c1[5] > 0.25) k = 0.12; if (e2 < 0.035 && c2[5] > 0.6 && v > 0.15 && v < 0.85) k = Math.max(k, 0.45); if (v > 0.94) k = Math.max(k, 0.5); // a few splits (not every cell edge), finer hairline cracks off them, the stem cavity smouldering
+    const g = Math.round(k * 255); o.col[0] = g; o.col[1] = g; o.col[2] = g; });
+  const crackTex = K.canvasTex(cr.canvas); crackTex.magFilter = crackTex.minFilter = THREE.NearestFilter; crackTex.wrapS = THREE.RepeatWrapping;
+  const mat = skin(false), matB = skin(true);
+  for (const m of [mat, matB]) { m.flatShading = true; if (m.map) m.map.magFilter = THREE.NearestFilter; m.emissiveMap = crackTex; m.emissive = new THREE.Color(0x000000); m.emissiveIntensity = 1; m.userData.cracks = true; m.needsUpdate = true; }
+  // the stem: woody, bent, a flared foot in the cavity and a cut tip
+  const stem = new K.Loft(6, 5).set(K.curve([[0, R * 0.5, 0], [0.004, R * 0.85, 0.001], [0.013, R * 1.18, 0.003], [0.024, R * 1.36, 0.005]]), (t) => R * (t < 0.15 ? 0.1 - t * 0.2 : 0.07 - t * 0.012), { ref: (t, n) => n.set(0, 0, 1) }).geo;
+  const stemMat = K.uvMat('apple2-stem', 8, 16, (u, v, o) => { const px = Math.floor(u * 8), py = Math.floor(v * 16); const c = v > 0.92 ? [150, 118, 78] : v < 0.16 ? [92, 96, 44] : px % 3 === 0 ? [74, 48, 28] : [112, 76, 42]; K.tone(c, py % 5 === 0 ? 0.44 : 0.5, o.col); });
+  // one leaf off the stem: an ovate blade with a drip tip, folded along its midrib and curling at the end, on a short petiole
+  const LL = R * 1.15, LW = R * 0.36; const ls = new THREE.Shape(); ls.moveTo(0, 0);
+  for (let i = 1; i <= 10; i++) { const t = i / 10; ls.lineTo(t * LL, LW * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.8) * (1 - t * 0.35) + (i % 2 ? 0.0012 : 0)); } // serrated upper edge
+  for (let i = 9; i >= 1; i--) { const t = i / 10; ls.lineTo(t * LL, -LW * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.8) * (1 - t * 0.35) - (i % 2 ? 0.0012 : 0)); }
+  ls.closePath(); const leaf = new THREE.ShapeGeometry(ls, 1);
+  { const p = leaf.attributes.position, uv = leaf.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), t = x / LL; uv.setXY(i, t, 0.5 + y / (2 * LW)); p.setZ(i, Math.abs(y) * 0.55 + t * t * R * 0.35); } leaf.translate(R * 0.12, 0, 0); leaf.computeVertexNormals(); }
+  const leafMat = K.uvMat('apple2-leaf', 32, 16, (u, v, o) => { const px = Math.floor(u * 32), py = Math.floor(v * 16), dv = Math.abs(v - 0.5);
+    let c = [70, 132, 50], L = 0.5 + (v > 0.5 ? 0.06 : -0.04); if (dv > 0.36) { c = [52, 102, 40]; L = 0.44; } if (u > 0.85) c = [104, 140, 52];
+    if (py === 7 || py === 8) { c = [160, 196, 104]; L = 0.56; } else if ((px - Math.round(dv * 16) * 0.9 + 64) % 5 === 0 && dv < 0.34 && u > 0.12) { c = [118, 168, 78]; L = 0.52; } // the midrib, slanted veins
+    if (u < 0.1) c = [92, 104, 48]; K.tone(c, L, o.col); }, { side: THREE.DoubleSide });
+  // the dried calyx underneath: five little dark sepals in a star
+  const cs = new THREE.Shape(); for (let i = 0; i <= 10; i++) { const a = (i / 10) * TAUp, r = (i % 2 ? 0.05 : 0.2) * R; cs[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const calyx = new THREE.ShapeGeometry(cs); calyx.rotateX(Math.PI / 2); calyx.translate(0, -0.67 * R, 0);
+  const calyxMat = new THREE.MeshToonMaterial({ color: 0x4a3420, side: THREE.DoubleSide });
+  APPLE = { geo, bitten, mat, matB, stem, leaf, calyx, calyxMat, stemMat, leafMat, R };
+  for (const k of ['stemMat', 'leafMat']) { APPLE[k].flatShading = true; if (APPLE[k].map) APPLE[k].map.magFilter = THREE.NearestFilter; }
   return APPLE;
 }
 export function makeApple() {
-  const A = appleParts(); const g = new THREE.Group(); const body = K.mesh(A.geo, A.mat, g); K.mesh(A.stem, A.stemMat, g);
-  const leaf = K.mesh(A.leaf, A.leafMat, g); leaf.position.set(0.008, 0.07, 0); leaf.rotation.set(0.3, 0.6, 0.5);
+  const A = appleParts(); const g = new THREE.Group(); const body = K.mesh(A.geo, A.mat, g); const stem = K.mesh(A.stem, A.stemMat, g); const cal = K.mesh(A.calyx, A.calyxMat, g);
+  const leaf = K.mesh(A.leaf, A.leafMat, g); leaf.position.set(0.006, A.R * 1.02, 0.002); leaf.rotation.set(0.5, 0.35, 0.55);
+  for (const m of [stem, cal, leaf]) m.userData.noHeat = true; // only the flesh splits and glows
   g.userData = { body, bite: (on) => { body.geometry = on ? A.bitten : A.geo; body.material = on ? A.matB : A.mat; } }; return g;
 }
 // long wavy 17th-century locks over the Limbo hair cap: cel tubes (chestnut, crisp highlight band, darker underside)
@@ -224,7 +261,7 @@ const IDLES = ['float', 'chill', 'think', 'ponder', 'invent', 'write', 'heroic',
 export function createProfessor() {
   const root = new THREE.Group(); root.name = 'professor';
   const body = new THREE.Group(); body.name = 'hero'; root.add(body);
-  const L = new LimboBody(APP, OUTFIT, { hook: heroHook, overrides: { hairVolume: 1.25, blush: 0.05, eyeW: 0.9, eyeH: 0.78 }, lowpoly: true }); // realistic low poly: octagon rings, believable eyes
+  const L = new LimboBody(APP, OUTFIT, { hook: heroHook, overrides: { hairVolume: 1.25, blush: 0.16, eyeW: 0.92, eyeH: 0.86 }, lowpoly: true }); // realistic low poly: octagon rings, believable eyes
   L.gg.paintAll(L.spec, L.app, {}, 'base'); // repaint without the anime median clean-up: keep the realistic texel detail
   L.mesh.material.flatShading = true; L.mesh.material.needsUpdate = true; const sc = HEIGHT / L.P.crown; L.root.scale.setScalar(sc); body.add(L.root);
   pixelCloth(L); const B = L.bones; const anim = new LimboAnim(L, { sway: 0.6 }); const HIP_H = L.dims.off.hips[1] * sc; // grounded crouch depth unit
@@ -274,13 +311,16 @@ export function createProfessor() {
       a('thighL', -0.04, 0.1, -0.2); a('thighR', 0.02, -0.1, 0.18); a('shinL', 0.08); a('shinR', 0.04); a('footL', -0.03, 0, 0.12); a('footR', 0, 0, -0.12); a('hips', 0, 0.05, 0);
       a('chest', -0.1, -0.08, 0); a('neck', -0.06); a('head', -0.12, 0.28 + Math.sin(t * 0.3) * 0.05, 0.03);
       a('uarmR', 0.25, 0, -0.75); a('farmR', -1.7); a('handR', 0.5); a('uarmL', -0.55, 0.1, 0.35); a('farmL', -0.9); a('handL', 0.4); },
-    ready(a, t) { // BATTLE STANCE: side-on, the left foot forward and both knees soft, weight low; the left palm up and open, conducting the
-      // apples that circle him (a slow figure in the air), the right hand drawn back by the hip ready to fling; he breathes
-      const br = Math.sin(t * 1.7), c = Math.sin(t * 1.15), c2 = Math.cos(t * 0.85);
-      a('thighL', -0.2, 0.1, -0.12); a('shinL', 0.26); a('footL', -0.08, 0, 0.06); a('thighR', 0.16, -0.08, 0.12); a('shinR', 0.2); a('footR', -0.06, 0, -0.06);
-      a('hips', 0.02, 0.2, 0); a('spine', 0.03, -0.06, 0); a('chest', 0.05 + br * 0.015, -0.14, 0.02); a('neck', -0.03); a('head', -0.06 + br * 0.01, -0.06 + c2 * 0.04, 0);
-      a('uarmL', -0.72 + c * 0.06, 0.12, 0.26 + c2 * 0.04); a('farmL', -0.92 + c2 * 0.08); a('handL', 0.5 + c * 0.1, 0.3);
-      a('uarmR', 0.16 + br * 0.02, 0, -0.36); a('farmR', -0.42); a('handR', 0.25, 0, -0.15); },
+    ready(a, t) { // BATTLE STANCE, a loose CONTRAPPOSTO: weight sunk on the back (right) leg, the left foot forward and light with
+      // the knee soft, the free hip dropped and the shoulders countering it; the left hand CONDUCTS the orbiting apples (palm
+      // up, a slow stirring figure that beckons them round), the right hand hangs open off the hip, fingers spread to feel
+      // their pull; the chest breathes, the whole frame sways a little over the planted foot, the head cocked at the foe
+      const br = Math.sin(t * 1.7), c = Math.sin(t * 1.15), c2 = Math.cos(t * 0.85), sw = Math.sin(t * 0.55), beck = Math.max(0, Math.sin(t * 0.42)) ** 6; // breath, the conducting figure, the sway, a beckon now and then
+      a('thighL', -0.27, 0.16, -0.08); a('shinL', 0.36 + sw * 0.04); a('footL', -0.12, 0, 0.1); a('thighR', 0.12, -0.12, 0.13); a('shinR', 0.1); a('footR', -0.02, 0, -0.1);
+      a('hips', 0.03, 0.24 + sw * 0.04, -0.075 + sw * 0.015); a('spine', 0.02, -0.08, 0.04); a('chest', 0.04 + br * 0.022, -0.17 + sw * 0.03, 0.065 - sw * 0.01);
+      a('neck', -0.04, 0.02, -0.03); a('head', -0.05 + br * 0.01, -0.02, -0.07 + sw * 0.02);
+      a('uarmL', -0.6 + c * 0.1 - beck * 0.25, 0.28 + c2 * 0.12, 0.34 + c2 * 0.06); a('farmL', -1.08 + c2 * 0.16 + beck * 0.5); a('handL', 0.4 + c * 0.16 - beck * 0.5, 0.42, 0.1 * c2);
+      a('uarmR', 0.08 + br * 0.02, -0.06, -0.27 - sw * 0.02); a('farmR', -0.6 + sw * 0.05); a('handR', 0.22, 0.25, -0.38); },
     sleep(a, t) { a('uarmL', -2.7, 0, 0.6); a('uarmR', -2.7, 0, -0.6); a('farmL', -2.0); a('farmR', -2.0); a('chest', Math.sin(t * 1.1) * 0.04); a('head', 0.25 + Math.sin(t * 1.1) * 0.02, 0.35, 0.1); a('thighL', -0.7); a('shinL', 1.3); a('thighR', -0.08, 0, 0.12); a('shinR', 0.05); a('footR', 0.3); },
   };
   // body offsets per pose: [lift (m), rotX (recline), posZ, posX]
@@ -346,7 +386,9 @@ export function createProfessor() {
     st.ikR.target = wr; st.ikL.target = wl; st.ikR.update(dt); st.ikL.update(dt); if (st.ikR.value > 0.01) ik('R', st.tgR, clampN(st.ikR.value, 0, 1)); if (st.ikL.value > 0.01) ik('L', st.tgL, clampN(st.ikL.value, 0, 1));
     // eyes lead, the head follows: glances at the apple now and then, saccades from the face rig
     st.glanceT -= dt; if (st.glanceT < 0) { st.glance = st.glance ? 0 : 1; st.glanceT = st.glance ? 0.5 + Math.random() * 0.6 : 2.5 + Math.random() * 4; }
-    let lx = st.look.x, ly = st.look.y; if (st.glance && md === 'idle' && st.w.sleep < 0.5) { const ap = localOf(apple, W.set(0, 0, 0)); const hd = localOf(head, new THREE.Vector3()); lx = clampN((ap.x - hd.x) * 1.4, -1, 1); ly = clampN(-(ap.y - hd.y) * 1.6, -0.6, 0.8); }
+    let lx = st.look.x, ly = st.look.y;
+    if (st.track && md !== 'die' && st.w.sleep < 0.5) { const hd = localOf(head, W2.set(0, 0, 0)); const tg = W.copy(st.track).applyMatrix4(inv.copy(root.matrixWorld).invert()).sub(hd); const yaw = Math.atan2(tg.x, tg.z), pit = Math.atan2(tg.y, Math.hypot(tg.x, tg.z)); lx = clampN(yaw / 1.4, -0.62, 0.62) + st.look.x * 0.2; ly = clampN(pit / 0.4 + st.look.y * 0.2, -0.6, 0.8); } // eyes and head on the foe
+    if (st.glance && md === 'idle' && st.w.sleep < 0.5) { const ap = localOf(apple, W.set(0, 0, 0)); const hd = localOf(head, new THREE.Vector3()); lx = clampN((ap.x - hd.x) * 1.4, -1, 1); ly = clampN(-(ap.y - hd.y) * 1.6, -0.6, 0.8); }
     if (md === 'cast' || md === 'eat') { lx *= 0.3; ly = md === 'eat' ? 0.4 : 0.25; } st.gx.target = lx; st.gy.target = ly; st.gx.update(dt); st.gy.update(dt);
     L.gg.look[0] = clampN(lx * 2.2, -2.2, 2.2); L.gg.look[1] = clampN(ly * 1.6, -1, 2);
     // weight shifts every few seconds
@@ -382,6 +424,8 @@ export function createProfessor() {
     setExpr(e) { st.expr = EXPR.has(e) ? e : 'smug'; st.hold = 0; },
     talk(sec = 1.2) { st.talk = Math.max(st.talk, sec); L.talk(sec); },
     lookAt(x, y) { st.look.set(x, y); },
+    /** keep the eyes and head on a world point (the foe he is facing), or null; lookAt() then only nudges it */
+    track(p) { if (!p) st.track = null; else (st.track ||= new THREE.Vector3()).copy(p); },
     /** 'battle' (float, think on demand) | 'menu' (cycles chill/ponder/invent/write/think) | 'still' (float only) | or a pose name to hold */
     setIdleMode(mode) { if (IDLES.includes(mode)) { st.idleMode = 'lock'; st.lock = mode; st.idle = mode; } else { st.idleMode = mode; st.lock = null; st.idle = 'float'; if (mode === 'menu') { st.nextIdle = 2 + Math.random() * 2; st.idleT = 0; } } },
     /** throw (opts.count splits the apple) | attack | cast | think | eat | hurt | cheer | die | sleep (looped) | bonk (returns a Promise; opts.onDone) */

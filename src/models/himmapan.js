@@ -141,12 +141,12 @@ Object.assign(PLACES, {
       flagCourt(ctx, { nx: 14, nz: 10, cz: -2.2 }); // (the board runs back to the guardians' feet)
       ctx.add(prop('prang'), 0.4, -23.5, { s: 1.18, y: -0.35, foot: 6 });
       { const st = prop('stairs'); st.position.set(0.4, ctx.hAt(0.4, -10.6) - 0.1, -14.9); ctx.g.add(st); ctx.clear(0.4, -13.5, 3.4); }
-      guardian(ctx, 'yaksha', -5.8, -11.6, { ry: 0.18, s: 1.62, ps: 1.3 }); guardian(ctx, 'yaksha', 6.6, -11.6, { ry: -0.18, s: 1.62, ps: 1.3 });
+      guardian(ctx, 'yaksha', -3.7, -12.2, { ry: 0.22, s: 1.5, ps: 1.22 }); guardian(ctx, 'yaksha', 4.5, -12.2, { ry: -0.22, s: 1.5, ps: 1.22 }); // close in on the stairs: they frame the gate (further out, the left one stood behind the HUD)
       ctx.add(prop('chedi'), -12.8, -18.5, { s: 0.8, ry: 0.2, y: -0.2, foot: 3 }); ctx.add(prop('chedi'), 13.6, -18.5, { s: 0.8, ry: -0.3, y: -0.2, foot: 3 });
       ctx.add(prop('wall'), -13.4, -12.8, { ry: 0, foot: 1.6 }); ctx.add(prop('wall'), 14.2, -12.8, { ry: Math.PI, foot: 1.6 });
       for (const sd of [-1, 1]) for (const [k, hy] of [[0, 1.0], [1, 0.7], [2, 0.95], [3, 0.55]]) { const p = ctx.add(prop('pillar'), 0.4 + sd * 12.2, -8.4 + k * 2.9, { ry: k + sd, y: -0.05, foot: 0.6 }); p.scale.y = hy; }
       guardian(ctx, 'singha', -10.6, -2.2, { ry: 0.7, s: 0.8, ps: 0.8 }); guardian(ctx, 'singha', 11.4, -2.4, { ry: -0.7, s: 0.8, ps: 0.8 });
-      ctx.smoke([V(0.4, ctx.hAt(0.4, -15.5) + 2.3, -15.5), V(-5.8, ctx.hAt(-5.8, -11.6) + 1.4, -10.5), V(6.6, ctx.hAt(6.6, -11.6) + 1.4, -10.5)]);
+      ctx.smoke([V(0.4, ctx.hAt(0.4, -15.5) + 2.3, -15.5), V(-3.7, ctx.hAt(-3.7, -12.2) + 1.4, -11.1), V(4.5, ctx.hAt(4.5, -12.2) + 1.4, -11.1)]);
       ctx.tree('banyan', -18.5, -9.5, { s: 1.15 }); ctx.tree('banyan', 19, -11, { s: 1.1 }); ctx.tree('frangipani', -9.2, -13.4, { s: 1.0 }); ctx.tree('frangipani', 10.2, -13.6, { s: 1.0 });
       ctx.tree('bodhi', -7.5, -28.5, { s: 1.15 }); ctx.tree('bodhi', 9, -29, { s: 1.1 });
       for (const [x, z] of [[-20, -3], [21, -4], [-16.5, -21], [17.5, -21.5]]) ctx.tree('bamboo', x, z, { s: 1.0 });

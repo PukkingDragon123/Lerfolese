@@ -333,7 +333,7 @@ export class Diorama {
   }
   buildVillage() {
     const g = new THREE.Group(); g.name = 'village'; this.group.add(g); const rnd = mulberry32((this.seed % 1000) + 9); this.reserved = []; const plan = this.villagePlan(); const spots = plan.spots;
-    this.smokes = []; if (this.thai) { for (const [x, z] of [...spots, [-17.4, -11.2], [-16.4, -2.9]]) this.reserved.push([x, z, 1.3]); } else for (const [x, z, ry] of spots) { const c = cottage(rnd, ry); const y = this.heightAt(x, z); c.position.set(x, y - 0.02, z); g.add(c); this.reserved.push([x, z, 1.3]); c.updateMatrixWorld(true); this.smokes.push(c.localToWorld(c.userData.smoke.clone())); }
+    this.smokes = []; if (this.thai) { for (const [x, z] of [...spots, [-17.4, -11.2], [-16.4, -2.9]]) this.reserved.push([x, z, 1.75]); } else for (const [x, z, ry] of spots) { const c = cottage(rnd, ry); const y = this.heightAt(x, z); c.position.set(x, y - 0.02, z); g.add(c); this.reserved.push([x, z, 1.3]); c.updateMatrixWorld(true); this.smokes.push(c.localToWorld(c.userData.smoke.clone())); }
     if (!this.thai) { const wm = windmill(); const x = -17.4, z = -11.2; wm.position.set(x, this.heightAt(x, z) - 0.02, z); wm.rotation.y = 0.5; wm.scale.setScalar(1.25); g.add(wm); this.reserved.push([x, z, 1.4]); const sails = wm.userData.sails; this.updaters.push((dt) => { sails.rotation.z -= dt * 0.9; }); }
     if (!this.thai) { const w = well(); const x = -16.4, z = -2.9; w.position.set(x, this.heightAt(x, z), z); g.add(w); this.reserved.push([x, z, 0.6]); }
     // patchwork fields: crop sprites in rows inside little fences (the furrows are painted into the ground)
@@ -408,18 +408,18 @@ export class Diorama {
     const put = (o, x, z, s, ry = rnd() * TAU, sink = 0.04) => { o.position.set(x, this.heightAt(x, z) - sink, z); o.rotation.y = ry; o.scale.setScalar(s); g.add(o); return o; };
     const guard = (id, x, z, s, ry) => { const o = new THREE.Group(); o.add(H.prop('plinth')); const st = H.statue(id); st.position.y = 1.0; o.add(st); return put(o, x, z, s, ry); };
     // the hamlet becomes a little wat: a prang where the windmill stood, chedis, a broken stupa, a gate lion, vihara pillars
-    put(H.prop('prang'), -17.4, -11.2, 0.17, 0.3); put(H.prop('stairs'), -17.0, -10.25, 0.15, 0.3 + Math.PI, 0.02);
-    [[-17.6, -1.5, 'chedi', 0.14], [-16.0, 1.8, 'chedi_ruin', 0.22], [-18.2, 3.6, 'chedi', 0.11], [-15.6, -4.8, 'chedi_ruin', 0.2], [-18.0, -7.6, 'chedi', 0.12]].forEach(([x, z, n, s]) => put(H.prop(n), x, z, s));
-    guard('singha', -16.4, -2.9, 0.16, 0.6);
-    for (let k = 0; k < 5; k++) { const p = put(H.prop('pillar'), -15.2 + (k % 3) * 0.55, -12.6 - Math.floor(k / 3) * 0.7, 0.2, k); p.scale.y *= 0.5 + (k * 0.37) % 0.6; }
+    put(H.prop('prang'), -17.4, -11.4, 0.28, 0.3); put(H.prop('stairs'), -16.8, -9.85, 0.25, 0.3 + Math.PI, 0.02); // (landmark scale: they read from the map camera)
+    [[-17.6, -1.5, 'chedi', 0.23], [-16.0, 1.9, 'chedi_ruin', 0.34], [-18.2, 3.9, 'chedi', 0.19], [-15.6, -4.8, 'chedi_ruin', 0.32], [-18.0, -7.4, 'chedi', 0.2]].forEach(([x, z, n, s]) => put(H.prop(n), x, z, s));
+    guard('singha', -16.2, -3.0, 0.26, 0.6);
+    for (let k = 0; k < 5; k++) { const p = put(H.prop('pillar'), -15.0 + (k % 3) * 0.75, -12.9 - Math.floor(k / 3) * 0.95, 0.3, k); p.scale.y *= 0.5 + (k * 0.37) % 0.6; }
     // the ruined temple on the back-right terraces (where Act I keeps its tholos): prang, naga stair, two yaksha guardians
-    { const cx = 16.6, cz = -39.5; this.reserved.push([cx, cz, 2.2]); put(H.prop('prang'), cx, cz - 0.4, 0.15, 0.1); put(H.prop('stairs'), cx + 0.08, cz + 0.55, 0.14, 0.1 + Math.PI, 0.02);
-      guard('yaksha', cx - 0.75, cz + 1.25, 0.16, 0.2); guard('yaksha', cx + 0.9, cz + 1.2, 0.16, -0.2); put(H.prop('chedi_ruin'), cx - 1.7, cz - 0.6, 0.18); put(H.prop('wall'), cx + 1.8, cz - 0.2, 0.16, 1.5); }
+    { const cx = 16.6, cz = -39.5; this.reserved.push([cx, cz, 3.0]); put(H.prop('prang'), cx, cz - 0.6, 0.25, 0.1); put(H.prop('stairs'), cx + 0.12, cz + 0.95, 0.23, 0.1 + Math.PI, 0.02);
+      guard('yaksha', cx - 1.2, cz + 2.0, 0.25, 0.2); guard('yaksha', cx + 1.45, cz + 1.95, 0.25, -0.2); put(H.prop('chedi_ruin'), cx - 2.7, cz - 0.9, 0.29); put(H.prop('wall'), cx + 2.8, cz - 0.3, 0.25, 1.5); }
     // the sacred lotus on the lake and in the river's slack water (instanced: one draw per kind)
     const spots = []; const Lk = this.lake; for (let k = 0; k < 70; k++) { const a = rnd() * TAU, d = 0.35 + rnd() * 0.6; const rr = this.lakeR(a) * d; spots.push([Lk.x + Math.cos(a) * rr, Lk.L, Lk.z + Math.sin(a) * rr, d]); }
     for (const p of this.river) if (rnd() < 0.22 && p.w > 0.35) { const a = rnd() * TAU; spots.push([p.x + Math.cos(a) * p.w * 0.6, p.L, p.z + Math.sin(a) * p.w * 0.6, 0.9]); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new V3(), p3 = new V3();
-    for (const [name, n, sk, y0] of [['lotus_pad', 70, 0.22, 0.008], ['lotus_flower', 16, 0.16, -0.1], ['lotus_leaf', 12, 0.18, -0.08], ['lotus_bud', 10, 0.16, -0.08]]) {
+    for (const [name, n, sk, y0] of [['lotus_pad', 64, 0.46, 0.01], ['lotus_flower', 22, 0.4, -0.08], ['lotus_leaf', 14, 0.38, -0.07], ['lotus_bud', 12, 0.34, -0.07]]) { // (big enough to read from the map camera: pink blooms over the pads)
       const proto = H.prop(name); if (!proto.geometry) continue; const im = new THREE.InstancedMesh(proto.geometry, proto.material, n); let i = 0;
       for (let k = 0; k < n * 3 && i < n; k++) { const sp = spots[Math.floor(rnd() * spots.length)]; if (name !== 'lotus_pad' && sp[3] < 0.55) continue; p3.set(sp[0] + (rnd() - 0.5) * 0.25, sp[1] + y0, sp[2] + (rnd() - 0.5) * 0.25); q.setFromEuler(e.set((rnd() - 0.5) * 0.1, rnd() * TAU, (rnd() - 0.5) * 0.1)); sc.setScalar(sk * (0.75 + rnd() * 0.5)); im.setMatrixAt(i++, m4.compose(p3, q, sc)); }
       im.count = i; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = name !== 'lotus_pad'; im.name = 'mapLotus:' + name; g.add(im); }

@@ -260,7 +260,7 @@ export async function realStage(theme = 'meadow', seed = 1, renderer, { arenaCle
     geo.setAttribute('color', new THREE.BufferAttribute(cc, 3)); }
   { const c = new THREE.Color(); const grid = new Map(); for (const sp of ctx.aoSpots) { const key = Math.floor(sp[0] / 6) + ',' + Math.floor(sp[1] / 6); if (!grid.has(key)) grid.set(key, []); grid.get(key).push(sp); }
     for (const it of plants) { let k = 1; const gx = Math.floor(it.x / 6), gz = Math.floor(it.z / 6); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const list = grid.get((gx + a) + ',' + (gz + b)); if (list) for (const [ax, az, rr] of list) { const d = Math.hypot(it.x - ax, it.z - az); if (d < rr) k -= (1 - d / rr) * 0.3; } }
-      const j = Math.sin(it.x * 12.9898 + it.z * 78.233) * 0.5; c.setRGB(1, 1, 1).offsetHSL(j * 0.02, 0, j * 0.04).multiplyScalar(Math.max(0.62, k) * (it.dry ? 1.04 : 1)); it.tint = c.clone(); }
+      const j = Math.sin(it.x * 12.9898 + it.z * 78.233) * 0.5; c.setRGB(1, 1, 1).offsetHSL(j * 0.02, 0, j * 0.04).multiplyScalar(Math.max(0.62, k) * (it.dry ? 1.04 : 1)); if (it.olive) c.multiply(OLIVE); it.tint = c.clone(); }
     g.add(plantField(plants, { wind: T.WIND, tick: T.tickWind, push: { value: F.GRASS_PUSH }, onScene: F.updatePushers, cam: CAM, tint: PLANT_TINT[theme] || PLANT_TINT.meadow, ground: { map: groundMat.map, rep: 88 / 220, tint: '#ffffff' }, hue: 0.42, rootH: 0.34 })); } // lit by the scene, the same hue as the soil it grows from
   const rockTops = ctx.rocks.map(([x, z, s]) => new V3(x, hAt(x, z) + 0.4 * s, z));
   const animals = (cr) => { if (!cr) return; if (theme !== 'marsh' && !theme.startsWith('himmapan')) { cr.spawnGrazers?.(4, ctx.pasture || { x: [-15, -9.5], z: [-6.5, -3.8] }, ['sheep', 'sheep', 'goat']); cr.spawnGrazers?.(4, { x: [-24, -15], z: [9, 17] }); } cr.spawnLizards?.(3, rockTops); cr.spawnButterflies?.(2, new V3(-13, 0.8, 11), 7); };
@@ -317,14 +317,16 @@ function makeCtx({ g, theme, seed, rnd, hAt, jobs, trees, waters, hills, skyKey 
 // pixel-art grass: layered tufts near the action and along the road, sparser and taller towards the hills, short and
 // clover-dotted at the arena rim; the sprite family follows the tuft height and the field's dryness
 const GRASS_H = { himmapan: 0.6, himmapancourt: 0.48 }; // (Act II: a shorter, cropped temple-ground turf so the pond and the ruins read over it)
-const PLANT_TINT = { meadow: '#fff4e2', garden: '#fff2e8', gully: '#fff2dc', labyrinth: '#ffeedc', marsh: '#eef2e6', guardian: '#ffe6d6', himmapan: '#e4ecd6', himmapancourt: '#ece8d6' };
+const OLIVE = new THREE.Color(1.02, 0.95, 0.74); // Act II pond bank: warm olive turf (golden/olive, the soil's family)
+const PLANT_TINT = { meadow: '#fff4e2', garden: '#fff2e8', gully: '#fff2dc', labyrinth: '#ffeedc', marsh: '#eef2e6', guardian: '#ffe6d6', himmapan: '#f0eacc', himmapancourt: '#ece8d6' };
 const FLOWER_SPRITE = { daisy: 'chamomile', poppy: 'poppy', cornflower: 'cornflower', lavender: 'lavender', clover: 'clover', buttercup: 'buttercup', narcissus: 'narcissus', thistle: 'thistle' };
 function grassField(ctx, theme, L) {
   const r = mulberry32(ctx.seed * 3 + 1); const nP = makeNoise(ctx.seed + 77); const items = []; const hAt = ctx.hAt; const MAX = 7600; const dry = L.grass;
-  const add = (x, z, hk = 1) => { if (!ctx.grassOk(x, z)) return; const ad = arenaD(x, z); const rim = ad < 1.45; const patch = nP.fbm(x * 0.12, z * 0.12, 3); if (r() > 0.3 + patch * 1.1) return;
-    const fore = z > 3 ? 0.8 : 1; const h = (rim ? 0.3 : (0.5 + r() * 0.5) * (0.75 + patch * 0.5)) * hk * (GRASS_H[theme] ?? 1); const isDry = r() < dry * (0.4 + patch); const k = r();
-    const kind = rim ? (k < 0.62 ? 'short' : k < 0.8 ? 'wide' : 'clover') : isDry ? (k < 0.3 ? 'seed' : 'dry') : h > 0.72 ? (k < 0.45 ? 'tall' : k < 0.7 ? 'wispy' : k < 0.88 ? 'wide' : 'seed') : h > 0.5 ? (k < 0.45 ? 'wide' : k < 0.75 ? 'tall' : k < 0.92 ? 'wispy' : 'fern') : (k < 0.55 ? 'short' : k < 0.85 ? 'wide' : 'clover');
-    items.push({ kind, x, y: hAt(x, z) - 0.02, z, s: (0.82 + r() * 0.3) * fore * (rim ? 0.9 : 1), v: r(), dry: isDry }); };
+  const bank = theme === 'himmapan' ? (x, z) => z > -7.5 && z < 3 : () => false; // Act II: the strip between the pond and the fight is cropped temple turf (short, sparse, calm), so feet and the water read
+  const add = (x, z, hk = 1) => { if (!ctx.grassOk(x, z)) return; const ad = arenaD(x, z); const rim = ad < 1.45; const patch = nP.fbm(x * 0.12, z * 0.12, 3); if (r() > 0.3 + patch * 1.1) return; if (bank(x, z)) { if (r() < 0.5) return; hk *= 0.45; }
+    const fore = z > 3 ? 0.8 : 1; const h = (rim ? 0.3 : (0.5 + r() * 0.5) * (0.75 + patch * 0.5)) * hk * (GRASS_H[theme] ?? 1); const nb = bank(x, z); const isDry = !nb && r() < dry * (0.4 + patch); const k = r();
+    const kind = nb ? (k < 0.7 ? 'short' : k < 0.86 ? 'clover' : 'wide') : rim ? (k < 0.62 ? 'short' : k < 0.8 ? 'wide' : 'clover') : isDry ? (k < 0.3 ? 'seed' : 'dry') : h > 0.72 ? (k < 0.45 ? 'tall' : k < 0.7 ? 'wispy' : k < 0.88 ? 'wide' : 'seed') : h > 0.5 ? (k < 0.45 ? 'wide' : k < 0.75 ? 'tall' : k < 0.92 ? 'wispy' : 'fern') : (k < 0.55 ? 'short' : k < 0.85 ? 'wide' : 'clover');
+    items.push({ kind, x, y: hAt(x, z) - 0.02, z, s: (0.82 + r() * 0.3) * fore * (rim ? 0.9 : 1) * (nb ? 0.85 : 1), v: r(), dry: isDry, olive: nb }); };
   for (let gz = -24; gz < 7 && items.length < MAX * 0.72; gz += 0.42) for (let gx = -24; gx < 24; gx += 0.42) { const x = gx + (r() - 0.5) * 0.42, z = gz + (r() - 0.5) * 0.42; const far = z < -12 ? (z < -18 ? 0.35 : 0.6) : 1; if (r() > far) continue; add(x, z, z < -14 ? 1.3 : 1); }
   for (let i = 0; i < 9000 && items.length < MAX; i++) { const q = ctx.roadPts[Math.floor(r() * ctx.roadPts.length)]; if (!q) break; const x = q.x + (r() - 0.5) * 22, z = q.z + (r() - 0.5) * 22; if (z < 7) continue; add(x, z, 1.1); }
   // wildflowers sprinkled through the grass in loose patches
