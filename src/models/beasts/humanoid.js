@@ -7,7 +7,7 @@
 // highlight, impactTime + onImpact, knockback).
 import * as THREE from 'three';
 import { Spring } from '../../core/tween.js';
-import { LimboBody, LimboAnim, IMPACT } from '../limbo/rig.js';
+import { LimboBody, LimboAnim, IMPACT, HumanRig } from '../limbo/rig.js';
 import { K, limboMat, weather } from './look.js';
 import { battleRig, paintWounds, woundMat, woundTex, sample } from './rig.js';
 import { bake } from './flesh.js';
@@ -39,11 +39,12 @@ export function furTexel(c, o, col, ref, H, size = 0.022, add = 0) {
  */
 export function limboBeast(spec, seed = 1) {
   const root = new THREE.Group(); root.name = spec.id; const model = new THREE.Group(); root.add(model);
-  const L = new LimboBody(spec.app, spec.outfit || {}, { severed: spec.severed || [], hook: spec.hook, overrides: spec.overrides || {}, lowpoly: true });
-  L.gg.paintAll(L.spec, L.app, {}, 'base'); // keep the realistic texel detail (no anime clean-up), as Newton does
+  const L = spec.body ? new HumanRig(spec.app, spec.outfit || {}, { severed: spec.severed || [], hook: spec.hook, overrides: spec.overrides || {}, body: spec.body, key: spec.id, material: limboMat }) // one continuous low-poly body (as Newton's)
+    : new LimboBody(spec.app, spec.outfit || {}, { severed: spec.severed || [], hook: spec.hook, overrides: spec.overrides || {}, lowpoly: true });
+  if (!spec.body) L.gg.paintAll(L.spec, L.app, {}, 'base'); // keep the realistic texel detail (no anime clean-up), as Newton does
   const mat = limboMat(L.tex); L.mesh.material = mat;
   const sc = spec.height / L.P.crown; L.root.scale.setScalar(sc); model.add(L.root);
-  const api = battleRig(root, spec.height); api.mats.push(mat); const st = api.st;
+  const api = battleRig(root, spec.height); api.mats.push(mat); if (spec.body) for (const m of [L.headMesh, L.hairMesh]) if (m) api.mats.push(m.material); const st = api.st; // (the face and hair pages are this rig's own)
   if (spec.wounds !== false) woundMat(mat, limboWounds(L, spec), spec.blood || [0.12, 0.004, 0.006]);
   const anim = new LimboAnim(L, { sway: spec.sway ?? 1, speed: spec.speed ?? 1, fall: spec.fall ?? true }); anim.t += seed * 1.7;
   const ctx = { L, B: L.bones, P: L.P, H: L.P.H || L.P.crown, sc, api, model, root, anim, st, seed, vars: {}, spec, own: (m) => api.own(m) };

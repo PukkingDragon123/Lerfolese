@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { BOSS_BUILD } from './bosses.js';
 import { Spring } from '../core/tween.js';
 import { K, limboMat } from './beasts/look.js'; // realistic low-poly pixel look (flat-shaded lit materials, natural pixel ramps)
-import { LimboBody, LimboAnim, IMPACT } from './limbo/rig.js';
+import { LimboBody, LimboAnim, IMPACT, HumanRig } from './limbo/rig.js';
 import { isBeast, createBeast } from './beasts/index.js';
 
 const { hex } = K;
@@ -49,7 +49,9 @@ function rig(root, height, proc = false) {
 const ANIM = { hurt: 'hit', die: 'death', cheer: 'cheer' };
 function limboHumanoid(id, cfg, seed) {
   const root = new THREE.Group(); root.name = id;
-  const L = new LimboBody(cfg.app, cfg.outfit, { severed: cfg.severed || [], hook: cfg.hook, overrides: cfg.overrides || {}, lowpoly: true }); L.gg.paintAll(L.spec, L.app, {}, 'base'); L.mesh.material = limboMat(L.tex); // realistic low poly like Newton
+  const L = cfg.body ? new HumanRig(cfg.app, cfg.outfit || {}, { severed: cfg.severed || [], hook: cfg.hook, overrides: cfg.overrides || {}, body: cfg.body, key: id, material: limboMat }) // one continuous low-poly body (as Newton's)
+    : new LimboBody(cfg.app, cfg.outfit, { severed: cfg.severed || [], hook: cfg.hook, overrides: cfg.overrides || {}, lowpoly: true });
+  if (!cfg.body) L.gg.paintAll(L.spec, L.app, {}, 'base'); L.mesh.material = limboMat(L.tex); // realistic low poly like Newton
   const sc = cfg.height / (cfg.refH || L.P.crown); L.root.scale.setScalar(sc); root.add(L.root);
   const anim = new LimboAnim(L, { sway: cfg.sway ?? 1, speed: cfg.speed ?? 1, fall: cfg.fall ?? true }); anim.t += seed * 1.7;
   const head = new THREE.Group(); L.bones.head.add(head); head.position.set(0, 0.14, 0.03);
@@ -79,8 +81,11 @@ function satyrHook(paint, P, spec) {
   const H = P.H;
   const wrap = (fn) => (c, o) => {
     fn(c, o);
-    if (near(o, SAT.pants, 0.12) && c.y < P.waistY) return furPx(c, o, SAT.fur, SAT.pants, 0.03);
-    if (near(o, spec.skin) && c.nz > 0.3 && c.y > P.bustY - 0.07 * H && c.y < P.shoulderY - 0.01 * H && Math.abs(c.x) < 0.05 * H && K.vnoise(c.x * 160, c.y * 160, c.z * 160) < 0.55) return furPx(c, o, hex('#3a2216'), spec.skin, 0.012, 1.1);
+    const arm = c.part === 'uarm' || c.part === 'farm' || c.part === 'hand';
+    if (!arm && near(o, SAT.pants, 0.12) && c.y < P.waistY) return furPx(c, o, SAT.fur, SAT.pants, 0.03);
+    if (!arm && near(o, spec.skin) && c.nz > 0.25) { // chest hair: sparse curls over the pecs that taper to a line down the belly
+      const low = P.pelvisY + 0.01 * H, mid = P.bustY - 0.02 * H, top = P.shoulderY - 0.05 * H; const wd = c.y > mid ? 0.055 * H * (1 - Math.max(0, (c.y - mid) / (top - mid)) ** 2) : 0.01 * H + (c.y - low) / (mid - low) * 0.045 * H;
+      const k = 1 - Math.abs(c.x) / Math.max(1e-4, wd); if (c.y < top && c.y > low && k > 0 && K.vnoise(c.x * 260, c.y * 200, 3) < 0.25 + k * 0.45) return furPx(c, o, hex('#4a2c1c'), spec.skin, 0.008, 1.2); }
     const d = c.x * 0.8 + (c.y - (P.bustY - 0.02 * H)) * 0.6; // wine-stained sash, left shoulder to right hip
     if (c.part !== 'uarm' && c.part !== 'farm' && Math.abs(d) < 0.022 && c.y > P.pelvisY && c.y < P.shoulderY + 0.02 * H) return toneFrom(o, Math.abs(d) > 0.017 ? SAT.gold : hex('#8a2a64'), spec.skin, 0.05);
   };
@@ -107,13 +112,13 @@ function satyr(seed) {
   return limboHumanoid('satyr', {
     app: { skin: 0xc47c4e, hair: 0x3a2216, hairStyle: 'curly', facialHair: 'beard', build: 'heavy', age: 0.45, nose: 2, ears: 2, mouth: 1, face: 6, eyeColor: 0x8a5a1a },
     outfit: { legs: { tex: 'c_sweatpants', color: 0x8a5a38 }, legsKind: 'pants' }, severed: ['shin_l', 'shin_r'], hook: satyrHook,
-    overrides: { blush: 0.7, hairVolume: 1.2 }, height: 2.0, expr: 'happy', attack: 'attack', speed: 0.85,
+    overrides: { blush: 0.7, hairVolume: 1.2 }, height: 2.0, expr: 'happy', attack: 'attack', speed: 0.85, body: {},
     build(M) {
       const { L, P } = M; const fm = goatFur(), hm = hoofMat();
       for (const [b, x] of [['shinL', L.restOf('shinL').x], ['shinR', L.restOf('shinR').x]]) {
         const gp = new THREE.Group(); at(L, b, gp); (M.x.legs ||= []).push({ bones: goatLeg(x, P, gp, fm, hm), s: Math.sign(x) });
-        const th = new K.Loft(14, 18).set((t, p) => p.set(x * (0.94 + t * 0.06), P.hipY + 0.02 - t * (P.hipY - P.kneeY), 0), (t) => { const r = 0.085 - t * 0.02; return [r, r]; }, { ref: (t, n) => n.set(0, 0, 1), shape: (a, t) => tufty(a, t * 3, 0.22) });
-        at(L, b === 'shinL' ? 'thighL' : 'thighR', K.mesh(th.geo, fm));
+        if (!L.face) { const th = new K.Loft(14, 18).set((t, p) => p.set(x * (0.94 + t * 0.06), P.hipY + 0.02 - t * (P.hipY - P.kneeY), 0), (t) => { const r = 0.085 - t * 0.02; return [r, r]; }, { ref: (t, n) => n.set(0, 0, 1), shape: (a, t) => tufty(a, t * 3, 0.22) });
+          at(L, b === 'shinL' ? 'thighL' : 'thighR', K.mesh(th.geo, fm)); } // (the continuous body's own thighs carry the fur)
       }
       const hmat = hornMat('satyr-horn', hex('#e2d2b0'), hex('#5a4232')); const g = new THREE.Group(); const cy = P.crown, cz = P.hcz;
       for (const s of [-1, 1]) g.add(horn([[s * 0.035, cy - 0.03, cz + 0.05], [s * 0.065, cy + 0.04, cz + 0.03], [s * 0.115, cy + 0.08, cz - 0.05], [s * 0.15, cy + 0.04, cz - 0.13], [s * 0.14, cy - 0.04, cz - 0.12], [s * 0.12, cy - 0.07, cz - 0.06]], 0.026, hmat, 22));
@@ -148,11 +153,11 @@ function medusaHook(paint, P, spec) {
   };
   return { ...paint, body: wrap(paint.body), skin: wrap(paint.skin), hand: wrap(paint.hand), head: wrap(paint.head), ear: wrap(paint.ear) };
 }
-const tailMat = () => K.uvMat('serpent', 128, 256, (u, v, o) => {
-  const belly = Math.abs(u - 0.5) < 0.17; const vv = v * 22;
-  if (belly) { const plate = vv % 1; K.tone(MED.belly, K.band(0.55 - plate * 0.3 + (plate > 0.88 ? -0.2 : 0), 4), o.col); o.ro = 0.4; return; }
-  const d = scaleCell(u * 40, vv * 1.6, 1); const dia = Math.abs(((u * 4 + 0.5) % 1) - 0.5) + Math.abs(((vv * 0.5) % 1) - 0.5) < 0.22;
-  K.tone(dia ? MED.dark : MED.skin, K.band(0.55 + Math.cos(u * Math.PI * 2) * 0.15 + (d > 0.44 ? -0.25 : (0.44 - d) * 0.5), 4), o.col); o.ro = 0.35;
+const tailMat = () => K.uvMat('serpent2', 128, 512, (u, v, o) => { // (u round the tail, v along it)
+  const belly = Math.abs(u - 0.5) < 0.13; const vv = v * 118; // fine ventral scutes on a lighter belly, a diamond chain down the back
+  if (belly) { const plate = vv % 1; K.tone(MED.belly, K.band(0.52 - plate * 0.12 + (plate > 0.8 ? -0.3 : 0) - (Math.abs(u - 0.5) > 0.135 ? 0.2 : 0), 4), o.col); o.ro = 0.4; return; }
+  const d = scaleCell(u * 40, vv * 0.5, 1); const dia = Math.abs(((u * 3) % 1) - 0.5) * 1.3 + Math.abs(((vv * 0.09) % 1) - 0.5) < 0.24;
+  K.tone(dia ? MED.dark : MED.skin, K.band(0.55 + Math.cos(u * Math.PI * 2) * 0.12 + (d > 0.44 ? -0.25 : (0.44 - d) * 0.5), 4), o.col); o.ro = 0.35;
 });
 const snakeMat = () => K.uvMat('snakehair', 64, 128, (u, v, o) => {
   const belly = Math.abs(u - 0.5) < 0.18; const d = scaleCell(u * 14, v * 40, 1);
@@ -165,13 +170,13 @@ function medusa(seed) {
   return limboHumanoid('medusa', {
     app: { skin: 0x5c9c5c, hair: 0x1e4a2e, hairStyle: 'buzz', bodyShape: 1, build: 'slim', age: 0, eyeColor: 0xd8f040, mouth: 1, face: 7, brows: 3 },
     outfit: { torso: { tex: 'c_bandeau', color: 0x6a2c7a } }, severed: ['thigh_l', 'thigh_r'], hook: medusaHook,
-    overrides: { makeup: { liner: 1, lash: 1, shadow: [60, 140, 80] }, lipstick: 0x5a2650 }, height: 2.3, refH: 1.75, expr: 'cool', angry: 'angry', attack: 'strike', fall: false,
+    overrides: { makeup: { liner: 1, lash: 1, shadow: [60, 140, 80] }, lipstick: 0x5a2650 }, height: 2.3, refH: 1.75, expr: 'cool', angry: 'angry', attack: 'strike', fall: false, body: { hair: 'buzz' },
     build(M) {
       const { L, P } = M; const tg = new THREE.Group(); at(L, 'hips', tg); const hy = L.restOf('hips').y;
       const pts = [new THREE.Vector3(0, hy + 0.04, 0), new THREE.Vector3(0, hy * 0.55, 0.03), new THREE.Vector3(0.02, 0.22, 0.12)];
       for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 - 0.2 - i * 0.62; const r = 0.26 - i * 0.006; pts.push(new THREE.Vector3(Math.cos(a) * r, 0.1 + Math.max(0, i - 6) * 0.032 + (i > 11 ? 0.08 : 0), -0.05 + Math.sin(a) * r)); }
       const cv = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); const hr = P.hipsX * 1.05;
-      M.x.tail = K.skinnedLoft(72, 20, (u, out) => cv.getPoint(u, out), (u) => { const r = u < 0.05 ? hr : hr * (1 - (u - 0.05) * 0.9) + 0.008; return [r * 1.04, r * 0.96]; },
+      M.x.tail = K.skinnedLoft(72, 20, (u, out) => cv.getPoint(u, out), (u) => { const r = u < 0.05 ? hr : hr * (1 - (u - 0.05) * 0.9) + 0.008; if (!L.face) return [r * 1.04, r * 0.96]; const k = K.sstep(0.02, 0.2, u); return [r * (0.88 + k * 0.16), r * (0.62 + k * 0.34)]; }, // (an oval root that grows out of the hips)
         { ref: (u, n) => { const k = K.sstep(0.05, 0.32, u); return k < 0.5 ? n.set(k * 2, 0, -(1 - k * 2)) : n.set(1 - (k - 0.5) * 2, (k - 0.5) * 2, 0); } }, 16, tg, tailMat()).bones;
       M.x.lag = new THREE.Vector3(); M.x.prev = null;
       const g = new THREE.Group(); at(L, 'head', g); M.x.snakeGroup = g; const sm = snakeMat(); const snakes = []; const hc = new THREE.Vector3(0, (P.hairY + P.eyeY) / 2 + 0.01, P.hcz - 0.01);
@@ -212,7 +217,7 @@ function kobalos(seed) {
   return limboHumanoid('kobalos', {
     app: { skin: 0xa8d24e, hair: 0x2a2a18, hairStyle: 'bald', build: 'slim', age: 0.6, ears: 2, nose: 3, mouth: 5, eyeColor: 0xffd02c, face: 7, brows: 1, height: 1 },
     outfit: { torso: { tex: 'c_hoodie', color: 0xc42e3c }, legs: { tex: 'c_shorts', color: 0xe0a040 }, legsKind: 'shorts' }, hook: kobHook,
-    height: 1.5, expr: 'grin', angry: 'grin', attack: 'attack', cast: 'throw', speed: 1.25,
+    height: 1.5, expr: 'grin', angry: 'grin', attack: 'attack', cast: 'throw', speed: 1.25, body: { ears: false, head: 'gaunt', nose: 1.5 },
     build(M) {
       const { L, P, B } = M; B.head.scale.setScalar(1.42); for (const k of ['uarmL', 'uarmR', 'farmL', 'farmR']) B[k].scale.set(1, 1.22, 1); B.handL.scale.setScalar(1.3); B.handR.scale.setScalar(1.3); B.footL.scale.setScalar(1.35); B.footR.scale.setScalar(1.35);
       const em = K.uvMat('kob-ear', 64, 64, (u, v, o) => { const inner = Math.sin(u * Math.PI * 2) > 0.3; K.tone(inner ? hex('#e07a6a') : [168, 210, 78], K.band(0.5 + Math.cos(u * 6.28) * 0.2 - (inner ? 0.1 : 0), 4), o.col); }, { side: THREE.DoubleSide });

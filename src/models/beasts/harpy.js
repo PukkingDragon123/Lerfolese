@@ -31,7 +31,7 @@ const CLIPS = {
 };
 export const warmHarpy = () => void featherMat();
 export const createHarpy = (seed = 1) => limboBeast({
-  id: 'harpy', height: 1.7, blood: [0.12, 0.004, 0.006], speed: 1.1, sway: 0.8, impact: 0.45, attack: 'strike', clips: CLIPS,
+  id: 'harpy', body: {}, height: 1.7, blood: [0.12, 0.004, 0.006], speed: 1.1, sway: 0.8, impact: 0.45, attack: 'strike', clips: CLIPS,
   app: { skin: 0xc2a690, hair: 0x2a2024, hairStyle: 'long', build: 'wiry', bodyShape: 0.9, age: 0.8, eyeColor: 0xb07a2a, height: 1 },
   outfit: {}, severed: ['uarm_l', 'uarm_r', 'shin_l', 'shin_r'], overrides: { hairVolume: 1.7, eyeW: 0.92, eyeH: 0.82 }, hook: harpyHook,
   hover: (t, st) => { const up = 0.5 + Math.sin(t * 5.5) * 0.05; if (!st.dead) return up; const f = Math.min(1, st.deadT / 0.4); return up * (1 - f * f); },

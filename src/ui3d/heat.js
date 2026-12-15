@@ -140,7 +140,7 @@ export class HeatLayer {
     this.E.add(this);
   }
   get B() { return this.S.battle; }
-  get k() { return Math.max(0.42, Math.min(1, this.E.uiW / 17)); }
+  get k() { return Math.max(0.42, Math.min(1, this.E.uiW / 17)) * (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1.15 : 1); } // (phones: matches the HUD's corner furniture)
   ray() { const r = new THREE.Raycaster(); r.setFromCamera(this.S.input.ndc, this.E.ui.camera); return r.intersectObject(this.gauge.hit, false)[0]; }
   visible() { const B = this.B; return !!B && B.heatOn() && !this.S.dilemmaOn && !this.S.choosing && (this.S.hudB?.root.visible ?? true); }
   move() {

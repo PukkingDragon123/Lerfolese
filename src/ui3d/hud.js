@@ -12,6 +12,8 @@ import { Tag } from './worldkit.js';
 import { Backpack, SpoilsView } from './backpack.js';
 import { audio } from '../core/audio.js';
 
+const TOUCH_K = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1.15 : 1;
+
 const _v = new THREE.Vector3();
 const plain = (t) => String(t ?? '').replace(/&middot;/g, '·').replace(/&times;/g, '×').replace(/&amp;/g, '&').replace(/<[^>]+>/g, '');
 
@@ -87,7 +89,7 @@ export class BattleHUD {
     this.hpT = CART(3.5, 1.12, 5); this.goldT = CART(1.9, 0.82, 8); this.turnT = CART(3.9, 1.36, 9);
     this.root.add(this.gauge.group, this.pouch.group, this.hpT.group, this.goldT.group, this.turnT.group);
     for (const T of [this.hpT, this.goldT, this.turnT]) T._in = true; // (furniture: no swing-in)
-    const self = this; this.note = { get group() { return self.turnT.group; }, get w() { return self.turnT.w * self.k; }, get h() { return self.turnT.h * self.k; } }; // (the boss's rule plaque hangs under it)
+    const self = this; this.note = { get group() { return self.turnT.group; }, get w() { return self.turnT.w * self.kt; }, get h() { return self.turnT.h * self.kt; } }; // (the boss's rule plaque hangs under it)
     this.pack = new Backpack(); this.root.add(this.pack.group); this.pack.setCount(window.__game?.run?.items?.length || 0); // the bag: click for the run's spoils
     this.tip = new PlateTip({ maxW: 10 });
     this.corners = (mode === 'map' ? [[-1, 1, 8.6, 4.4], [1, 1, 4.8, 2.6]] : [[-1, 1, 8.6, 7.9], [1, 1, 4.8, 2.6], [-1, -1, 3.2, 4.6], [1, -1, 3.2, 4.6]]).map(([sx, sy, ax, ay]) => { const C = new FrameCorner(sx, sy, ax, ay); this.root.add(C.group); return C; }); // the gilt frame's corners
@@ -99,15 +101,16 @@ export class BattleHUD {
     this.plates = new Set(); this.v = {}; this.writeNote(); this.layout(); this.engine.add(this);
   }
   get k() { return Math.max(0.42, Math.min(1, this.engine.uiW / 17)); }
+  get kt() { return this.k * TOUCH_K; } // (phones: the corner furniture a touch larger so its lettering stays legible)
   layout() {
-    const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this._W = W; const at = (o, x, y, z, s) => { uiPos(o, x, y, z); o.scale.setScalar(s * (40 - z) / 40); };
-    for (const C of this.corners) at(C.group, C.sx * (W - 0.1 * k), C.sy * (H - 0.1 * k), 0.6, k);
-    at(this.gauge.group, -W + 1.55 * k, H - 2.12 * k, 1, 0.7 * k);
-    at(this.hpT.group, -W + 4.95 * k, H - 1.4 * k, 1.2, k);
-    at(this.pouch.group, -W + 3.75 * k, H - 3.15 * k, 1.1, 0.56 * k);
-    at(this.goldT.group, -W + 5.4 * k, H - 3.05 * k, 1.2, k);
-    at(this.pack.group, -W + 7.25 * k, H - 3.0 * k, 1.3, 0.56 * k);
-    at(this.turnT.group, W - 0.4 * k - (this.turnT.w * k) / 2, H - 0.4 * k - (this.turnT.h * k) / 2, 1.2, k);
+    const W = this.engine.uiW, H = this.engine.uiH, k = this.k, kt = this.kt; this._W = W; const at = (o, x, y, z, s) => { uiPos(o, x, y, z); o.scale.setScalar(s * (40 - z) / 40); };
+    for (const C of this.corners) at(C.group, C.sx * (W - 0.1 * k), C.sy * (H - 0.1 * k), 0.6, C.sy > 0 ? kt : k);
+    at(this.gauge.group, -W + 1.55 * kt, H - 2.12 * kt, 1, 0.7 * kt);
+    at(this.hpT.group, -W + 4.95 * kt, H - 1.4 * kt, 1.2, kt);
+    at(this.pouch.group, -W + 3.75 * kt, H - 3.15 * kt, 1.1, 0.56 * kt);
+    at(this.goldT.group, -W + 5.4 * kt, H - 3.05 * kt, 1.2, kt);
+    at(this.pack.group, -W + 7.25 * kt, H - 3.0 * kt, 1.3, 0.56 * kt);
+    at(this.turnT.group, W - 0.4 * k - (this.turnT.w * kt) / 2, H - 0.4 * k - (this.turnT.h * kt) / 2, 1.2, kt);
     if (this.mode === 'map') return;
     at(this.bell.group, W - 2.75 * k, -H + 3.0 * k, 1.2, 0.85 * k); this.layoutForecast?.();
   }
