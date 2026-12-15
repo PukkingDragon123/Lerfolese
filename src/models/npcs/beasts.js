@@ -24,38 +24,42 @@ const SL = quadCage({ ...WOLF_DEF, warp: lionWarp, HK: 1.32, trunk: lionTrunk(fa
   fore: legT(WOLF_DEF.fore, 1.15, 1.55, 1.35, 1.3), hind: legT(WOLF_DEF.hind, 1.15, 1.35, 1.35, 1.22), legMix: { fr: 0.12, fk: 0.45, hr: 0.14, hk: 0.6 }, chainHw: [0.08, 0.05],
   tailBones: [['tail1', 'pelvis', [0, 0.86, -0.64]], ['tail2', 'tail1', [0, 0.72, -0.84]], ['tail3', 'tail2', [0, 0.42, -0.91]], ['tail4', 'tail3', [0, 0.25, -1.0]]],
   tail: { rows: [[-0.64, 0.86, 0.042], [-0.75, 0.8, 0.034], [-0.85, 0.66, 0.029], [-0.9, 0.5, 0.026], [-0.92, 0.36, 0.025], [-0.97, 0.27, 0.027], [-1.04, 0.24, 0.042], [-1.1, 0.26, 0.052], [-1.15, 0.3, 0.038]], tip: [0, 0.33, -1.17], bones: ['tail1', 'tail2', 'tail3', 'tail4'], n: 8, flute: 0.75, twist: 0.25 } });
-const SH = [0, 1.45, 0.75]; // the head's centre
-const SB = SL.BONES.map(([n, par, p]) => [n, par, { neck1: [0, 1.06, 0.66], neck2: [0, 1.22, 0.7], head: [0, 1.4, 0.74], jaw: [0, 1.36, 0.78] }[n] || p]);
+const SH = [0, 1.33, 0.76]; // the head's centre
+const SB = SL.BONES.map(([n, par, p]) => [n, par, { neck1: [0, 1.02, 0.66], neck2: [0, 1.12, 0.7], head: [0, 1.29, 0.75], jaw: [0, 1.25, 0.79] }[n] || p]);
 for (const [s, L] of [[1, '_L'], [-1, '_R']]) SB.push(['wing1' + L, 'spine3', [0.2 * s, 1.0, 0.34]], ['wing2' + L, 'wing1' + L, [0.3 * s, 1.18, 0.0]], ['wing3' + L, 'wing2' + L, [0.32 * s, 1.24, -0.42]]);
 const SJ = Object.fromEntries(SB.map(([n, , p]) => [n, p]));
-const HR = [[-0.15, 0.032, 0.07, 0.012], [-0.125, 0.05, 0.088, 0.03], [-0.09, 0.062, 0.096, 0.05], [-0.05, 0.07, 0.1, 0.07], [-0.01, 0.078, 0.094, 0.085], [0.03, 0.08, 0.085, 0.095], [0.06, 0.081, 0.094, 0.1], [0.1, 0.078, 0.09, 0.1], [0.14, 0.068, 0.072, 0.088], [0.17, 0.045, 0.045, 0.06]]; // [y, half-width, front, back]
+const HR = [[-0.128, 0.034, 0.07, 0.012], [-0.106, 0.052, 0.088, 0.03], [-0.077, 0.064, 0.096, 0.05], [-0.043, 0.071, 0.1, 0.07], [-0.01, 0.078, 0.094, 0.085], [0.03, 0.08, 0.085, 0.095], [0.06, 0.081, 0.094, 0.1], [0.1, 0.078, 0.09, 0.1], [0.14, 0.068, 0.072, 0.088], [0.17, 0.045, 0.045, 0.06]]; // [y, half-width, front, back]
 const hring = ([y, w, f, bk], d = 0) => { const pts = []; for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, c = Math.cos(a); pts.push(v3.add(SH, [Math.sin(a) * (w + d), y, c >= 0 ? (f + d) * c ** 0.7 : -(bk + d) * (-c) ** 0.9])); } return pts; };
 const sh = (p) => v3.add(SH, p);
+const lp3 = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 let SEYE = [];
 function sphinxBuild(C) {
   SL.build(C);
-  sweep(C, [{ p: [0, 0.98, 0.62], w: 0.13, h: 0.1, b: 'spine3' }, { p: [0, 1.08, 0.67], w: 0.1, h: 0.085, b: [['neck1', 0.6], ['spine3', 0.4]] }, { p: [0, 1.17, 0.7], w: 0.062, h: 0.06, b: 'neck1' }, { p: [0, 1.27, 0.72], w: 0.055, h: 0.055, b: [['neck2', 0.7], ['neck1', 0.3]] }, { p: [0, 1.34, 0.735], w: 0.055, h: 0.056, b: [['head', 0.5], ['neck2', 0.5]] }], { side: [1, 0, 0], prof: PROF.oct, start: null, end: null }); // a woman's neck
-  const jw = (y) => (y < -0.1 ? [['jaw', 0.5], ['head', 0.5]] : 'head');
-  C.loft(HR.map((r) => ({ pts: hring(r), w: jw(r[0]), c: sh([0, r[0], 0.02]) })), { start: sh([0, -0.158, 0.045]), end: sh([0, 0.185, -0.005]) });
-  sweep(C, [{ p: sh([0, 0.042, 0.09]), w: 0.01, h: 0.006 }, { p: sh([0, 0.0, 0.103]), w: 0.014, h: 0.012 }, { p: sh([0, -0.03, 0.112]), w: 0.019, h: 0.016 }], { up: [0, 0.3, 1], prof: [[0, 1], [1, -0.6], [-1, -0.6]], b: 'head', end: sh([0, -0.048, 0.103]) }); // the nose
-  SEYE = eyePair(C, { from: sh([0.033, 0.028, 0.0]), dir: [0.12, 0, 1], n: [0.22, 0.04, 1], up: [1, 0, 0], size: [0.017, 0.008], sink: 0.003 });
+  sweep(C, [{ p: [0, 0.98, 0.62], w: 0.13, h: 0.1, b: 'spine3' }, { p: [0, 1.05, 0.67], w: 0.1, h: 0.085, b: [['neck1', 0.6], ['spine3', 0.4]] }, { p: [0, 1.12, 0.705], w: 0.064, h: 0.062, b: [['neck2', 0.6], ['neck1', 0.4]] }, { p: [0, 1.19, 0.725], w: 0.058, h: 0.058, b: 'neck2' }, { p: [0, 1.24, 0.74], w: 0.056, h: 0.057, b: [['head', 0.5], ['neck2', 0.5]] }], { side: [1, 0, 0], prof: PROF.oct, start: null, end: null }); // a woman's neck
+  const jw = (y) => (y < -0.09 ? [['jaw', 0.5], ['head', 0.5]] : 'head');
+  C.loft(HR.map((r) => ({ pts: hring(r), w: jw(r[0]), c: sh([0, r[0], 0.02]) })), { start: sh([0, -0.135, 0.045]), end: sh([0, 0.185, -0.005]) });
+  sweep(C, [{ p: sh([0, 0.042, 0.09]), w: 0.01, h: 0.006 }, { p: sh([0, 0.0, 0.103]), w: 0.014, h: 0.012 }, { p: sh([0, -0.026, 0.108]), w: 0.018, h: 0.014 }], { up: [0, 0.3, 1], prof: [[0, 1], [1, -0.6], [-1, -0.6]], b: 'head', end: sh([0, -0.04, 0.1]) }); // the nose
+  SEYE = eyePair(C, { from: sh([0.033, 0.028, 0.0]), dir: [0.12, 0, 1], n: [0.22, 0.04, 1], up: [1, 0, 0], size: [0.021, 0.0105], sink: 0.003 });
   // the nemes: cap, flaps and lappets, queue; the broad collar
   C.loft(HR.slice(6).map((r) => ({ pts: hring(r, 0.014), w: 'head', c: sh([0, r[0], 0]) })), { start: 'flat', end: sh([0, 0.2, -0.01]) });
   const nw = (p) => (p[1] - SH[1] > -0.13 ? 'head' : [['neck2', 0.7], ['neck1', 0.3]]);
-  for (const s of [1, -1]) sweep(C, [[0.088, 0.065, -0.01, 0.055], [0.11, 0.0, -0.02, 0.07], [0.125, -0.07, -0.02, 0.075], [0.12, -0.14, 0.0, 0.05], [0.1, -0.24, 0.035, 0.035], [0.09, -0.33, 0.05, 0.035]].map(([x, y, z, w]) => { const p = sh([x * s, y, z]); return { p, w, h: 0.011, b: nw(p) }; }), { up: [s, 0, 0], prof: PROF.hex, end: sh([0.09 * s, -0.36, 0.052]) });
+  for (const s of [1, -1]) sweep(C, [[0.088, 0.065, -0.01, 0.055], [0.11, 0.0, -0.02, 0.07], [0.125, -0.07, -0.02, 0.075], [0.12, -0.14, 0.0, 0.05], [0.1, -0.22, 0.035, 0.035], [0.09, -0.29, 0.05, 0.035]].map(([x, y, z, w]) => { const p = sh([x * s, y, z]); return { p, w, h: 0.011, b: nw(p) }; }), { up: [s, 0, 0], prof: PROF.hex, end: sh([0.09 * s, -0.31, 0.052]) });
   sweep(C, [{ p: sh([0, 0.06, -0.1]), w: 0.065, h: 0.012, b: 'head' }, { p: sh([0, -0.1, -0.12]), w: 0.06, h: 0.012, b: 'head' }, { p: sh([0, -0.22, -0.1]), w: 0.045, h: 0.011, b: [['neck2', 0.7], ['head', 0.3]] }], { up: [0, 0, -1], prof: PROF.hex, end: sh([0, -0.28, -0.09]) });
-  sweep(C, [{ p: [0, 1.05, 0.675], w: 0.175, h: 0.145 }, { p: [0, 1.12, 0.69], w: 0.12, h: 0.1 }], { side: [1, 0, 0], prof: PROF.oct, b: [['neck1', 0.6], ['spine3', 0.4]], start: 'flat', end: 'flat' });
+  sweep(C, [{ p: [0, 1.02, 0.675], w: 0.175, h: 0.145 }, { p: [0, 1.085, 0.695], w: 0.115, h: 0.098 }], { side: [1, 0, 0], prof: PROF.oct, b: [['neck1', 0.6], ['spine3', 0.4]], start: 'flat', end: 'flat' });
   // folded wings: a covert panel along the arm (the flight feathers are props)
-  for (const [s, L] of [[1, '_L'], [-1, '_R']]) { const W = (n, d) => v3.add(SJ[n + L], d); sweep(C, [{ p: W('wing1', [0, -0.03, 0]), w: 0.06, h: 0.022, b: 'wing1' + L }, { p: W('wing2', [0, -0.05, 0]), w: 0.085, h: 0.024, b: [['wing2' + L, 0.6], ['wing1' + L, 0.4]] }, { p: W('wing3', [0, -0.05, 0]), w: 0.07, h: 0.02, b: 'wing3' + L }], { up: [s, 0.25, 0], prof: PROF.hex, end: [0.32 * s, 1.2, -0.6] }); }
+  for (const [s, L] of [[1, '_L'], [-1, '_R']]) { const W = (n, d) => v3.add(SJ[n + L], d); sweep(C, [{ p: W('wing1', [0, -0.03, 0]), w: 0.06, h: 0.022, b: 'wing1' + L }, { p: W('wing2', [0, -0.05, 0]), w: 0.085, h: 0.024, b: [['wing2' + L, 0.6], ['wing1' + L, 0.4]] }, { p: W('wing3', [0, -0.05, 0]), w: 0.07, h: 0.02, b: 'wing3' + L }], { up: [s, 0.25, 0], prof: PROF.hex, end: [0.32 * s, 1.2, -0.6] });
+    const blade = [[-1, 0], [0, 1], [1, 0], [0, -1]]; const fe = (r, d, l, w, b) => sweep(C, [{ p: r, w: w * 0.4, h: 0.005 }, { p: v3.add(r, v3.mul(d, l * 0.2)), w: w * 0.9, h: 0.007 }, { p: v3.add(r, v3.mul(d, l * 0.62)), w, h: 0.006 }, { p: v3.add(r, v3.mul(d, l * 0.9)), w: w * 0.7, h: 0.005 }], { up: [s, 0.3, 0], prof: blade, b, end: v3.add(r, v3.mul(d, l)) });
+    for (let i = 0; i < 9; i++) { const k = i / 8; fe(v3.add(lp3(SJ['wing2' + L], SJ['wing3' + L], k), [0, -0.04, 0]), v3.norm([s * 0.12, -0.32 - k * 0.2, -1]), 0.5 + k * 0.2, 0.055, k < 0.5 ? 'wing2' + L : 'wing3' + L); }
+    for (let i = 0; i < 5; i++) { const k = i / 4; fe(v3.add(lp3(SJ['wing1' + L], SJ['wing2' + L], k), [0, -0.02, 0]), v3.norm([s * 0.15, -0.3, -1]), 0.3, 0.05, 'wing1' + L); } }
 }
 const SX = { fur: hex('#c8913f'), back: hex('#a8742e'), belly: hex('#e0b878'), tuft: hex('#5a3418'), skin: hex('#d9a070'), skinD: hex('#b87e54'), lip: hex('#9a3a3a'), brow: hex('#2a1810'), blue: hex('#2a4a9a'), blueD: hex('#1c3270'), gold: hex('#e0b040'), goldD: hex('#a8781c'), wing: hex('#b8823a'), wingD: hex('#7a5226') };
 function sphinxPaint(c0, o) {
   const b = c0.b, n1 = lowN(c0, 6) - 0.5; let L = 0.5 + c0.ny * 0.05 + (lowN(c0, 12) - 0.5) * 0.04, col = SX.fur; o.ro = 0.85;
   const r = v3.sub([c0.x, c0.y, c0.z], SH), ax = Math.abs(c0.x);
-  if (b.startsWith('wing')) { col = mixq(SX.wing, SX.wingD, sst(-0.04, -0.07, c0.y - SJ[b][1]), 2); ramp(col, L, o.col); return; }
+  if (b.startsWith('wing')) { const d = Math.hypot(c0.y - SJ[b][1], c0.z - SJ[b][2]); col = mixq(SX.wing, SX.wingD, sst(0.25, 0.45, d + n1 * 0.08), 2); if (d < 0.09) col = mixq(SX.wing, SX.fur, 0.5, 2); ramp(col, L, o.col); return; }
   const nemes = () => { const stripe = Math.sin(c0.y * 70) > 0.3; ramp(stripe ? SX.gold : mixq(SX.blue, SX.blueD, sst(0.2, -0.6, c0.ny), 2), L, o.col); if (stripe) { o.me = 0.6; o.ro = 0.4; } };
   if (b === 'head' || b === 'jaw' || b === 'neck2' || b === 'neck1') {
-    if (b === 'neck1' && Math.hypot(c0.x, (c0.z - 0.68) * 0.8) > 0.085 && c0.y > 1.02 && c0.y < 1.15) { const ring = Math.floor(Math.hypot(c0.x, c0.z - 0.68) / 0.03) % 2; ramp(ring ? SX.gold : SX.blue, L + 0.04, o.col); if (ring) { o.me = 0.7; o.ro = 0.35; } return; } // the broad collar
+    if ((b === 'neck1' || b === 'spine3') && Math.hypot(c0.x, (c0.z - 0.685) * 0.8) > 0.09 && c0.y > 0.995 && c0.y < 1.1) { const ring = Math.floor(Math.hypot(c0.x, c0.z - 0.68) / 0.03) % 2; ramp(ring ? SX.gold : SX.blue, L + 0.04, o.col); if (ring) { o.me = 0.7; o.ro = 0.35; } return; } // the broad collar
     if (r[1] > 0.05 || r[2] < -0.095 || (ax > 0.083 && r[2] < 0.04) || (r[1] < -0.13 && ax > 0.066)) return nemes();
     if (r[1] > -0.13 || b !== 'neck1') { // the face and neck
       col = SX.skin; const eyeD = Math.min(...SEYE.map((e) => Math.hypot(c0.x - e.c[0], (c0.y - e.c[1]) * 1.6, c0.z - e.c[2])));
@@ -82,11 +86,6 @@ const SPHINX = {
     cast: [[0, {}], [0.35, { wing1_L: [0, 0.4, 1.2], wing1_R: [0, -0.4, -1.2], wing2_L: [0, 0, 0.5], wing2_R: [0, 0, -0.5], neck2: [-0.25, 0, 0] }], [1.2, {}]],
   },
   props(ctx) {
-    const fm = ctx.own(featherMat('sphinx-feather', '#b8823a', '#8a5a2a', '#3a2a1a')); const parts = [];
-    for (const [s, L] of [[1, '_L'], [-1, '_R']]) { const w2 = SJ['wing2' + L], w3 = SJ['wing3' + L];
-      for (let i = 0; i < 10; i++) { const k = i / 9; const a = [lerp(w2[0], w3[0], k), lerp(w2[1], w3[1], k), lerp(w2[2], w3[2], k)]; parts.push([feather(a, [s * 0.15, -0.35 - k * 0.2, -1], 0.55 + k * 0.2, 0.08), k < 0.5 ? 'wing2' + L : 'wing3' + L]); }
-      for (let i = 0; i < 6; i++) { const k = i / 5; const a = [lerp(SJ['wing1' + L][0], w2[0], k), lerp(SJ['wing1' + L][1], w2[1], k) + 0.03, lerp(SJ['wing1' + L][2], w2[2], k)]; parts.push([feather(a, [s * 0.2, -0.3, -1], 0.3, 0.07), 'wing1' + L]); } }
-    rigidSkinned(ctx.B, parts, fm, ctx.model);
     rigidSkinned(ctx.B, SEYE.map((e) => [eyeGeo(e), 'head']), ctx.own(eyeMat('sphinx', [[30, 80, 60], [80, 170, 130], [58, 138, 106]])), ctx.model);
   },
   idle(P, t, st, ctx) {
