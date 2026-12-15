@@ -19,12 +19,12 @@ const J = (rows) => Object.fromEntries(rows.map(([n, , p]) => [n, p]));
 // region, a sharp toothed anterolateral rim), stalked eyes rising from their orbits, a mouth frame of flat maxilliped plates,
 // four pairs of jointed walking legs (a flattened merus up to a knee above the rim, carpus and propodus down to a pointed
 // dactyl) and folded chelipeds held before the mouth: the right one the crusher, both black-fingered. A few barnacles.
-const CLEG = [[0.15, 0.66, 0.94], [0.01, 0.22, 1], [-0.13, -0.24, 0.97], [-0.25, -0.7, 0.85]]; // [root z, plan angle (+ = forward), length]
+const CLEG = [[0.15, 0.66, 0.88], [0.01, 0.22, 0.94], [-0.13, -0.24, 0.92], [-0.25, -0.7, 0.8]]; // [root z, plan angle (+ = forward), length]
 const legPts = (i, s = 1) => {
   const [z, a, k] = CLEG[i]; const D = [Math.cos(a) * s, 0, Math.sin(a)]; const R = [0.4 * s, 0.5, z]; const K = v3.add(R, v3.mul(D, 0.38 * k)); K[1] = 0.7;
   const A = v3.add(K, v3.mul(D, 0.22 * k)); A[1] = 0.25; const T = v3.add(A, v3.mul(D, 0.1 * k)); T[1] = 0.004; return { D, R, K, A, T, side: [-D[2], 0, D[0]] };
 };
-const chel = (s) => { const k = s < 0 ? 1.55 : 1.15; const m1 = [0.26 * s, 0.5, 0.3], m2 = [0.44 * s, 0.52, 0.5], cj = [0.38 * s, 0.55, 0.62]; const dir = v3.norm([-0.7 * s, 0.05, 0.85]); const pe = v3.add(cj, v3.mul(dir, 0.24 * k)); return { k, m1, m2, cj, dir, pe, ph: v3.add(pe, [0, 0.04 * k, 0], v3.mul(dir, -0.01 * k)) }; };
+const chel = (s) => { const k = s < 0 ? 1.55 : 1.15; const f = s < 0 ? 0.04 : -0.04; const m1 = [0.28 * s, 0.49, 0.28], m2 = [0.5 * s, 0.5, 0.42 + f * 0.5], cj = [0.42 * s, 0.52, 0.56 + f]; const dir = v3.norm([-0.85 * s, 0.06, 0.55]); const pe = v3.add(cj, v3.mul(dir, 0.24 * k)); return { k, m1, m2, cj, dir, pe, ph: v3.add(pe, [0, 0.04 * k, 0], v3.mul(dir, -0.01 * k)) }; };
 const CRAB = (() => {
   const rows = [['root', null, [0, 0, 0]], ['body', 'root', [0, 0.52, 0]], ['eye_L', 'body', [0.1, 0.63, 0.35]], ['eye_R', 'body', [-0.1, 0.63, 0.35]], ['mouth', 'body', [0, 0.49, 0.4]]];
   for (const [s, L] of [[1, '_L'], [-1, '_R']]) {
@@ -51,7 +51,7 @@ function crabBuild(C) {
     sweep(C, [{ p: m([0.09, 0.6, 0.33]), w: 0.022, h: 0.022 }, { p: m([0.105, 0.655, 0.37]), w: 0.02, h: 0.02 }, { p: m([0.12, 0.703, 0.395]), w: 0.017, h: 0.017 }, { p: m([0.126, 0.72, 0.402]), w: 0.03, h: 0.028 }, { p: m([0.131, 0.742, 0.413]), w: 0.026, h: 0.024 }], { side: [1, 0, 0], prof: PROF.hex, b: E, end: m([0.134, 0.757, 0.42]) });
     for (let i = 0; i < 4; i++) { // walking legs: coxa, flattened merus, knee, carpus, propodus, dactyl
       const G = legPts(i, s); const a = 'leg' + i + 'a' + L, b = 'leg' + i + 'b' + L, c = 'leg' + i + 'c' + L; const RK = (t) => lerp3(G.R, G.K, t), KA = (t) => lerp3(G.K, G.A, t);
-      sweep(C, [{ p: v3.add(G.R, v3.mul(G.D, -0.07)), w: 0.044, h: 0.05, b: a }, { p: v3.add(G.R, v3.mul(G.D, 0.03)), w: 0.04, h: 0.052, b: a }, { p: RK(0.2), w: 0.034, h: 0.07, b: a }, { p: RK(0.56), w: 0.037, h: 0.082, b: a }, { p: RK(0.9), w: 0.032, h: 0.066, b: a },
+      sweep(C, [{ p: v3.add(G.R, v3.mul(G.D, -0.07)), w: 0.044, h: 0.05, b: a }, { p: v3.add(G.R, v3.mul(G.D, 0.03)), w: 0.04, h: 0.052, b: a }, { p: RK(0.2), w: 0.038, h: 0.07, b: a }, { p: RK(0.56), w: 0.042, h: 0.082, b: a }, { p: RK(0.9), w: 0.036, h: 0.066, b: a },
         { p: G.K, w: 0.025, h: 0.042, b: [[a, 0.5], [b, 0.5]] }, { p: KA(0.2), w: 0.027, h: 0.048, b }, { p: KA(0.62), w: 0.024, h: 0.044, b }, { p: KA(0.96), w: 0.02, h: 0.032, b: [[b, 0.5], [c, 0.5]] }, { p: lerp3(G.A, G.T, 0.4), w: 0.017, h: 0.023, b: c }],
       { side: G.side, prof: PROF.hex, end: G.T });
     }
