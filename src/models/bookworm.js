@@ -79,10 +79,10 @@ function tube(pts, rs, sides = 4, flat = 1, tip = null) {
 function larvaParts(H, sz) { // the head capsule on h5, the legs on h5 and h4 (bone-local: each bone sits at its segment's start, +z ahead)
   const m = chitinMat(); const add = (bone, g) => { const o = new THREE.Mesh(g, m); o.castShadow = true; bone.add(o); };
   const r = 0.024 * sz, yc = r * 0.62;
-  add(H[5], tube([V(0, yc, -0.002), V(0, yc, 0.01), V(0, yc + 0.001, 0.022), V(0, yc, 0.031), V(0, yc - 0.001, 0.038)].map((p) => p.multiplyScalar(1)), [0.88, 1.02, 0.96, 0.72, 0.38].map((k) => k * r), 8, 0.85, V(0, yc - 0.002, 0.042)));
+  add(H[5], tube([V(0, yc, -0.002), V(0, yc + 0.001, 0.012), V(0, yc + 0.001, 0.026), V(0, yc - 0.001, 0.036), V(0, yc - 0.003, 0.043)], [0.82, 0.92, 0.86, 0.66, 0.36].map((k) => k * r), 8, 0.72, V(0, yc - 0.004, 0.048))); // the head capsule: a long, flattened, sutured shield
   for (const s of [1, -1]) {
-    add(H[5], tube([V(0.011 * s, yc - 0.008, 0.033), V(0.013 * s, yc - 0.009, 0.041), V(0.007 * s, yc - 0.01, 0.048)], [0.0042, 0.0034, 0.0022], 4, 0.7, V(0.001 * s, yc - 0.0105, 0.05))); // a mandible, crossing its fellow
-    add(H[5], tube([V(0.016 * s, yc - 0.012, 0.03), V(0.02 * s, yc - 0.016, 0.037)], [0.0018, 0.0014], 4, 1, V(0.021 * s, yc - 0.019, 0.041))); // a palp
+    add(H[5], tube([V(0.011 * s, yc - 0.008, 0.038), V(0.013 * s, yc - 0.009, 0.046), V(0.007 * s, yc - 0.01, 0.053)], [0.0042, 0.0034, 0.0022], 4, 0.7, V(0.001 * s, yc - 0.0105, 0.055))); // a mandible, crossing its fellow
+    add(H[5], tube([V(0.015 * s, yc - 0.011, 0.034), V(0.019 * s, yc - 0.015, 0.041)], [0.0018, 0.0014], 4, 1, V(0.02 * s, yc - 0.018, 0.045))); // a palp
     for (const [bi, z] of [[5, -0.006], [4, 0.014], [4, -0.008]]) add(H[bi], tube([V(0.75 * r * s, 0.3 * r, z), V(1.45 * r * s, 0.62 * r, z + 0.004), V(1.72 * r * s, 0.08 * r, z + 0.01)], [0.0036, 0.0028, 0.002], 4, 1, V(1.78 * r * s, 0.0, z + 0.015))); // coxa-femur, tibia, tarsal claw
   }
 }
