@@ -102,7 +102,7 @@ export class Card3D {
       if (!this.face) { this.face = new THREE.Mesh(PLANE, this.front); this.face.raycast = () => {}; this.pivot.add(this.face); } else this.face.material = this.front;
       if (this.motes) { this.pivot.remove(this.motes); this.motes.material.dispose(); } this.lev = 0; this.motes = makeMotes(form, CARD_W, CARD_H); if (this.motes) this.pivot.add(this.motes); }
     if (this.front.map !== t) this.front.map = t;
-    const key = card.type === 'move' ? 'mv:' + (move?.key || '') : card.id + (card.petrified ? '!' : ''); if (key !== this.picKey) { this.pic?.release(); this.pic = pictureFor(card, move); this.picKey = key; this.front.uniforms.picK.value = 0; }
+    const key = card.type === 'move' ? 'mv:' + (move?.key || '') : card.id + (card.petrified ? '!' : ''); if (key !== this.picKey) { this.pic?.release(); this.pic = kind === 'status' || kind === 'curse' ? null : pictureFor(card, move); this.picKey = key; this.front.uniforms.picK.value = 0; } // (a foul card's picture is painted on its face)
   }
   refresh(move, live = null) { const c = this.card; const mv = move || (c.type === 'move' ? computeMove(flatten([c])) : null); this.setFace(c, mv, live); }
   showFace(card, move) { this.setFace(card, move); }

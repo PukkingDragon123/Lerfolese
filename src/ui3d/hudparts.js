@@ -265,3 +265,30 @@ export class NumberChips {
   }
   clear() { for (const n of this.list) this.scene.remove(n.g); this.list = []; }
 }
+
+// ---------------------------------------------------------------- the curio shelf (top left of the battle and the map)
+// The hourglass, the coin jar and the backpack stand on one carved walnut wall shelf, in front of a dark, blind-tooled
+// leather backboard with a dotted gilt fillet and brass corner fittings: they read as one set of Isaac's own things, and
+// the glass reads against the leather instead of against a busy landscape. layout() is driven by BattleHUD (shelfTop).
+export class HudShelf {
+  constructor() {
+    this.group = new THREE.Group(); this.group.name = 'hud-shelf'; const BW = 10.9, BH = 4.85; this.BW = BW; this.BH = BH;
+    this.board = new Tag({ w: BW, h: BH, kind: 'leather', depth: 0.14, shape: 'oct', seed: 21 }); this.board.group.position.z = -0.7; this.group.add(this.board.group);
+    this.board.paint((S) => {
+      const A = S.w, B = S.h, c = Math.round(Math.min(BW, BH) * 0.2 * 16); const inO = (x, y, i) => x >= i && y >= i && x < A - i && y < B - i && Math.min(x, A - 1 - x) + Math.min(y, B - 1 - y) >= c + Math.round(i * 0.42);
+      for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { if (!inO(x, y, 0)) continue; const e5 = inO(x, y, 5), e6 = inO(x, y, 6); if (!e5) S.shift(x, y, 1); else if (!e6) S.shift(x, y, -2); else if (!inO(x, y, 7)) S.shift(x, y, 1); // a blind-tooled groove with a lit lip
+        else if (!inO(x, y, 10) && inO(x, y, 9) && (x + y) % 3 === 0) S.set(x, y, RAMP.gold, (x + y) % 6 === 0 ? 4 : 3); } // a dotted gilt fillet
+      for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inO(x, y, 12) && y > B - 22) S.shift(x, y, -1); // the shelf's shadow on the leather
+      for (const sx of [0, 1]) for (let j = 0; j < 9; j++) for (let i = 0; i < 9 - j; i++) { const x = sx ? A - 3 - i : 2 + i, y = B - 3 - j; if (!inO(x, y, 1)) continue; S.set(x, y, RAMP.brass, i + j === 8 - 0 ? 1 : i === 0 || j === 0 ? 2 : 4 - ((i + j) % 3 === 0 ? 1 : 0)); } // brass corner fittings
+      for (const [x, y] of [[4, B - 7], [A - 6, B - 7]]) rivet(S, x, y);
+      for (let i = 0; i < 9; i++) { const x = Math.round(c * 0.5 + 2 + i * ((A - c - 4) / 8)); rivet(S, x, 2, RAMP.brass); } // nail heads along the top
+    });
+    this.plank = new Tag({ w: BW + 0.6, h: 0.52, kind: 'walnut', depth: 1.3, seed: 5 }); this.plank.group.position.set(0, -BH / 2 + 0.62, 0.1); this.group.add(this.plank.group);
+    this.plank.paint((S) => { for (let x = 1; x < S.w - 1; x++) { S.set(x, 1, RAMP.gold, x % 4 === 0 ? 5 : 3); S.set(x, 2, RAMP.walnut, 1); } for (let x = 3; x < S.w - 3; x += 7) { S.set(x, S.h - 3, RAMP.walnut, 4); S.set(x + 1, S.h - 3, RAMP.walnut, 3); } }); // a gilt bead along its lip, a carved dentil under it
+    this.board._in = true; this.plank._in = true; // (furniture: no swing-in)
+    this.brackets = [-1, 1].map((s) => { const T = new Tag({ w: 0.62, h: 1.05, kind: 'brass', depth: 0.3, shape: 'shield', seed: 9 + s }); T.paint(); T.group.position.set(s * (BW / 2 - 1.1), -BH / 2 + 0.0, -0.1); T._in = true; this.group.add(T.group); return T; });
+  }
+  /** the shelf's top face in its own frame (objects stand on it) */
+  get top() { return -this.BH / 2 + 0.62 + 0.26; }
+  update(dt) { this.board.update(dt); this.plank.update(dt); for (const b of this.brackets) b.update(dt); }
+}

@@ -152,7 +152,7 @@ export function scoreStrike(B, mv, e, { obj = null } = {}) {
   chips = Math.max(0, Math.round(chips)); mult = Math.max(0, mult);
   const moving = a.moving; const hits = (a.hits || 1) * (split ? 3 : 1);
   let perHit = fizzle || !moving ? 0 : Math.floor(chips * mult); if (split) perHit = Math.floor(perHit * 0.4);
-  const zap = !fizzle && a.charge && !(e && B.immune?.(e, 'electric')) ? a.charge * (e && (e.st?.wet || a.wet) ? 2 : 1) : 0;
+  const zap = !fizzle && a.charge && !(e && B.immune?.(e, 'electric')) ? Math.round(a.charge * (e && (e.st?.wet || a.wet) ? 2 : 1) * (B.dotK?.(e) ?? 1)) : 0; // (the same per-point scale as Battle.strike)
   const total = perHit * hits + zap;
   steps.push({ src: 'total', chips, mult: r2(mult), perHit, hits, zap, total, ...(fizzle ? { fizzle } : {}), at: { chips, mult: r2(mult) } });
   return { hand, chips, mult: r2(mult), perHit, hits, zap, total, fizzle, split, steps, lines: stepLines(steps) };

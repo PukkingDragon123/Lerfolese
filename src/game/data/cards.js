@@ -266,7 +266,7 @@ export const MUTATIONS = {
 
 export const POWERS = {
   first_law: { name: 'First Law', num: 13, text: ['Field objects and', 'repeating Moves last', '+1 turn.'], upText: ['Field objects and', 'repeating Moves last', '+2 turns.'], flavor: 'Lex I. Nothing stops unless something stops it.' },
-  third_law: { name: 'Third Law', num: 14, text: ['When a foe hits you,', 'it takes 3 damage.'], upText: ['When a foe hits you,', 'it takes 5 damage.'], flavor: 'Lex III. Equal, opposite, petty.' },
+  third_law: { name: 'Third Law', num: 14, text: ['When a foe hits you,', 'it takes THORNS 3.'], upText: ['When a foe hits you,', 'it takes THORNS 5.'], flavor: 'Lex III. Equal, opposite, petty.' },
   gravitation: { name: 'Universal Gravitation', short: 'Gravitation', num: 15, text: ['Gravity +2 v. Each turn', 'an apple falls on the', 'front foe (m1 v6).'], upText: ['Gravity +3 v. Each turn', 'an apple falls on the', 'front foe (m2 v6).'], flavor: 'Every apple attracts every other apple.' },
   calculus: { name: 'Calculus', num: 16, text: ['Your first Move each', 'turn gets +2 m', 'and +2 v.'], upText: ['Your first Move each', 'turn gets +3 m', 'and +3 v.'], flavor: 'Invented first. Allegedly.' },
   thermo: { name: 'Thermodynamics', num: 17, text: ['Burn no longer fades.', 'Heat applies +1 Burn.'], upText: ['Burn no longer fades.', 'Heat applies +2 Burn.'], flavor: 'Entropy always wins. Today, it is on your side.' },
@@ -275,7 +275,7 @@ export const POWERS = {
 
 const POWER_DESC = {
   first_law: 'A Law, not a card to throw: drop it on Newton to enact it for the whole battle. Field objects and repeating Moves last one turn longer.',
-  third_law: 'Enact it on Newton: for the rest of the battle every foe that hits you takes 3 damage back, ignoring Block.',
+  third_law: 'Enact it on Newton: for the rest of the battle every foe that hits you takes THORNS 3 back, ignoring Block.',
   gravitation: 'Enact it on Newton: every Gravity gets +2 m/s, and at the start of each turn an apple falls on a random foe.',
   calculus: 'Enact it on Newton: the first Move you make each turn (thrown or released from the air) gets +2 kg and +2 m/s.',
   thermo: 'Enact it on Newton: Burn no longer fades from foes, and every Heat burns 1 more.',

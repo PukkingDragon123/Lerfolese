@@ -10,7 +10,7 @@ import { pictureStill } from './cardscene.js';
 import { describeAttack } from '../game/combos.js';
 import { roman, hashString } from '../core/util.js';
 import { setIconRenderer } from './icon3d.js';
-import { paintCard, pixelPicture, PIC_WIN, STAMP, bayer } from './cardpixels.js';
+import { paintCard, pixelPicture, PIC_WIN, STAMP, bayer, foulPicture } from './cardpixels.js';
 
 export { PIC_WIN };
 export function setForgeRenderer(r) { setIconRenderer(r); } // the shared renderer for the 3D icon snapshots (gfx/icon3d.js)
@@ -54,22 +54,24 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   const isPower = card.type === 'power', isMove = card.type === 'move'; const id = card.petrified ? 'stone' : card.id; const def = isPower ? POWERS[id] : isMove ? null : BASICS[id];
   const kind = isPower ? 'power' : isMove ? 'move' : def?.kind || 'matter'; const form = cardRarity(isMove ? { type: 'move' } : card.petrified ? { id: 'stone' } : card); const up = card.up > 0; const seed = hashString(key.split('|')[0]);
   const U = FACE_U; const { canvas: c, mask } = paintCard(form, kind, seed, { U }); const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  const ink = form === 'spell' ? { base: '#ece2c6', key: '#ffb894', num: '#b4d0ff', up: '#9af294', down: '#ff8676', faint: '#b8a8d8' } : { base: '#1a0f08', key: '#7a1610', num: '#16245a', up: '#14560e', down: '#8e0e14', faint: '#4a3018' };
+  const charred = !isMove && !isPower && def?.kind === 'curse'; // a curse's leaf is scorched dark: it is lettered in pale bone ink
+  const ink = charred ? { base: '#ecdcc0', key: '#ff8e70', num: '#a8c6ff', up: '#9af294', down: '#ff8676', faint: '#c8b49c' } : form === 'spell' ? { base: '#ece2c6', key: '#ffb894', num: '#b4d0ff', up: '#9af294', down: '#ff8676', faint: '#b8a8d8' } : { base: '#1a0f08', key: '#7a1610', num: '#16245a', up: '#14560e', down: '#8e0e14', faint: '#4a3018' };
   const WN = PIC_WIN; const wx = WN.x * U, wy = WN.y * U, ww = WN.w * U, wh = WN.h * U;
   // ---------------- the picture window (clear for the living scene, or its still as pixel art)
-  let keep = true; if (live3d) g.clearRect(wx, wy, ww, wh);
+  let keep = true; const foul = !isMove && !isPower && (def?.kind === 'status' || def?.kind === 'curse') ? foulPicture(id) : null; // a foul card: its own painted picture (opaque: no living scene)
+  if (foul) g.drawImage(foul, wx, wy, ww, wh); else if (live3d) g.clearRect(wx, wy, ww, wh);
   else { const still = pictureStill(card, move, WN.w * 2, WN.h * 2); keep = !!still?.userData?.final;
     if (still) g.drawImage(pixelPicture(still, WN.w, WN.h), wx, wy, ww, wh); else for (let y = 0; y < WN.h; y++) for (let x = 0; x < WN.w; x++) { g.fillStyle = bayer(x, y) + y / WN.h * 0.6 > 0.25 ? '#4a4a52' : '#5e5e66'; g.fillRect(wx + x * U, wy + y * U, U, U); } }
   // ---------------- the name
   const title = (isMove ? card.name || move.name : isPower ? def.short || def.name : def.name) + (up ? '+' : '');
-  if (form === 'paper') { const px = fitPx(g, title, U * 9.6, U * 78); illumTitle(g, title, 65 * U, 15.2 * U, px, '#24160c', U); }
+  if (form === 'paper') { const px = fitPx(g, title, U * 9.6, U * 78); illumTitle(g, title, 65 * U, 15.2 * U, px, charred ? '#f0dcbc' : '#24160c', U); }
   else if (form === 'book') { const px = fitPx(g, title, U * 8.4, U * 66); illumTitle(g, title, 66 * U, 14.4 * U, px, '#24160c', U); }
   else { const gr = form === 'grimoire'; const px = fitPx(g, title, U * 9.2, U * (gr ? 76 : 80)); txt(g, title, (gr ? 69 : 66) * U, (gr ? 17.2 : 15.8) * U, px, GOLDS[3], { gold: true, shadow: 'rgba(0,0,0,0.8)', stroke: 'rgba(20,10,4,0.9)', sw: U * 0.75 }); }
   if (up) gridDot(g, form === 'paper' ? 110 : form === 'book' ? 100 : 108, form === 'grimoire' ? 14 : 11, '#c8963a', U, '#fff0b0'); // an upgraded card wears a gilt pip
   stampText(g, form, def, kind, U);
   // ---------------- the type line, flanked by inked lozenges on the grid
   const typeLabel = card.petrified ? 'PETRIFIED' : isPower ? 'POWER · LAW OF NATURE' : isMove ? `SPELL · ${move.n} CARDS` : def.kind === 'status' ? 'STATUS · DISCARD IT' : def.kind === 'curse' ? 'CURSE · FOR THE RUN' : def.kind === 'matter' ? 'MATTER · PLACE IT' : def.launch ? `${KIND_LABEL[def.kind].toUpperCase()} · LAUNCHER` : `${KIND_LABEL[def.kind].toUpperCase()} · MERGE IT`;
-  { const y = (form === 'paper' ? 92.4 : form === 'spell' ? 93 : 94) * U; const px = fitPx(g, typeLabel, U * 4.8, U * 80); const col = form === 'spell' ? GOLDS[3] : KIND_INK[kind] || ink.key; txt(g, typeLabel, 60 * U, y, px, col, { track: U * 0.3 }); const tw = wOf(g, typeLabel, px) / 2 / U + 5; for (const s of [-1, 1]) gridDot(g, 60 + s * tw, y / U - 1.6, col, U); }
+  { const y = (form === 'paper' ? 92.4 : form === 'spell' ? 93 : 94) * U; const px = fitPx(g, typeLabel, U * 4.8, U * 80); const col = form === 'spell' ? GOLDS[3] : charred ? '#f08a7a' : KIND_INK[kind] || ink.key; txt(g, typeLabel, 60 * U, y, px, col, { track: U * 0.3 }); const tw = wOf(g, typeLabel, px) / 2 / U + 5; for (const s of [-1, 1]) gridDot(g, 60 + s * tw, y / U - 1.6, col, U); }
   let lines;
   if (isPower) lines = (up ? def.upText : def.text) || [];
   else if (isMove) { const a = move.attack; lines = []; if (a.perHit > 0) lines.push(`${a.chips} CHIPS x ${a.mult} MULT${a.hits > 1 ? ' x' + a.hits : ''}`); const extra = describeAttack(a).slice(a.perHit > 0 ? 1 : 0, 2).map((x) => x.replace(/\(.*\)/, '').trim()); lines.push(...extra);
@@ -81,7 +83,7 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   lines.forEach((l, i) => ruleLine(g, l, 60 * U, y0 + i * lh, px, live, ink));
   // ---------------- the footer
   const num = isMove ? '' : def.mutantOf ? roman(BASICS[def.mutantOf].num) + '*' : roman(def.num || 0); const foot = (FORM_NAME[form] || '').toUpperCase() + (num ? ' · ' + num : '');
-  if (form === 'paper') txt(g, foot, 60 * U, 160.6 * U, U * 4.2, '#4a2c14', { track: U * 0.4 });
+  if (form === 'paper') txt(g, foot, 60 * U, 160.6 * U, U * 4.2, charred ? '#c8a888' : '#4a2c14', { track: U * 0.4 });
   else if (form === 'book') txt(g, foot, 60 * U, 159.4 * U, U * 4.2, '#3e2410', { track: U * 0.4 });
   else if (form === 'grimoire') { txt(g, num || '', 26 * U, 158.6 * U, U * 4.6, GOLDS[3], { gold: true, stroke: 'rgba(14,6,2,0.9)', sw: U * 0.5 }); txt(g, 'GRIMOIRE', 94 * U, 158.4 * U, U * 3.8, GOLDS[3], { gold: true, stroke: 'rgba(14,6,2,0.9)', sw: U * 0.5, track: U * 0.3 }); }
   c.userData = { form, U, mask };

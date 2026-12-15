@@ -41,6 +41,9 @@ import { IntentLayer } from './intents.js';
 import { battleIntro } from './cinematic.js';
 import { boardMove, chessFx, pieceOfEncounter } from './chesscine.js'; // story agent: the Grandmaster's chess cinematics
 import { HeatLayer, heatFx, heatPreviewLine } from '../ui3d/heat.js'; // APPLE HEAT gauge + glowing apples (rules agent)
+import { CharmRail, RulePlaque } from '../ui3d/charms3d.js'; // the charm rail (Balatro's jokers as trinkets) and a chess boss's rule plaque
+import { Reckoner, deckAttack, PileMarks, markDebuffed } from '../ui3d/reckoner.js'; // the scoring count-up, deck attacks, pile tabs, blotted cards
+import { charmSlots } from '../game/run.js';
 
 const THEME = { satyr: 'meadow', medusa: 'garden', kobalos: 'gully', minotaur: 'labyrinth', minotaur_king: 'labyrinth', hydra: 'marsh', hydra_elder: 'marsh', karkinos: 'marsh', siren: 'marsh', ladon: 'garden', empusa: 'gully', boar: 'gully', bronze_bull: 'labyrinth', automaton: 'labyrinth', magnet_golem: 'gully' };
 const PLAYER_BARKS = {
@@ -75,7 +78,7 @@ export class BattleScene {
     for (const e of this.battle.enemies) { const j = this.game.journal; (j.enemies[e.id] ||= { seen: 0, killed: 0, learned: {} }).seen++; }
     this.game.saveJournal();
     await this.intro();
-    await this.battle.start(); this.tut?.start(); this.charmRoll();
+    this.buildCharmUI(); await this.battle.start(); this.tut?.start();
     return new Promise((res) => (this.resolve = res));
   }
 
@@ -156,7 +159,7 @@ export class BattleScene {
   }
   // THE HYPOTHESIS: whenever the set-up changes, the battle runs the coming turn in a sandbox (exact, deterministic);
   // the echoes, the plates and the golden apple's readout all show that one prediction
-  stateKey() { const B = this.battle, P = B.player; return `${B.turn}|${B.phase}|${B.heat}|${P.hp}|${P.block}|${JSON.stringify(P.st)}|${B.held.map((o) => o.uid + ':' + o.comps.length + ':' + o.target).join(',')}|${B.enemies.map((e) => e.hp + '/' + e.block + '/' + JSON.stringify(e.st) + (e.alive ? '' : 'x')).join(',')}|${B.field.map((f) => f.type + f.turns).join(',')}|${B.hand.length}|${Object.keys(B.powers).join()}`; }
+  stateKey() { const B = this.battle, P = B.player; return `${(this.runData.charms || []).map((c) => c.uid).join(',')}|${B.turn}|${B.phase}|${B.heat}|${P.hp}|${P.block}|${JSON.stringify(P.st)}|${B.held.map((o) => o.uid + ':' + o.comps.length + ':' + o.target).join(',')}|${B.enemies.map((e) => e.hp + '/' + e.block + '/' + JSON.stringify(e.st) + (e.alive ? '' : 'x')).join(',')}|${B.field.map((f) => f.type + f.turns).join(',')}|${B.hand.length}|${Object.keys(B.powers).join()}`; }
   async updateForecast(force = false) {
     const B = this.battle; if (!B || this.plain) return; const key = this.stateKey(); if (!force && key === this._fcKey) return; this._fcKey = key; const tok = (this._fcTok = (this._fcTok || 0) + 1);
     const fc = B.phase === 'player' && !B.over ? await B.forecast() : null; if (tok !== this._fcTok) return;
@@ -223,7 +226,8 @@ export class BattleScene {
     const P = B.player; this.hudB.setVitals(P.hp, P.maxHp, P.block, this.runData.gold);
     this._fcT = (this._fcT || 0) - rdt; if (this._fcT <= 0) { this._fcT = 0.15; if (B.phase === 'player' && !this.busy) this.updateForecast(); else if (this.fc && B.phase !== 'player') { this.fc = null; this._fcKey = ''; this.hudB.setForecast?.(null, B); for (const e of B.enemies) this.enemyViews.get(e.uid)?.hud.setForecast?.(null); } }
     this.hudB.setEnd(B.phase === 'player' && !this.busy && !this.done, this.plain ? (B.phase === 'player' ? 'Throw!' : 'Wait...') : B.phase === 'player' || this.done ? 'End Turn' : 'Foes act');
-    this.drawPile.set(B.draw.length); this.discardPile.set(B.discard.length); this.drawPile.update(dt); this.discardPile.update(dt);
+    this.drawPile.set(B.draw.length); this.discardPile.set(B.discard.length); this.drawPile.update(dt); this.discardPile.update(dt); this.marks?.update(dt, B);
+    this._chT = (this._chT || 0) - rdt; if (this._chT <= 0) { this._chT = 0.2; markDebuffed(this.hand, B.phase === 'player' ? B.debuffedKind() : []); this.rail?.refresh(); this.rail?.hide(!!(this.dilemmaOn || this.choosing || this.cine)); if (this.plaque) { this.plaque.setNote(this.ruleNote()); this.plaque.root.visible = !this.dilemmaOn && !this.choosing; } }
     this.tooltip.update(dt); this.preview.update(dt); this.numbers.update(dt);
     for (const b of this.barks) { const p = this.engine.worldToUI(b.anchor()); b.note.at(p.x + b.ox, p.y + b.oy); b.note.update(dt); }
     this.barks = this.barks.filter((b) => { if (b.note.dead) { b.note.dispose(); return false; } return true; });
@@ -390,10 +394,29 @@ export class BattleScene {
   // CHARMS (scoring.js hooks): fallback presentation until the charm rail exists: keys 1-6 use an active charm
   async useCharm(i) {
     const B = this.battle; if (this.busy || B.over || B.phase !== 'player') return; const ch = B.charmList()[i]; if (!ch) return;
-    const ok = await B.useCharm(i); if (!ok) { audio.play('ui_error'); this.toast(`${CHARMS[ch.id]?.name || 'Charm'}: ${CHARMS[ch.id]?.active ? 'not now' : 'not an active charm'}`); return; }
+    const ok = await B.useCharm(i); if (!ok) { audio.play('ui_error'); if (this.rail) { this.rail.rattle(i); this.rail.say(i, CHARMS[ch.id]?.active ? 'Not now' : 'Not an active charm'); } else this.toast(`${CHARMS[ch.id]?.name || 'Charm'}: ${CHARMS[ch.id]?.active ? 'not now' : 'not an active charm'}`); return; }
     this.syncHand(); for (const x of B.enemies) this.refreshEnemy(x); this.afterAction();
   }
-  charmRoll() { const L = this.battle.charmList?.() || []; if (L.length) this.toast(`Charms: ${L.map((c, i) => `${i + 1} ${CHARMS[c.id]?.name || c.id}${CHARMS[c.id]?.active ? ' (active)' : ''}`).join(' · ')}`); }
+  /** the charm rail (top), the reckoner (the count-up), the pile tabs (not in the prologue's plain fight) */
+  buildCharmUI() {
+    const B = this.battle; this.reck = new Reckoner(this); this.marks = new PileMarks(this.drawPile, this.discardPile); if (this.plain) return;
+    this.rail = new CharmRail(this, {
+      list: () => B.charmList(), slots: () => charmSlots(this.runData), locked: (i) => B.charmLocked(i),
+      active: (i) => { const ch = (this.runData.charms || [])[i]; if (!ch || !CHARMS[ch.id]?.active) return null; if (B.flags.usedCharms.includes(ch.uid)) return 'used'; return B.charmActive(i) && !this.busy && !this.done ? 'ready' : 'off'; },
+      onUse: (i) => this.useCharm(i),
+      onMove: (from, to) => { if (!B.moveCharm(from, to)) return; this.rail.sync(); this.updateForecast(true); },
+      canMove: () => B.phase === 'player' && !this.busy && !B.over && !this.done,
+    });
+    this.rail.sync();
+  }
+  /** the boss's rule, live: the Bishop's kind this turn, the Queen's locked charm, the Knight's count */
+  ruleNote() {
+    const B = this.battle, R = B.rules.boss; if (!R) return ''; const cap = (k) => String(k || '').replace(/^./, (c) => c.toUpperCase());
+    if (R === 'bishop') { const k = B.debuffedKind().at(-1); return k ? `This turn: ${cap(k)} cards score 0` : ''; }
+    if (R === 'queen') { const L = this.runData.charms || []; const i = L.findIndex((_, j) => B.charmLocked(j)); return i >= 0 ? `Locked: ${CHARMS[L[i].id]?.name || 'a charm'}` : ''; }
+    if (R === 'knight') { const n = 3 - ((B.flags.cardsPlayed || 0) % 3); return n === 1 ? 'Your next card is face-down' : `Face-down in ${n} cards`; }
+    return '';
+  }
 
   syncHand(from) { const W = this.ui.W, H = this.ui.H; this.hand.sync(this.battle.hand, this.battle, from || { x: -W + 2.2, y: -H + 2.4 }); }
 
@@ -424,7 +447,7 @@ export class BattleScene {
     if (ok) audio.play('chime_soft', { vol: 0.35 });
   }
   afterAction() {
-    for (const e of this.battle.enemies) this.refreshEnemy(e); this.updateForecast();
+    this._throwNext = null; this.rail?.refresh(); for (const e of this.battle.enemies) this.refreshEnemy(e); this.updateForecast();
     if (this.battle.phase === 'won' || this.battle.phase === 'lost') this.finish();
   }
   async finish() {
@@ -504,12 +527,28 @@ export class BattleScene {
       // Recycle / Scratchpad: pick cards in the hand (battlecine.js chooser)
       async chooseCards(pool, o) { S.choosing = true; S.tooltip.hide(); try { return await chooseCards(S, pool, o); } finally { S.choosing = false; } },
       // SCORING (scoring.js): the resolved chips × mult of a strike; the full step list is res.steps (charm rail: later)
-      score(res) { if (res?.total > 0 && res.hand) S._lastScore = res; },
-      charmFired(slot, ch, what) { if (what) S.toast(`${CHARMS[ch.id]?.name || 'Charm'}: ${what}`); },
-      charmUsed(slot, ch) { audio.play('magic_shimmer'); S.toast(`${CHARMS[ch.id]?.name || 'Charm'}!`); },
-      // ENEMIES AFFECT YOUR DECK: status cards, curses, debuffs, locks
-      deckEffect(ev) { if (ev?.text) { S.toast(ev.text); audio.play(ev.curse ? 'monster_growl' : 'paper_rustle', { vol: 0.5 }); } S.syncHand(); },
-      bossRule(rule, foe) { if (rule) { S.toast(`${rule.name}: ${rule.text}`); audio.play('magic_shimmer', { vol: 0.6 }); } void foe; },
+      // the reckoner counts it up (chips, mult, the cards, the charms one by one), then the strike is thrown
+      async score(res, ctx = {}) {
+        if (res?.total > 0 && res.hand) S._lastScore = res; const go = S._throwNext; S._throwNext = null;
+        if (S.reck && res?.steps?.length && !S.done) { const e = ctx.target; const to = e && e.alive !== false ? S.engine.worldToUI(S.enemyPos(e)) : null; try { await S.reck.play(res, { to, rail: S.rail }); } catch (err) { console.warn('reckoner', err); } }
+        if (go) await go();
+      },
+      charmFired(slot, ch, what) { if (!what) return; if (S.rail) S.rail.say(slot, what); else S.toast(`${CHARMS[ch.id]?.name || 'Charm'}: ${what}`); },
+      charmUsed(slot, ch) { if (S.rail) { S.rail.used(slot); S.rail.say(slot, `${CHARMS[ch.id]?.name || 'Charm'}!`); } else { audio.play('magic_shimmer'); S.toast(`${CHARMS[ch.id]?.name || 'Charm'}!`); } },
+      // ENEMIES AFFECT YOUR DECK: status cards and curses fly from the foe into your piles; debuffs blot cards; locks chain a charm
+      async deckEffect(ev) {
+        if (!ev) return; const nm = (id) => BASICS[id]?.name || id; const by = ev.by;
+        const from = by?.uid ? S.engine.worldToUI(S.enemyPos(by, 0.8)) : { x: 0, y: 1 };
+        const cnt = {}; for (const x of ev.added || []) if (x.to !== 'hand') { const k = (x.to === 'discard' ? 'discard' : 'draw') + '|' + x.card.id; cnt[k] = (cnt[k] || 0) + 1; }
+        try { await deckAttack(S.engine, ev, from, { draw: S.drawPile, discard: S.discardPile }); } catch (err) { console.warn('deck attack', err); }
+        for (const [k, n] of Object.entries(cnt)) { const [to, id] = k.split('|'); S.marks?.note(to, ev.curse === id ? `CURSE: ${nm(id)}` : `+${n} ${nm(id)}`, ev.curse === id); }
+        if (ev.debuff) { S.toast(`${String(ev.debuff.kind).replace(/^./, (c) => c.toUpperCase())} cards score 0 for ${ev.debuff.turns} turn${ev.debuff.turns > 1 ? 's' : ''}`); audio.play('debuff', { vol: 0.5 }); }
+        if (ev.locked && S.rail) { S.rail.refresh(); S.rail.rattle(ev.locked.slot); S.rail.say(ev.locked.slot, 'Locked!'); }
+        if (ev.heat && !(ev.added || []).length) audio.play('sizzle', { vol: 0.4 });
+        if (!S.rail && ev.text && !(ev.added || []).length && !ev.debuff) S.toast(ev.text);
+        S.syncHand();
+      },
+      bossRule(rule, foe) { if (!rule) return; S.plaque?.dispose(); S.plaque = new RulePlaque(rule, S); S.plaque.setNote(S.ruleNote()); audio.play('magic_shimmer', { vol: 0.5 }); void foe; },
       async discarded(slot, why) { const to = S.discardPile.group.position; S.hand.removeViews(slot.cards.map((c) => c.uid), { x: to.x, y: to.y, s: 0.35 }); audio.play(why === 'nibble' ? 'paper_crumple' : 'card_slide', { vol: 0.7 }); await tweens.wait(0.12); },
       async paperPlane(t) { const from = S.prof.handWorld(1, new THREE.Vector3()); await S.throwProjectile({ art: { core: 'paper', fast: true }, attack: {} }, { uid: t.uid }); void from; audio.play('whoosh_soft'); },
       async nibbled(slots) { S.bark(S.battle.enemies.find((x) => x.def.minion && x.alive) || 'player', 'nibble nibble', 1.2); audio.play('paper_crumple'); await tweens.wait(0.2); },
@@ -524,7 +563,7 @@ export class BattleScene {
       async cloned(copy, src) { audio.play('string_pluck', { vol: 0.6 }); S.bark('player', `An echo of ${BASICS[src.cards[0].id]?.name || 'that'}. Again!`, 1.6); await tweens.wait(0.15); },
       artifact(id) { S.wear?.trigger(id); if (!String(id).startsWith('law:')) { S.hudB.ping?.(id); audio.play('chime_soft', { vol: 0.35, minGap: 0.2 }); } },
       async battleStart(B) { S.syncHand(); for (const e of B.enemies) S.refreshEnemy(e); await S.chapterCard(B); await tweens.wait(0.25); const lead = B.enemies.find((e) => !e.def.isHead); if (lead) S.bark(lead, vpick(lead.def.barks.start), 2.6); await tweens.wait(0.8); S.bark('player', vpick(PLAYER_BARKS.start), 2.4); await S.tutorialHook('battleStart', B); },
-      async playerTurn(B) { S.shotCam.release(2.2); S.syncHand(); for (const e of B.enemies) S.refreshEnemy(e); S.hudB.setTurn(B.turn);
+      async playerTurn(B) { S.shotCam.release(2.2); S.syncHand(); for (const e of B.enemies) S.refreshEnemy(e); S.hudB.setTurn(B.turn); S.rail?.sync();
         if (!S.plain && !B.over) { S.rift?.crack(B.turn === 1); if (B.turn === 1) S.showBanner('Time Stops', 'plan, predict, then ring the apple', 'player'); } // time freezes: the world cracks like glass (a hard tear on the first turn)
         audio.play('clockwork', { vol: 0.35 }); if (B.player.hp < B.player.maxHp * 0.3) S.bark('player', vpick(PLAYER_BARKS.low)); await S.tutorialHook('playerTurn', B); },
       async drew(slots) { S.syncHand(); audio.play('card_slide', { vol: 0.8 }); for (let i = 0; i < Math.min(slots.length, 6); i++) audio.play('card_slide', { delay: i * 0.07, vol: 0.6 }); await tweens.wait(0.12); },
@@ -535,7 +574,13 @@ export class BattleScene {
       async played(slot, mv, target, kind) {
         const p = kind === 'attack' ? S.enemyPos(S.battle.enemies.find((e) => e.uid === target.uid) || S.battle.alive()[0]) : kind === 'self' ? S.prof.headWorld(new THREE.Vector3()) : new THREE.Vector3(-1, 0.5, 1.1);
         const to = S.engine.worldToUI(p);
-        hud.feed(`${mv.name}${kind === 'self' ? ' on Sir Isaac' : kind === 'field' ? ' takes the field' : ''}`, 'hit'); audio.play('card_whoosh'); S.hand.removeViews(slot.cards.map((c) => c.uid), { x: to.x, y: to.y, s: 0.3, flip: 0 });
+        hud.feed(`${mv.name}${kind === 'self' ? ' on Sir Isaac' : kind === 'field' ? ' takes the field' : ''}`, 'hit'); audio.play('card_whoosh'); S._throwNext = null;
+        if (kind === 'attack' && S.reck) { // the cards burn into the reckoner; the count-up runs (fx.score), THEN he throws
+          const k = S.reck.k; S.hand.removeViews(slot.cards.map((c) => c.uid), { x: 0, y: S.reck.yc - 2.9 * k, s: 0.3, flip: 0 }); S.prof.setExpr('think');
+          S._throwNext = async () => { S.prof.act('throw'); S.prof.setExpr('smug'); await tweens.wait(0.18); await S.throwProjectile(mv, target); };
+          await tweens.wait(0.12); return;
+        }
+        S.hand.removeViews(slot.cards.map((c) => c.uid), { x: to.x, y: to.y, s: 0.3, flip: 0 });
         S.prof.act(kind === 'attack' ? 'throw' : kind === 'self' && mv.comps.some((c) => /apple/.test(c.id)) ? 'eat' : 'cast'); S.prof.setExpr(kind === 'attack' ? 'smug' : 'think');
         await tweens.wait(0.18);
         if (kind === 'attack') await S.throwProjectile(mv, target);
@@ -671,7 +716,7 @@ export class BattleScene {
 
   dispose() {
     this.input.remove(this.handler); this.engine.remove(this); this.prepT?.dispose(); this.rift?.dispose(); this.tut?.dispose(); for (const b of this.barks || []) b.note.dispose(); this.camera.fov = this.baseFov;
-    this.ui.scene.remove(this.ui.root); this.heatUI?.dispose(); this.heatUI = null; this.hudB.dispose(); this.tooltip.dispose(); this.preview.dispose(); hud.clear(); for (const [, v] of this.hand.views) this.ui.scene.remove(v.group);
+    this.ui.scene.remove(this.ui.root); this.heatUI?.dispose(); this.heatUI = null; this.rail?.dispose(); this.rail = null; this.reck?.dispose(); this.reck = null; this.plaque?.dispose(); this.plaque = null; this.marks?.dispose(); this.marks = null; this.hudB.dispose(); this.tooltip.dispose(); this.preview.dispose(); hud.clear(); for (const [, v] of this.hand.views) this.ui.scene.remove(v.group);
     this.numbers.clear(); this.battle = null;
   }
 }

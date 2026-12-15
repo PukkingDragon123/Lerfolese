@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { uiRig, uiPos, disposeTree } from './craft.js';
 import { Paper, NoteTip, Pennant, ChapterCard } from './objects.js';
-import { Bell, LawTag, EnemyBoard, roman } from './hudparts.js';
+import { Bell, LawTag, EnemyBoard, roman, HudShelf } from './hudparts.js';
 import { Hourglass, CoinJar, PlateTip } from './instruments.js';
 import { TimeApple } from './timeapple.js';
 import { FloatTip, FloatText } from './floatlabel.js';
@@ -77,6 +77,7 @@ export class BattleHUD {
     const E = window.__game?.engine; hud.attach(E); this.engine = hud.engine; this.mode = mode; this.onEnd = onEnd; this.onWell = onWell;
     this.root = new THREE.Group(); this.root.name = 'battle-hud'; this.engine.ui.scene.add(this.root);
     this.area = area; this.floor = floor; this.kind = kind; this.sub = sub ? plain(sub) : null; this.turn = 1; this.objective = foes.length ? `Defeat ${foes.join(' & ')}` : '';
+    this.shelf = new HudShelf(); this.root.add(this.shelf.group); // the curio shelf they all stand on
     this.gauge = new Hourglass(); this.pouch = new CoinJar(); this.root.add(this.gauge.group, this.pouch.group); // Integrity sand-glass (Block shield on its pillar), gold jar
     this.note = new FloatText(null, { font: 'body', align: 'right', anchor: 'right', anchorY: 'top', plate: 'brass' }); this.root.add(this.note.group); this.note.show(); // floor / turn engraved on a small brass plate
     this.pack = new Backpack(); this.root.add(this.pack.group); this.pack.setCount(window.__game?.run?.items?.length || 0); // the bag: click for the run's spoils
@@ -90,15 +91,20 @@ export class BattleHUD {
   get k() { return Math.max(0.42, Math.min(1, this.engine.uiW / 17)); }
   layout() {
     const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this._W = W;
+    const sz = 0.3; uiPos(this.shelf.group, -W + 5.75 * k, H - 2.95 * k, sz); this.shelf.group.scale.setScalar(k * (40 - sz) / 40); const top = H - 2.95 * k + this.shelf.top * k; // the shelf's top (UI)
     uiPos(this.gauge.group, -W + 2.3 * k, H - 3.25 * k, 1); this.gauge.group.scale.setScalar(1.0 * k);
     uiPos(this.pouch.group, -W + 6.2 * k, H - 2.5 * k, 1.2); this.pouch.group.scale.setScalar(0.9 * k);
     this.note.place(W - 0.4 * k, H - 0.4 * k, 1.5);
     uiPos(this.pack.group, -W + 9.6 * k, H - 2.45 * k, 1.4); this.pack.group.scale.setScalar(0.9 * k);
+    for (const [g, part] of [[this.gauge.group, this.gauge.frame], [this.pouch.group, this.pouch.glass], [this.pack.group, this.pack.body]]) { if (!part) continue; g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(part); if (!isFinite(b.min.y)) continue; g.position.y += top * (40 - g.position.z) / 40 - b.min.y; } // each stands on the shelf
+    let over = 0; for (const g of [this.gauge.group, this.pouch.group, this.pack.group]) { const b = new THREE.Box3().setFromObject(g); if (isFinite(b.max.y)) over = Math.max(over, (b.max.y * 40) / (40 - g.position.z) - (H - 0.28 * k)); }
+    this.fitDrop = over = Math.min(1.2 * k, Math.max(0, over)); // the tallest piece (the hourglass) never pokes past the top edge: the whole shelf steps down instead
+    if (over) for (const g of [this.shelf.group, this.gauge.group, this.pouch.group, this.pack.group]) g.position.y -= (over * (40 - g.position.z)) / 40;
     if (this.mode === 'map') return;
     uiPos(this.bell.group, W - 3.0 * k, -H + 3.2 * k, 1.2); this.bell.group.scale.setScalar(0.85 * k); this.layoutForecast?.();
     this.layoutLaws();
   }
-  layoutLaws() { const W = this.engine.uiW, H = this.engine.uiH, k = this.k; let x = -W + 0.6 * k; for (const l of this.laws) { l.group.scale.setScalar(k); uiPos(l.group, x + (l.w / 2) * k, H - 7.1 * k, 1.4); x += (l.w + 0.25) * k; } }
+  layoutLaws() { const W = this.engine.uiW, H = this.engine.uiH, k = this.k; let x = -W + 0.6 * k; for (const l of this.laws) { l.group.scale.setScalar(k); uiPos(l.group, x + (l.w / 2) * k, H - 7.1 * k - (this.fitDrop || 0), 1.4); x += (l.w + 0.25) * k; } }
   onResize() { this.layout(); }
   writeNote() {
     const L = [];
@@ -163,7 +169,7 @@ export class BattleHUD {
   }
   update(dt) {
     const p = hud.pointer(2);
-    this.gauge.update(dt, p); this.pouch.update(dt, p); this.note.update(dt); this.pack.setCount(window.__game?.run?.items?.length || 0); this.pack.update(dt, p);
+    this.shelf.update(dt); this.gauge.update(dt, p); this.pouch.update(dt, p); this.note.update(dt); this.pack.setCount(window.__game?.run?.items?.length || 0); this.pack.update(dt, p);
     if (this.mode !== 'map') { this.bell.update(dt, p); for (const l of this.laws) l.update(dt, p); this.fcT?.update(dt); if (this.resT) { this.resLife -= dt; if (this.resLife <= 0) this.resT.hide(); this.resT.update(dt); } }
   }
   dispose() {
