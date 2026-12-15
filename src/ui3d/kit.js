@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { Spring } from '../core/tween.js';
 import { Paper } from './objects.js';
 import { Surf, SurfTex, RAMP, pxTex, frontMat, sideMat, slab, wood, brass, groove, rivet, inscribe, measure, inkHull, drawPixelText, FONT, vecText } from './craft.js';
-import { Tag } from './worldkit.js';
+import { Tag, ScrapTip } from './worldkit.js';
+import { giltFrame } from './hudparts.js';
+import { audio } from '../core/audio.js';
 import { GR } from '../gfx/art/ramps.js';
 import { hash2 } from '../gfx/art/core.js';
 
@@ -55,25 +57,41 @@ export class Note {
   update(dt) { this.paper.update(dt, null); }
 }
 
-// draw / discard pile: stacked card backs in a felt-lined walnut tray, with an engraved brass counter plate
-const trayTex = (() => { let t = null; return () => { if (t) return t; const S = new Surf(44, 58); wood(S, 0, 0, 44, 58, RAMP.walnut, { seed: 12, base: 2, knots: 1 }); S.bevel(null, { lit: 2, dark: -2 });
-  for (let y = 5; y < 53; y++) for (let x = 5; x < 39; x++) S.set(x, y, GR.clothTeal, (y === 5 || x === 5) ? 0 : (hash2(x, y, 4) > 0.82 ? 2 : 1)); groove(S, 0, 0, 44, 58, 3, { cut: 2, deep: 0, lip: 4 });
-  for (const [x, y] of [[1, 1], [40, 1], [1, 54], [40, 54]]) rivet(S, x, y); t = pxTex(S.toCanvas()); return t; }; })();
+// draw / used pile (UI remake 3): no box. A neat stack of real card backs (a hair thick, each a little askew) lies in a gilt
+// ghost outline of its place; the count is gilded BIG on a small walnut cartouche at its foot. Hover:
+// the stack fans and its top card lifts toward you (a soft riffle); press: it squashes; a new card makes it bump.
+const _ray = new THREE.Raycaster();
 export class Pile {
   constructor(label, backTex) {
     const g = (this.group = new THREE.Group()); this.cards = []; this.label = label === 'USED' ? 'DISCARD' : label;
-    this.tray = inkHull(mk(slab(2.75, 3.6, 0.3, { cut: 0.16, bevel: 0.08 }), [frontMat(trayTex()), sideMat('walnut')], g, 0, 0.05, -0.32), 0.045);
-    const mat = [UIF({ color: 0xe8d4a2 }), UIF({ color: 0xe8d4a2 }), UIF({ color: 0xe8d4a2 }), UIF({ color: 0xe8d4a2 }), UIF({ map: backTex, roughness: 0.5, transparent: true, alphaTest: 0.5 }), UIF({ color: 0x3e2b6b })];
-    for (let i = 0; i < 6; i++) { const c = mk(new THREE.BoxGeometry(2.0, 2.8, 0.04), mat, g, (Math.random() - 0.5) * 0.1, 0.12 + (Math.random() - 0.5) * 0.1, i * 0.05); c.rotation.z = (Math.random() - 0.5) * 0.12; this.cards.push(c); }
-    this.plate = new Tag({ w: 2.5, h: 0.62, kind: 'brass', depth: 0.08, shape: 'notch' }); this.plate.group.position.set(0, -1.72, 0.3); g.add(this.plate.group); // an engraved brass plate under the tray
-    this.n = -1; this.bump = new Spring(0, 20, 0.3);
-    this.hit = mk(new THREE.BoxGeometry(2.4, 3.2, 1), new THREE.MeshBasicMaterial({ visible: false }), g); this.hit.castShadow = false;
+    // the card's place: a ghost outline in the HUD's gilt (corner brackets and a dotted run, an ink line under it), so a bare pile still reads
+    { const S = new Surf(38, 51); const A = 38, B = 51; const put = (x, y, t) => { S.set(x, y, RAMP.gold, t); if (!S.has(x + 1, y + 1)) S.pix(x + 1, y + 1, '#0c0604'); };
+      for (let i = 0; i < 8; i++) for (const [x, y, t] of [[1 + i, 1, 5], [1, 1 + i, 5], [A - 3 - i, 1, 4], [A - 3, 1 + i, 3], [1 + i, B - 3, 3], [1, B - 3 - i, 4], [A - 3 - i, B - 3, 2], [A - 3, B - 3 - i, 2]]) put(x, y, t);
+      for (let x = 12; x < A - 12; x += 3) { put(x, 1, 4); put(x, B - 3, 2); } for (let y = 12; y < B - 12; y += 3) { put(1, y, 4); put(A - 3, y, 2); }
+      const cx = 18, cy = 25; for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { const d = Math.abs(x - cx) + Math.abs(y - cy) * 0.8; if (Math.abs(d - 7) < 0.5 && (x + y) % 2 === 0) put(x, y, 3); }
+      this.bed = new THREE.Mesh(new THREE.PlaneGeometry(38 / 16, 51 / 16), new THREE.MeshBasicMaterial({ map: pxTex(S.toCanvas()), transparent: true, alphaTest: 0.4, toneMapped: false, depthWrite: false })); this.bed.position.set(0, 0.32, -0.15); g.add(this.bed); }
+    const edge = UIF({ color: 0xd8c49a }); const mat = [edge, edge, edge, edge, UIF({ map: backTex, roughness: 0.5, transparent: true, alphaTest: 0.5 }), UIF({ color: 0x2a1a12 })];
+    for (let i = 0; i < 7; i++) { const c = mk(new THREE.BoxGeometry(2.1, 2.94, 0.035), mat, g, 0, 0.32, i * 0.045); c.userData.r = (hash2(i, 3, 7) - 0.5) * 0.09; c.userData.dx = (hash2(i, 5, 7) - 0.5) * 0.08; c.rotation.z = c.userData.r; inkHull(c, 0.03); this.cards.push(c); }
+    this.plate = new Tag({ w: 1.75, h: 1.05, kind: 'walnut', depth: 0.16, shape: 'oct', seed: label.length }); this.plate._in = true; this.plate.group.position.set(0, -1.5, 0.7); g.add(this.plate.group);
+    this.n = -1; this.bump = new Spring(0, 20, 0.3); this.hv = new Spring(0, 14, 0.55); this.sq = new Spring(0, 24, 0.3); this.hover = false; this.top = -1;
+    this.hit = mk(new THREE.BoxGeometry(2.6, 4.2, 1), new THREE.MeshBasicMaterial({ visible: false }), g, 0, -0.05, 0); this.hit.castShadow = false;
   }
   set(n) {
-    if (n === this.n) return; this.bump.kick(6); this.n = n; this.cards.forEach((c, i) => (c.visible = i < Math.min(6, Math.ceil(n / 3) + (n > 0 ? 1 : 0))));
-    this.plate.paint(null, (T) => { T.letter(this.label, -T.w / 2 + 0.22, 0, 0.2, { align: 'left' }); T.letter(String(n), T.w / 2 - 0.3, 0, 0.27, { align: 'right' }); }); this.plate.hit(0.3);
+    if (n === this.n) return; const up = this.n >= 0 && n > this.n; this.bump.kick(up ? 6 : this.n >= 0 ? -4 : 0); this.n = n; const vis = n <= 0 ? 0 : Math.min(7, 1 + Math.ceil(n / 3)); this.top = vis - 1; this.cards.forEach((c, i) => (c.visible = i < vis));
+    const P = this.plate; P.paint((S) => giltFrame(S, { cut: Math.round(Math.min(P.aw, P.ah) * 0.21), dots: false, deep: 1 }), (T) => { T.letter(String(n), 0, 0.1, 0.42, { style: 'gilded', color: n ? '#fff0c8' : '#a89878' }); T.letter(this.label, 0, -0.31, 0.15, { style: 'gilded', color: '#e0c890', maxW: T.w - 0.4 }); }); P.hit(0.3);
+    if (this.hover) this.showTip();
   }
-  update(dt) { this.bump.update(dt); this.plate.update(dt); this.group.scale.setScalar((this.k ?? 1) * (1 + this.bump.value * 0.02)); }
+  showTip() { if (!this.tip) this.tip = new ScrapTip({ maxW: 8 }); const p = this.group.position, k = this.k ?? 1; const draw = this.label === 'DRAW'; this.tip.show([[[draw ? 'Draw pile' : 'Used pile', '#3a2410']], [[draw ? `${this.n} cards left to draw` : `${this.n} cards used. Drop a card here to discard it.`, '#2a160c']]], p.x + (draw ? 3.2 : -3.4) * k, p.y + 2.6 * k, 9); }
+  update(dt) {
+    const E = window.__game?.engine, inp = window.__game?.input; let h = false; // its own pointer ray: the piles stand apart from everything else
+    if (E && inp && this.group.visible && this.group.parent) { _ray.setFromCamera(inp.ndc, E.ui.camera); h = _ray.intersectObject(this.hit, false).length > 0; }
+    if (h !== this.hover) { this.hover = h; if (h) { audio.play('card_fan', { vol: 0.16, minGap: 150 }); this.plate.hit(0.4); this.showTip(); } else this.tip?.hide(); }
+    if (h && inp?.down && !this._down) { this.sq.kick(9); audio.play('card_slide', { vol: 0.3, minGap: 100 }); } this._down = !!inp?.down;
+    this.bump.update(dt); this.hv.target = h ? 1 : 0; this.hv.update(dt); this.sq.update(dt); const hv = this.hv.value; this.plate.hover = h; this.plate.update(dt); this.bed.material.opacity = 0.55 + hv * 0.45;
+    this.cards.forEach((c, i) => { const top = i === this.top; c.position.x = c.userData.dx + hv * (i - 3) * 0.07; c.rotation.z = c.userData.r * (1 + hv * 3) + (top ? -hv * 0.08 : 0); c.position.y = 0.32 + (top ? hv * 0.3 : 0); c.position.z = i * 0.045 + (top ? hv * 0.35 : 0); });
+    const s = (this.k ?? 1) * (1 + this.bump.value * 0.02); this.group.scale.set(s * (1 + this.sq.value * 0.02), s * (1 - this.sq.value * 0.03), s);
+  }
+  dispose() { this.tip?.dispose(); this.tip = null; this.bed.material.map.dispose(); this.bed.material.dispose(); this.bed.geometry.dispose(); this.plate.dispose(); }
 }
 
 // gold pouch and damage numbers are physical objects now (stitched leather pouch, painted wooden chips)

@@ -12,6 +12,8 @@
 import * as THREE from 'three';
 import { Surf, RAMP, rivet, inkHull, uiPos, pxTex } from './craft.js';
 import { Tag, titleClear } from './worldkit.js';
+import { giltFrame } from './hudparts.js';
+import { hash2 } from '../gfx/art/core.js';
 import { Card3D, CARD_W, CARD_H } from './cards3d.js';
 import { COARSE_K } from './charms3d.js';
 import { Spring } from '../core/tween.js';
@@ -22,6 +24,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const INK = { chips: '#1a3a92', mult: '#9c1a12', xmult: '#7a0c3a', again: '#1e6a52', grey: '#4a423c', gold: '#ffd970', rule: '#5a1a5e' };
 const fmt = (v) => { const r = Math.round(v * 100) / 100; return Math.abs(r) >= 1000 ? Math.round(r).toLocaleString('en-US') : String(r); };
 const _v = new THREE.Vector3();
+const ENAMEL = { chips: ['#04071a', '#0a1440', '#14286c', '#203e94', '#3458b8', '#6a88d8'], mult: ['#160308', '#3e0812', '#721020', '#a41e24', '#cc4430', '#f08462'] };
 
 // ---------------------------------------------------------------- flying inked numerals (crisp Alagard, ink-stroked)
 const glyphCache = new Map();
@@ -98,7 +101,7 @@ export class Reckoner {
     this.body = new Tag({ w: BW, h: BH, kind: 'walnut', depth: 0.34, shape: 'oct', seed: 11 }); this.rig.add(this.body.group);
     this.body.paint(paintCabinet, (T) => { T.letter('x', 0, -0.2, 0.5, { style: 'gilded' }); T.letter('CHIPS', -DRX, -1.33, 0.22, { style: 'gilded', color: '#a8ccff' }); T.letter('MULT', DRX, -1.33, 0.22, { style: 'gilded', color: '#ffa890' }); });
     this.plate = new Tag({ w: 5.6, h: 0.56, kind: 'brass', depth: 0.08, shape: 'notch', seed: 4 }); this.plate.group.position.set(0, 1.12, 0.22); this.body.pivot.add(this.plate.group);
-    this.drums = [-DRX, DRX].map((x, i) => { const T = new Tag({ w: 3.4, h: 1.42, kind: 'scrap', depth: 0.05, seed: 7 + i * 5 }); T.group.position.set(x, -0.2, 0.2); this.body.pivot.add(T.group); return { T, v: null, roll: new Spring(0, 18, 0.45), ink: i ? INK.mult : INK.chips }; });
+    this.drums = [-DRX, DRX].map((x, i) => { const T = new Tag({ w: 3.4, h: 1.42, kind: 'iron', depth: 0.08, seed: 7 + i * 5 }); T.group.position.set(x, -0.2, 0.2); this.body.pivot.add(T.group); return { T, v: null, roll: new Spring(0, 18, 0.45), ink: i ? INK.mult : INK.chips }; });
     const bm = BRASS_M(); this.gears = [[-BW / 2 - 0.05, 0.85, 0.85, 12, 1], [BW / 2 + 0.1, -0.75, 0.72, 10, -1.2]].map(([x, y, r, n, d]) => { const m = new THREE.Mesh(gearGeo(r, n), bm); m.position.set(x, y, -0.18); inkHull(m, 0.025); this.body.pivot.add(m); return { m, d, w: 0.6 }; });
     const im = IRON_M(); for (const s of [-1, 1]) this.rig.add(chain(s * 3.5, BH / 2 - 0.1, BH / 2 + 9, im));
     this.y = new Spring(12, 9, 0.42); this.y.set(12); this.sway = new Spring(0, 6, 0.18); this.cards = []; this.slips = []; this.dmg = null; this.spd = 1; this.waits = []; this.t = 0; this.leaveT = -1; this.busy = false;
@@ -112,7 +115,8 @@ export class Reckoner {
   wait(s) { return new Promise((r) => this.waits.push({ t: s, r })); }
   setDrum(i, v, kick = 1) {
     const d = this.drums[i]; if (d.v === v) { d.T.hit(0.3 * kick); return; } d.v = v; d.roll.value = -1.1 * kick; d.roll.vel = 0;
-    d.T.paint((S) => { for (let x = 0; x < S.w; x++) { S.shift(x, 0, -2); S.shift(x, 1, -1); S.shift(x, S.h - 1, -2); S.shift(x, S.h - 2, -1); } }, (T) => T.letter(fmt(v), 0, -0.02, 0.74, { style: 'inked', color: d.ink, maxW: 3.1 })); d.T.hit(0.5 * kick);
+    const R = ENAMEL[i ? 'mult' : 'chips']; // (UI remake 3) no pale slabs: a drum of deep blue (chips) or red (mult) enamel in a gilt bead, the count gilded on it
+    d.T.paint((S) => { const A = S.w, B = S.h; for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { const fy = y / B; let t = fy < 0.16 ? 4 : fy < 0.3 ? 3 : fy > 0.8 ? 1 : 2; if (hash2(x, y, 5 + i) > 0.94) t++; S.set(x, y, R, t); } giltFrame(S, { dots: false }); }, (T) => T.letter(fmt(v), 0, -0.02, 0.74, { style: 'gilded', color: i ? '#ffe2d4' : '#e2ecff', maxW: 3.0 })); d.T.hit(0.5 * kick);
   }
   setHand(h) { this.plate.paint(null, (T) => T.letter(`${String(h.name || 'Toss').toUpperCase()}  -  LV ${h.level || 1}`, 0, -0.01, 0.25, { maxW: 5.2 })); this.plate.hit(0.8); }
   turn(k = 1) { for (const g of this.gears) g.w += 5 * k; this.sway.kick((Math.random() < 0.5 ? -1 : 1) * 0.6 * k); }

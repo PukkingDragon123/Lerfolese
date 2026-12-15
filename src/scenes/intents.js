@@ -47,7 +47,7 @@ class Echo {
     this.L = L; this.e = e; this.uid = e.uid; this.small = !!(e.def.isHead || e.def.minion); this.t = Math.random() * 2; this.k = new Spring(0, 9, 0.9); this.hl = new Spring(0, 10, 0.8); this.key = '';
     // (UI remake) the apple's prediction as things: the number on a red wax tablet (a blow), an iron plate (a guard), a brass
     // plate (a boon) or a violet leather tag (a curse); the detail inked on a parchment scrap; the move's name on a brass tag
-    this.num = new FloatText(null, { font: 'big', align: 'center', lighten: false, depth: 0.12 }); this.sub = new FloatText(null, { font: 'tiny', align: 'center', plate: 'ink' }); this.lab = new FloatText(null, { font: 'tiny', align: 'center', plate: 'gold' });
+    this.num = new FloatText(null, { font: 'title', align: 'center', lighten: false, depth: 0.12 }); this.sub = new FloatText(null, { font: 'head', align: 'center', plate: 'ink' }); this.lab = new FloatText(null, { font: 'head', align: 'center', plate: 'gold' }); // (UI remake 3) crisp Alagard, big: read at a glance
     for (const T of [this.num, this.sub, this.lab]) L.S.ui.root.add(T.group);
     this.hand = clockHand(); L.S.ui.root.add(this.hand);
     this.ghost = null; this.mat = null; this.wantGhost = !this.small;
@@ -63,11 +63,11 @@ class Echo {
   set(sc) {
     const key = sc ? JSON.stringify(sc) : ''; if (key === this.key) return; this.key = key; this.sc = sc;
     if (!sc) { this.num.hide(); this.sub.hide(); this.lab.hide(); this.k.target = 0; return; }
-    const big = this.small ? 'head' : 'big';
+    const big = this.small ? 'head' : 'title'; const A = (t) => String(t).replace(/×/g, 'x').replace(/→/g, '>').replace(/·/g, '-').replace(/−/g, '-').replace(/÷/g, '/'); // (Alagard has no ×, ·, ÷)
     const plate = { attack: 'blood', guard: 'steel', buff: 'gold', curse: 'violet', special: 'violet' }[sc.kind] || 'ink';
-    this.num.set([[[sc.num, plate === 'gold' ? '#1a1018' : '#fff4e2']]], { fonts: [big], plate }); this.num.show(); this.num.pop.kick(3);
-    if (sc.sub) { this.sub.set([[[sc.sub, sc.subCol || COL.none]]], { fonts: ['tiny'] }); this.sub.show(); } else this.sub.hide();
-    this.lab.set([[[(sc.label || '').toUpperCase(), '#1a1018']]], { fonts: ['tiny'] }); this.k.target = 1; this.t = 0;
+    this.num.set([[[A(sc.num), plate === 'gold' ? '#1a1018' : '#fff4e2']]], { fonts: [big], plate }); this.num.show(); this.num.pop.kick(3);
+    if (sc.sub) { this.sub.set([[[A(sc.sub), sc.subCol || COL.none]]], { fonts: ['head'] }); this.sub.show(); } else this.sub.hide();
+    this.lab.set([[[A(sc.label || '').toUpperCase(), '#1a1018']]], { fonts: ['head'] }); this.k.target = 1; this.t = 0;
   }
   // the loop: appear, perform, hold, fade (2.8 s), so the echo reads as a glimpse of the future, never a second foe
   update(dt, show, focus) {
@@ -87,7 +87,7 @@ class Echo {
     // the number, its clock hand and the readout, crisp in the UI layer over the echo's head
     if (!v) return; const head = (this.ghost?.root.visible ? this.ghost.root.position : v.api.root.position); _w.copy(head); _w.y += (this.small ? 0.9 : (v.h || 1.6) + 0.35); const p = S.engine.worldToUI(_w);
     const z = 4.2, kz = (40 - z) / 40; const s = (this.small ? 0.7 : 0.95) * (1 + this.hl.value * 0.12) * kz;
-    for (const [T, dy] of [[this.num, 0], [this.sub, -0.95], [this.lab, 0.95]]) { T.group.position.set(p.x * kz, (p.y + dy * (this.small ? 0.75 : 1)) * kz, z); T.group.scale.setScalar(s); T.update(dt); }
+    for (const [T, dy] of [[this.num, 0], [this.sub, -1.2], [this.lab, 1.2]]) { T.group.position.set(p.x * kz, (p.y + dy * (this.small ? 0.75 : 1)) * kz, z); T.group.scale.setScalar(s); T.update(dt); }
     if (vis && !titleUp()) { this.num.show(); if (sc.sub) this.sub.show(); if (focus && sc.label && !this.small) this.lab.show(); else this.lab.hide(); } else { this.num.hide(); this.sub.hide(); this.lab.hide(); }
     const H = this.hand; H.visible = vis && !this.small; if (H.visible) { const tick = Math.floor(this.L.t) + Math.min(1, (this.L.t % 1) * 8); H.userData.hand.rotation.z = -tick * (Math.PI / 6); H.position.set((p.x - (this.num.w * 0.5 + 0.45) * (s / kz)) * kz, (p.y + 0.05) * kz, z); H.scale.setScalar(s * 0.9); for (const m of H.userData.mats) m.opacity = Math.min(1, this.num.fade.value) * 0.95; }
   }

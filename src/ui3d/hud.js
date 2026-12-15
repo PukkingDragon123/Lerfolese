@@ -4,10 +4,11 @@
 import * as THREE from 'three';
 import { uiRig, uiPos, disposeTree } from './craft.js';
 import { Paper, NoteTip, Pennant, ChapterCard } from './objects.js';
-import { Bell, LawTag, EnemyBoard, roman, HudShelf } from './hudparts.js';
+import { Bell, EnemyBoard, roman, giltFrame, letterW, letterRuns, shieldBadge, FrameCorner } from './hudparts.js';
 import { Hourglass, CoinJar, PlateTip } from './instruments.js';
 import { TimeApple } from './timeapple.js';
-import { FloatTip, FloatText } from './floatlabel.js';
+import { FloatText } from './floatlabel.js';
+import { Tag } from './worldkit.js';
 import { Backpack, SpoilsView } from './backpack.js';
 import { audio } from '../core/audio.js';
 
@@ -72,76 +73,84 @@ export class HudTip {
 }
 
 // ---------------------------------------------------------------- the instrument cluster
+// (UI remake 3) one frame language: every reading is lettered BIG in gilded Alagard on a small walnut cartouche with a
+// thin gilt bead and an ink line (giltFrame). Top left, Isaac's own things in two neat rows: the sand-glass with his Health
+// beside it, the coin jar and the bag under it (no shelf, no box). Top right: the turn. Bottom right: the golden apple.
+const CART = (w, h, seed) => new Tag({ w, h, kind: 'walnut', depth: 0.16, seed });
 export class BattleHUD {
   constructor({ area = 'The Mythical Wilderness', floor = 1, kind = 'battle', foes = [], onEnd, onWell, mode = 'battle', sub = null, plain: isPlain = false }) {
     const E = window.__game?.engine; hud.attach(E); this.engine = hud.engine; this.mode = mode; this.onEnd = onEnd; this.onWell = onWell;
     this.root = new THREE.Group(); this.root.name = 'battle-hud'; this.engine.ui.scene.add(this.root);
     this.area = area; this.floor = floor; this.kind = kind; this.sub = sub ? plain(sub) : null; this.turn = 1; this.objective = foes.length ? `Defeat ${foes.join(' & ')}` : '';
-    this.shelf = new HudShelf(); this.root.add(this.shelf.group); // the curio shelf they all stand on
-    this.gauge = new Hourglass(); this.pouch = new CoinJar(); this.root.add(this.gauge.group, this.pouch.group); // Integrity sand-glass (Block shield on its pillar), gold jar
-    this.note = new FloatText(null, { font: 'body', align: 'right', anchor: 'right', anchorY: 'top', plate: 'brass' }); this.root.add(this.note.group); this.note.show(); // floor / turn engraved on a small brass plate
+    this.gauge = new Hourglass(); this.gauge.lab.group.parent?.remove(this.gauge.lab.group); // the sand-glass (its count moves to the cartouche beside it)
+    this.pouch = new CoinJar(); this.pouch.tag.parent?.remove(this.pouch.tag); // the coin jar (its count: the small cartouche beside it)
+    this.hpT = CART(3.5, 1.12, 5); this.goldT = CART(1.9, 0.82, 8); this.turnT = CART(3.6, 1.2, 9);
+    this.root.add(this.gauge.group, this.pouch.group, this.hpT.group, this.goldT.group, this.turnT.group);
+    for (const T of [this.hpT, this.goldT, this.turnT]) T._in = true; // (furniture: no swing-in)
+    const self = this; this.note = { get group() { return self.turnT.group; }, get w() { return self.turnT.w * self.k; }, get h() { return self.turnT.h * self.k; } }; // (the boss's rule plaque hangs under it)
     this.pack = new Backpack(); this.root.add(this.pack.group); this.pack.setCount(window.__game?.run?.items?.length || 0); // the bag: click for the run's spoils
+    this.tip = new PlateTip({ maxW: 10 });
+    this.corners = (mode === 'map' ? [[-1, 1, 8.6, 4.4], [1, 1, 4.8, 2.6]] : [[-1, 1, 8.6, 7.9], [1, 1, 4.8, 2.6], [-1, -1, 3.2, 4.6], [1, -1, 3.2, 4.6]]).map(([sx, sy, ax, ay]) => { const C = new FrameCorner(sx, sy, ax, ay); this.root.add(C.group); return C; }); // the gilt frame's corners
     if (mode !== 'map') {
       this.bell = isPlain ? new Bell() : new TimeApple(); this.root.add(this.bell.group); // End Turn: the golden apple that lets time go (plain, the prologue: a wooden bell stand, 'Throw!')
-      this.laws = []; this.lawTip = new PlateTip({ maxW: 12 });
+      this.laws = []; this.lawTip = this.tip;
     }
     this.handler = window.__game.input.push({ move: () => this.move(), click: () => this.click() });
     this.plates = new Set(); this.v = {}; this.writeNote(); this.layout(); this.engine.add(this);
   }
   get k() { return Math.max(0.42, Math.min(1, this.engine.uiW / 17)); }
   layout() {
-    const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this._W = W;
-    const sz = 0.3; uiPos(this.shelf.group, -W + 5.75 * k, H - 2.95 * k, sz); this.shelf.group.scale.setScalar(k * (40 - sz) / 40); const top = H - 2.95 * k + this.shelf.top * k; // the shelf's top (UI)
-    uiPos(this.gauge.group, -W + 2.3 * k, H - 3.25 * k, 1); this.gauge.group.scale.setScalar(1.0 * k);
-    uiPos(this.pouch.group, -W + 6.2 * k, H - 2.5 * k, 1.2); this.pouch.group.scale.setScalar(0.9 * k);
-    this.note.place(W - 0.4 * k, H - 0.4 * k, 1.5);
-    uiPos(this.pack.group, -W + 9.6 * k, H - 2.45 * k, 1.4); this.pack.group.scale.setScalar(0.9 * k);
-    for (const [g, part] of [[this.gauge.group, this.gauge.frame], [this.pouch.group, this.pouch.glass], [this.pack.group, this.pack.body]]) { if (!part) continue; g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(part); if (!isFinite(b.min.y)) continue; g.position.y += top * (40 - g.position.z) / 40 - b.min.y; } // each stands on the shelf
-    let over = 0; for (const g of [this.gauge.group, this.pouch.group, this.pack.group]) { const b = new THREE.Box3().setFromObject(g); if (isFinite(b.max.y)) over = Math.max(over, (b.max.y * 40) / (40 - g.position.z) - (H - 0.28 * k)); }
-    this.fitDrop = over = Math.min(1.2 * k, Math.max(0, over)); // the tallest piece (the hourglass) never pokes past the top edge: the whole shelf steps down instead
-    if (over) for (const g of [this.shelf.group, this.gauge.group, this.pouch.group, this.pack.group]) g.position.y -= (over * (40 - g.position.z)) / 40;
+    const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this._W = W; const at = (o, x, y, z, s) => { uiPos(o, x, y, z); o.scale.setScalar(s * (40 - z) / 40); };
+    for (const C of this.corners) at(C.group, C.sx * (W - 0.1 * k), C.sy * (H - 0.1 * k), 0.6, k);
+    at(this.gauge.group, -W + 1.55 * k, H - 2.12 * k, 1, 0.7 * k);
+    at(this.hpT.group, -W + 4.95 * k, H - 1.4 * k, 1.2, k);
+    at(this.pouch.group, -W + 3.7 * k, H - 3.1 * k, 1.1, 0.46 * k);
+    at(this.goldT.group, -W + 5.25 * k, H - 3.0 * k, 1.2, k);
+    at(this.pack.group, -W + 7.0 * k, H - 2.98 * k, 1.3, 0.46 * k);
+    at(this.turnT.group, W - 0.4 * k - (this.turnT.w * k) / 2, H - 0.4 * k - (this.turnT.h * k) / 2, 1.2, k);
     if (this.mode === 'map') return;
-    uiPos(this.bell.group, W - 3.0 * k, -H + 3.2 * k, 1.2); this.bell.group.scale.setScalar(0.85 * k); this.layoutForecast?.();
-    this.layoutLaws();
+    at(this.bell.group, W - 2.75 * k, -H + 3.0 * k, 1.2, 0.85 * k); this.layoutForecast?.();
   }
-  layoutLaws() { const W = this.engine.uiW, H = this.engine.uiH, k = this.k; let x = -W + 0.6 * k; for (const l of this.laws) { l.group.scale.setScalar(k); uiPos(l.group, x + (l.w / 2) * k, H - 7.1 * k - (this.fitDrop || 0), 1.4); x += (l.w + 0.25) * k; } }
+  layoutLaws() {}
   onResize() { this.layout(); }
   writeNote() {
-    const L = [];
-    const sub = this.sub || `Floor ${roman(this.floor)} · Turn ${roman(this.turn)}${this.kind !== 'battle' && this.kind !== 'normal' ? ` · ${this.kind === 'guardian' ? 'Guardian' : 'Elite'}` : ''}`;
-    L.push([[sub.toUpperCase(), this.kind === 'elite' || this.kind === 'guardian' ? '#ffb8a0' : '#f0cf7a']]); // a short label only (floor, turn); no paragraphs
-    this.note.set(L, { fonts: ['body'] }); this.note.pop.kick(3); if (this._W != null) this.layout();
+    const elite = this.kind === 'elite' || this.kind === 'guardian'; const T = this.turnT;
+    if (this.sub) { const [a, ...b] = this.sub.split(' · '); T.paint((S) => giltFrame(S, { deep: 1 }), (t) => { t.letter(a.toUpperCase(), 0, b.length ? 0.17 : 0, 0.36, { style: 'gilded', color: '#ffe6a0', maxW: t.w - 0.5 }); if (b.length) t.letter(b.join(' · ').toUpperCase(), 0, -0.3, 0.17, { style: 'gilded', color: '#d8c08a', maxW: t.w - 0.5 }); }); }
+    else T.paint((S) => giltFrame(S, { deep: 1 }), (t) => { t.letter(`TURN ${roman(this.turn)}`, 0, 0.13, 0.4, { style: 'gilded', color: '#ffe6a0', maxW: t.w - 0.5 }); t.letter(`FLOOR ${roman(this.floor)}${elite ? (this.kind === 'guardian' ? ' · GUARDIAN' : ' · ELITE') : ''}`, 0, -0.33, 0.2, { style: 'gilded', color: elite ? '#ffb8a0' : '#d8c08a', maxW: t.w - 0.5 }); });
+    T.hit(0.6); if (this._W != null) this.layout();
   }
   _set(k, v, fn) { if (this.v[k] !== v) { this.v[k] = v; fn(v); } }
-  setVitals(hp, max, block, gold) { this.gauge.set(hp, max, this.mode === 'map' ? 0 : block); this.pouch.set(gold); }
-  setObjective(text) { this._set('obj', text, () => { this.objective = plain(text); this.writeNote(); }); }
-  setTurn(n) { this._set('turn', n, () => { this.turn = n; this.writeNote(); }); }
+  setVitals(hp, max, block, gold) {
+    block = this.mode === 'map' ? 0 : block; this.gauge.set(hp, max, 0); this.pouch.set(gold); this.v.blk = block; // (Block is lettered on the Health cartouche, big: the glass's little shield was unreadable)
+    this._set('hp', `${hp}/${max}/${block}`, () => { const low = hp <= max * 0.3; const was = this._hp, wasB = this._blk || 0; this._hp = hp; this._blk = block; const A = this.hpT.aw;
+      this.hpT.paint((S) => { giltFrame(S, { deep: 1 }); if (block > 0) shieldBadge(S, A - 18, 2); }, (t) => { t.letter(`${Math.max(0, hp)}/${max}`, block > 0 ? -0.45 : 0, -0.02, 0.5, { style: 'gilded', color: low ? '#ff9a84' : '#fff0c8', maxW: t.w - (block > 0 ? 1.5 : 0.45) }); if (block > 0) t.letter(String(block), (A - 11.5) / 16 - t.w / 2, 0.02, 0.36, { style: 'gilded', color: '#eef4ff' }); });
+      if (was != null) this.hpT.hit(hp < was ? Math.min(1.5, 0.5 + (was - hp) / 10) : block > wasB ? 0.9 : 0.4); if (block > wasB && was != null) audio.play('metal_clang', { vol: 0.18, rate: 1.5, minGap: 120 }); this.hpLow = low; });
+    this._set('gold', gold, () => { const was = this._gold; this._gold = gold; this.goldT.paint((S) => giltFrame(S, { dots: false, deep: 1 }), (t) => t.letter(String(gold), 0, -0.02, 0.4, { style: 'gilded', color: '#ffd970', maxW: t.w - 0.35 })); if (was != null) this.goldT.hit(0.5); });
+  }
+  setObjective(text) { this._set('obj', text, () => { this.objective = plain(text); }); }
+  setTurn(n) { this._set('turn', n, () => { this.turn = n; this.writeNote(); for (const C of this.corners) C.glint(1); }); }
   setRedraws() {} // (Second Thoughts were removed)
   setEnd(on, label) { if (!this.bell) return; this._set('end', on + (label || ''), () => { this.bell.setEnabled(on); this.bell.setLabel(label && /Throw|Wait/.test(label) ? label : on ? 'End Turn' : 'Time flows', on ? 'SPACE' : ''); }); }
   ringEnd() { this.bell?.ring(); }
-  /** THE HYPOTHESIS readout over the golden apple: what ringing it will do (exact), in three short crisp lines */
-  setForecast(fc, B) {
-    if (!this.bell) return; if (!this.fcT) { this.fcT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08, plate: 'scrap' }); this.root.add(this.fcT.group); }
-    if (!fc) { this.fcT.hide(); this._fcK = ''; return; }
-    const you = fc.you, lose = Math.max(0, you.hp0 - you.hp), dealt = fc.dealt || 0, heat = fc.heat0 !== fc.heat ? `Heat ${fc.heat0}→${fc.heat}` : '';
-    let rows, fonts;
-    if (fc.won) { rows = [[['IF TIME FLOWS', '#cdb68a']], [['VICTORY', '#ffd36a']], [[`${dealt} dealt${lose ? ` · you lose ${lose}` : ''}`, '#efe4cf']]]; fonts = ['tiny', 'head', 'tiny']; }
-    else if (fc.lost) { rows = [[['IF TIME FLOWS', '#cdb68a']], [['YOU FALL', '#ff6a5a']], [['Brace! Block or kill first', '#ffc8b6']]]; fonts = ['tiny', 'head', 'tiny']; }
-    else {
-      const det = [you.blocked ? `Block soaks ${you.blocked}` : '', heat].filter(Boolean).join(' · ');
-      rows = [[['IF TIME FLOWS', '#cdb68a']], [[lose ? `−${lose}` : '0', lose ? '#ff8a6a' : '#bfe8a6'], [' HP  ', '#efe4cf'], [`${dealt}`, '#ffd36a'], [' dealt', '#efe4cf']], ...(det ? [[[det, '#d6c8b0']]] : [])]; fonts = ['tiny', 'head', 'tiny'];
-    }
-    const k = JSON.stringify(rows); if (k === this._fcK) return; this._fcK = k; this.fcT.set(rows, { fonts }); this.fcT.show(); this.fcT.pop.kick(3); this.layoutForecast();
+  /** THE HYPOTHESIS over the golden apple: what ringing it will do, one gilded line on a small cartouche */
+  setForecast(fc) {
+    if (!this.bell) return; if (!fc) { this.fcT?.leave(); this._fcK = ''; return; }
+    const you = fc.you, lose = Math.max(0, you.hp0 - you.hp), dealt = fc.dealt || 0;
+    const runs = fc.won ? [['VICTORY', '#ffd36a'], [lose ? `  -${lose} HP` : '', '#ff9a84']] : fc.lost ? [['YOU FALL', '#ff7a66'], ['  block or kill first', '#ffc8b6']]
+      : [[lose ? `-${lose} HP` : 'NO HARM', lose ? '#ff9a84' : '#bfe8a6'], ['   ', '#fff'], [`${dealt}`, '#ffd970'], [' DEALT', '#f0dcb0']];
+    const k = JSON.stringify(runs); if (k === this._fcK) return; this._fcK = k; this.fcT = this.readout(this.fcT, runs, 'IF TIME FLOWS'); this.layoutForecast();
   }
-  /** THE RESULT, after time flowed: a short stamp where the hypothesis was (the experiment, checked) */
-  showResult(rows) {
-    if (!this.bell) return; if (!this.resT) { this.resT = new FloatText(null, { font: 'head', align: 'center', lighten: false, depth: 0.08, plate: 'scrap' }); this.root.add(this.resT.group); }
-    this.resT.set(rows, { fonts: ['tiny', 'head'] }); this.resT.show(); this.resT.pop.kick(5); this.resLife = 2.8; const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this.resT.place(this.edgeX(this.resT, W, k), -H + 6.25 * k, 1.3); this.resT.group.scale.multiplyScalar(0.9 * k);
+  /** a gilded one-line readout cartouche (made / re-lettered): a small caption on top, the line big */
+  readout(T, runs, cap) {
+    const w = Math.max(3.8, runs.reduce((a, [s]) => a + letterW(s, 0.36), 0) + 0.9); if (!T) { T = CART(w, 1.12, 13); this.root.add(T.group); } else T.resize(w, 1.12);
+    T.paint((S) => giltFrame(S, { dots: false, deep: 1 }), (t) => { t.letter(cap, 0, 0.28, 0.17, { style: 'gilded', color: '#d2bc8a' }); letterRuns(t, runs, 0, -0.14, 0.36, { style: 'gilded' }); });
+    if (!T.on) T.enter(0.02); else T.hit(0.5); return T;
   }
-  layoutForecast() { if (!this.fcT || !this.bell) return; const W = this.engine.uiW, H = this.engine.uiH, k = this.k; this.fcT.place(this.edgeX(this.fcT, W, k), -H + 6.25 * k, 1.3); this.fcT.group.scale.multiplyScalar(0.9 * k); }
-  /** centred over the apple, but never past the (safe-area) right edge: wide phones clipped the readout */
-  edgeX(T, W, k) { const hw = ((T.w || 0) * 0.9 * k) / 2; return Math.min(W - 3.0 * k, W - hw - 0.25); }
-  // hit tests: screen px (bin drop) or the current pointer ray (bell / bin / law hover)
+  /** THE RESULT, after time flowed: the same cartouche, checked */
+  showResult(rows) { if (!this.bell) return; const runs = (rows[1] || rows[0] || []).map(([s, c]) => [String(s).toUpperCase(), c]); this.resT = this.readout(this.resT, runs, 'RESULT'); this.resLife = 2.8; this.layoutForecast(); }
+  layoutForecast() { if (!this.bell) return; const W = this.engine.uiW, H = this.engine.uiH, k = this.k; for (const T of [this.fcT, this.resT]) { if (!T) continue; const hw = (T.w * k) / 2; uiPos(T.group, Math.min(W - 2.75 * k, W - hw - 0.25), -H + 5.25 * k, 1.3); T.group.scale.setScalar(k * (40 - 1.3) / 40); } }
+  edgeX(T, W, k) { const hw = ((T.w || 0) * k) / 2; return Math.min(W - 2.75 * k, W - hw - 0.25); }
+  // hit tests: the current pointer ray
   ray(objs) { const r = new THREE.Raycaster(); r.setFromCamera(hud.input.ndc, this.engine.ui.camera); return r.intersectObjects(objs, true)[0]; }
   wellHit() { return false; } wellUI() { return [0, 0]; } setWellHot() {}
   /** UI-plane position of an instrument (for coins / sand flying to it): 'hp' | 'gold' */
@@ -151,29 +160,39 @@ export class BattleHUD {
   openSpoils() { const r = window.__game?.run; if (!r || this._spoils) return; this.pack.squash(1); this.pack.open.kick(9); audio.play('pouch_jingle', { vol: 0.5 }); this._spoils = new SpoilsView(window.__game, { items: r.items, gold: r.gold, onClose: () => { this._spoils = null; } }).open(); }
   plate(name) { const p = new EnemyBoard(name); this.root.add(p.group); this.plates.add(p); return p; }
   move() {
-    const inst = [this.gauge.hit, this.pouch.hit, this.pack.hit]; const hit = this.ray([...(this.bell?.hit || []), ...inst, ...(this.laws || []).map((l) => l.hit)]); const o = hit?.object; this.pack.hover = o === this.pack.hit;
-    const g = o === this.gauge.hit, j = o === this.pouch.hit; if ((g && !this.gauge.hover) || (j && !this.pouch.hover)) audio.play(j ? 'coin_single' : 'ui_hover', { vol: 0.25 }); this.gauge.hover = g; this.pouch.hover = j;
+    const inst = [this.gauge.hit, this.hpT.mesh, this.pouch.hit, this.goldT.mesh, this.pack.hit, this.turnT.mesh]; const hit = this.ray([...(this.bell?.hit || []), ...(this.bell?.labelHit ? [this.bell.labelHit] : []), ...inst]); const o = hit?.object;
+    const g = o === this.gauge.hit || o === this.hpT.mesh, j = o === this.pouch.hit || o === this.goldT.mesh, b = o === this.pack.hit, tn = o === this.turnT.mesh;
+    if ((g && !this.gauge.hover) || (j && !this.pouch.hover) || (tn && !this.turnT.hover)) audio.play(j ? 'coin_single' : g ? 'glass_clink' : 'ui_hover', { vol: 0.25, minGap: 80 });
+    this.gauge.hover = g; this.hpT.hover = g; this.pouch.hover = j; this.goldT.hover = j; this.pack.hover = b; this.turnT.hover = tn;
+    const which = g ? 'hp' : j ? 'gold' : b ? 'bag' : tn ? 'turn' : null;
+    if (which !== this._tipOn) { this._tipOn = which; const P = (T, dx, dy) => { T.group.getWorldPosition(_v); return [_v.x + dx, _v.y + dy]; };
+      if (which === 'hp') { const [x, y] = P(this.hpT, 1.2, -2.2); const blk = this.v.blk || 0; this.tip.show([[[`Health ${this._hp ?? ''}`, '#5e120e']], [['When the sand runs out, Isaac falls.', '#2a160c']], ...(blk ? [[[`Block ${blk}: soaks blows until your next turn`, '#1e3a6a']]] : [])], x, y, 9); }
+      else if (which === 'gold') { const [x, y] = P(this.goldT, 1.2, -1.8); this.tip.show([[[`${this._gold ?? 0} gold`, '#6a4a08']], [['Spend it at the merchant. Click to shake.', '#2a160c']]], x, y, 9); }
+      else if (which === 'bag') { const [x, y] = P(this.pack, 1.4, -1.8); this.tip.show([[['Your bag', '#3a2410']], [[`${window.__game?.run?.items?.length || 0} curios. Click to look inside.`, '#2a160c']]], x, y, 9); }
+      else if (which === 'turn' && !this.sub) { const [x, y] = P(this.turnT, -1.5, -2.0); this.tip.show([[[`Turn ${this.turn}`, '#3a2410']], [['Time is stopped: plan, then ring the golden apple.', '#2a160c']]], x, y, 9); }
+      else this.tip.hide(); }
     if (!this.bell) return;
-    const bell = !!o?.userData.bell || this.bell.hit.includes(o), law = o?.userData.law || null;
+    const bell = !!o?.userData.bell || this.bell.hit.includes(o);
     if (bell !== this.bell.hover && bell && this.bell.enabled) audio.play('ui_hover', { vol: 0.4 }); this.bell.hover = bell && this.bell.enabled;
-    for (const l of this.laws) l.hover = l === law;
-    if (law !== this._law) { this._law = law; if (law) this.lawTip.show([[[law.name, '#3a2410']], ...(law.tip ? [[[law.tip, '#2a160c']]] : [])], law.group.position.x + 4.5, law.group.position.y - 2.5, 9); else this.lawTip.hide(); }
   }
   click() {
     if (hud.chapterCard?._done) { hud.skipChapter(); return true; }
-    const hit = this.ray([...(this.bell?.hit || []), this.gauge.hit, this.pouch.hit, this.pack.hit]); if (!hit) return;
-    if (hit.object === this.pack.hit) { this.openSpoils(); return true; }
-    if (hit.object === this.gauge.hit) { this.gauge.flip(); return true; }
-    if (hit.object === this.pouch.hit) { this.pouch.shakeIt(); return true; }
-    if (this.bell?.hit.includes(hit.object)) { if (this.bell.enabled) this.onEnd?.(); else { this.bell.rz.kick(4); audio.play('ui_error'); } return true; }
+    const hit = this.ray([...(this.bell?.hit || []), this.gauge.hit, this.hpT.mesh, this.pouch.hit, this.goldT.mesh, this.pack.hit, this.turnT.mesh]); if (!hit) return; const o = hit.object;
+    if (o === this.pack.hit) { this.openSpoils(); return true; }
+    if (o === this.gauge.hit || o === this.hpT.mesh) { this.gauge.flip(); this.hpT.hit(0.8); return true; }
+    if (o === this.pouch.hit || o === this.goldT.mesh) { this.pouch.shakeIt(); this.goldT.hit(0.9); return true; }
+    if (o === this.turnT.mesh) { this.turnT.hit(1); audio.play('wood_knock', { vol: 0.35 }); return true; }
+    if (this.bell?.hit.includes(o)) { if (this.bell.enabled) this.onEnd?.(); else { this.bell.rz.kick(4); audio.play('ui_error'); } return true; }
   }
   update(dt) {
-    const p = hud.pointer(2);
-    this.shelf.update(dt); this.gauge.update(dt, p); this.pouch.update(dt, p); this.note.update(dt); this.pack.setCount(window.__game?.run?.items?.length || 0); this.pack.update(dt, p);
-    if (this.mode !== 'map') { this.bell.update(dt, p); for (const l of this.laws) l.update(dt, p); this.fcT?.update(dt); if (this.resT) { this.resLife -= dt; if (this.resLife <= 0) this.resT.hide(); this.resT.update(dt); } }
+    const p = hud.pointer(2); this.t = (this.t || 0) + dt;
+    this.gauge.update(dt, p); this.pouch.update(dt, p); this.pack.setCount(window.__game?.run?.items?.length || 0); this.pack.update(dt, p);
+    for (const T of [this.hpT, this.goldT, this.turnT]) T.update(dt); for (const C of this.corners) C.update(dt);
+    if (this.hpLow) this.hpT.faceM.emissiveIntensity += Math.max(0, Math.sin(this.t * 5)) * 0.14; // low: the plate throbs
+    if (this.mode !== 'map') { this.bell.update(dt, p); this.fcT?.update(dt); if (this.resT) { this.resLife -= dt; if (this.resLife <= 0 && this.resT.on) this.resT.leave(); this.resT.update(dt); } }
   }
   dispose() {
-    this.engine.remove(this); this._spoils?.dispose(); this.pack.dispose(); this.engine.ui.scene.remove(this.root); if (this.handler) window.__game.input.remove(this.handler); this.lawTip?.dispose?.(); disposeTree(this.root);
+    this.engine.remove(this); this._spoils?.dispose(); this.pack.dispose(); this.tip.dispose(); for (const T of [this.hpT, this.goldT, this.turnT, this.fcT, this.resT]) T?.dispose(); for (const C of this.corners) C.dispose(); this.engine.ui.scene.remove(this.root); if (this.handler) window.__game.input.remove(this.handler); disposeTree(this.root);
     for (const p of this.plates) p.dispose(); this.plates.clear();
   }
 }

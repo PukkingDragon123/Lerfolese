@@ -220,7 +220,7 @@ export class HeatLayer {
   update(dt, t) {
     const S = this.S, B = this.B; this.t += dt; t = this.t; if (!B) return;
     const vis = this.visible(); this.gauge.group.visible = vis; if (!vis && this.gauge.hover) { this.gauge.hover = false; this.tip.hide(); }
-    const k = this.k; uiPos(this.gauge.group, -this.E.uiW + 1.25 * k, this.E.uiH - 10.6 * k, 1.3); this.gauge.group.scale.setScalar(0.78 * k);
+    const k = this.k; uiPos(this.gauge.group, -this.E.uiW + 1.6 * k, this.E.uiH - 5.75 * k, 1.3); this.gauge.group.scale.setScalar(0.7 * k); // (UI remake 3) hung under the sand-glass, clear of the edge
     this.gauge.canVent = B.canVent() && !S.busy; this.gauge.update(dt, vis ? this.S.hudB ? hudPtr(this.E, this.S.input) : null : null, t);
     this.steam.update(dt, t);
     // the apples glow with the gauge; a shimmer of hot air rises over each, smoke curls when hot, embers when scorching

@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { Surf, RAMP, cloth, rivet, inkHull, uiPos, sideMat, splitFront, pxTex } from './craft.js';
 import { Tag, ScrapTip } from './worldkit.js';
+import { giltFrame, roman } from './hudparts.js';
 import { CHARMS } from '../game/data/charms.js';
 import { Spring } from '../core/tween.js';
 import { audio } from '../core/audio.js';
@@ -270,23 +271,8 @@ export class CharmToken {
 }
 const _w = new THREE.Vector3();
 
-// ================================================================ the rail: turned brass over a dagged velvet valance
+// ================================================================ the rail: a turned gilt rod with a numbered niche under each hook
 const SP = 1.95; // slot pitch (units)
-const VELVET = ['#120a0e', '#26121a', '#3a1c24', '#4e2830', '#66373c', '#82504e']; // deep wine velvet, low saturation: the scene breathes past it
-function valanceTex(n, A, B) { // a SHORT valance under the rail: deep wine velvet with a crushed-pile sheen, a gold galloon along the top, small
-  // scalloped dags (three to a hook) edged in gold thread, a fine knotted fringe below them, a small gold-thread arch round each empty hook
-  const S = new Surf(A, B); const pitch = A / (n + 0.36), x0 = (A - pitch * n) / 2, sc = pitch / 3; const FR = 4; // fringe length (px)
-  const edge = (x) => { const f = ((x - x0) / sc) % 1, k = Math.sqrt(Math.max(0, 1 - ((f + 1) % 1 - 0.5) ** 2 * 4)); return B - FR - 4 + Math.round(k * 3); }; // the scallop's lower edge (y)
-  const inside = (x, y) => x >= 1 && x < A - 1 && y < (x < x0 || x >= A - x0 ? B - FR - 4 : edge(x));
-  cloth(S, 0, 0, A, B, { ramp: VELVET, base: 2, border: 0, seed: 5, mask: inside });
-  for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inside(x, y)) { if ((x * 3 + y * 5) % 23 === 0) S.shift(x, y, 1); if (y > 6 && Math.sin(x * 0.21 + y * 0.05) > 0.92) S.shift(x, y, 1); } // the pile catching light in soft folds
-  S.bevel(inside, { lit: 0, dark: -1 }); for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inside(x, y) && y < 6) S.shift(x, y, -1); // the rail's shadow on the velvet
-  for (let x = 1; x < A - 1; x++) for (let y = 1; y < 4; y++) S.set(x, y, RAMP.gold, y === 1 ? 4 : y === 2 ? ((x % 4) < 2 ? 5 : 3) : 2); // the galloon
-  for (let x = 1; x < A - 1; x++) { let y = B - 1; while (y > 0 && !inside(x, y)) y--; S.set(x, y, RAMP.gold, (x % 3) ? 3 : 4); // gold thread round each scallop
-    if (x % 2 === 0) for (let k = 1; k <= FR; k++) S.set(x, y + k, RAMP.thread, k === FR ? 2 : (x % 4 === 0 ? 3 : 4)); } // the fringe: fine knotted threads
-  for (let i = 0; i < n; i++) { const cx = x0 + pitch * (i + 0.5), cy = 10; for (let a = Math.PI * 0.05; a < Math.PI * 0.95; a += 0.16) { const x = Math.round(cx + Math.cos(a) * 6), y = Math.round(cy + Math.sin(a) * 5); if (inside(x, y)) S.set(x, y, RAMP.thread, 3); } } // a small arch under each hook
-  return pxTex(S.toCanvas());
-}
 const ROD_M = () => new THREE.MeshLambertMaterial({ color: 0xd2a452, emissive: 0x2a1806, flatShading: true });
 export class CharmRail {
   /** opts: { list() -> [{ id, uid }], slots() -> n, locked(i), active(i) -> 'ready'|'used'|'off'|null, onUse(i), onMove(from, to), canMove() } */
@@ -301,9 +287,13 @@ export class CharmRail {
     const f = (this.frame = new THREE.Group()); this.root.add(f); this.L = L;
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, L, 8, 1), ROD_M()); rod.rotation.z = Math.PI / 2; rod.userData.own = true; f.add(rod); inkHull(rod, 0.025);
     for (const s of [-1, 1]) { const fin = new THREE.Mesh(new THREE.LatheGeometry([[0.001, 0], [0.16, 0.04], [0.2, 0.14], [0.12, 0.24], [0.16, 0.34], [0.001, 0.42]].map(([x, y]) => new THREE.Vector2(x, y)), 8), ROD_M()); fin.rotation.z = -s * Math.PI / 2; fin.position.x = s * L / 2; fin.userData.own = true; f.add(fin); inkHull(fin, 0.02);
-      const br = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.2, 0.16), new THREE.MeshLambertMaterial({ color: 0x6a3c1e, flatShading: true })); br.position.set(s * (L / 2 - 0.55), 0.6, -0.1); br.userData.own = true; f.add(br); inkHull(br, 0.02); }
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.4, 6, 1), ROD_M()); br.position.set(s * (L / 2 - 0.55), 0.7, -0.05); br.userData.own = true; f.add(br); inkHull(br, 0.018); } // two fine gilt hangers up out of frame
     for (let i = 0; i < n; i++) { const hk = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 3, 6, Math.PI * 1.3), ROD_M()); hk.position.set(this.slotX(i), -0.1, 0.06); hk.rotation.z = Math.PI * 0.85; hk.userData.own = true; f.add(hk); }
-    const A = Math.round((L - 0.2) * 16), B = 24; const vel = new THREE.Mesh(new THREE.PlaneGeometry(A / 16, B / 16), new THREE.MeshLambertMaterial({ map: valanceTex(n, A, B), transparent: true, alphaTest: 0.5, emissive: 0xffffff, emissiveIntensity: 0.06 })); vel.material.emissiveMap = vel.material.map; vel.position.set(0, -B / 32 + 0.15, -0.3); vel.receiveShadow = true; vel.userData.own = true; f.add(vel);
+    // (UI remake 3) no velvet valance: under each hook an empty NICHE, a small walnut octagon in the HUD's gilt bead with its
+    // firing order engraved (I to V, left to right), so an empty rail still says what it is; a charm hangs in front of it
+    for (const T of this.sockets || []) T.dispose(); this.sockets = [];
+    for (let i = 0; i < n; i++) { const T = new Tag({ w: 1.5, h: 1.6, kind: 'walnut', depth: 0.1, shape: 'oct', seed: 31 + i }); T._in = true; T.group.position.set(this.slotX(i), -0.32 - 0.8, -0.3); T.mesh.userData.socket = i; f.add(T.group);
+      T.paint((S) => { const A = S.w, B = S.h; const inO = giltFrame(S, { cut: Math.round(Math.min(A, B) * 0.21), dots: true, deep: 2 }); for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inO(x, y, 5) && !inO(x, y, 6) && (y < B / 2)) S.shift(x, y, -1); }, (q) => q.letter(roman(i + 1), 0, -0.04, 0.36, { style: 'gilded', color: '#9a7a48' })); this.sockets.push(T); }
     this.layout();
   }
   slotX(i) { return (i - (this.n - 1) / 2) * SP; }
@@ -340,7 +330,8 @@ export class CharmRail {
   input() {
     const R = this;
     return {
-      move() { if (R.drag) return; const t = R.pick(); if (t !== R.hoverT) { if (R.hoverT) R.hoverT.hover = false; R.hoverT = t; if (t) { t.hover = true; audio.play('glass_clink', { vol: 0.18, rate: 1.6, minGap: 60 }); } R.showTip(t); } },
+      move() { if (R.drag) return; const t = R.pick(); if (t !== R.hoverT) { if (R.hoverT) R.hoverT.hover = false; R.hoverT = t; if (t) { t.hover = true; audio.play('glass_clink', { vol: 0.18, rate: 1.6, minGap: 60 }); } R.showTip(t); }
+        const so = t ? null : R.pickSocket(); if (so !== R.hoverS) { R.hoverS = so; if (so) { audio.play('wood_knock', { vol: 0.12, rate: 1.8, minGap: 80 }); so.hit(0.4); const i = R.sockets.indexOf(so); const p = R.slotUI(i); R.tip.show(null, p.x, p.y - 3.0 * R.k, 10, { maxW: 10, panels: [[[[`Charm slot ${roman(i + 1)}`, '#5e120e']], [['Empty. Charms are bought or found, and fire left to right when you strike.', '#1c120a']]]] }); } else if (!t) R.tip.hide(); } },
       longpress() { const t = R.pick(); if (!t) return; if (R.hoverT && R.hoverT !== t) R.hoverT.hover = false; R.hoverT = t; t.hover = true; R.showTip(t); return true; },
       dragstart() { const t = R.pick(); if (!t) return; if (!R.o.canMove?.() || R.tokens.length < 2) { t.rattle(); return true; } R.drag = { t, from: t.slot }; t.hover = true; R.tip.hide(); audio.play('card_pick', { vol: 0.5 }); return true; },
       drag() { if (R.drag) return true; },
@@ -349,6 +340,7 @@ export class CharmRail {
       click(e) { const t = R.pick(); if (!t) return; if (e?.long) return true; const C = CHARMS[t.id]; if (C?.active && !t.locked && R.o.active(t.slot) === 'ready') { R.o.onUse?.(t.slot); return true; } t.rattle(); if (COARSE || !C?.active) R.showTip(t); else audio.play('ui_error', { vol: 0.4 }); return true; },
     };
   }
+  pickSocket() { if (!this.sockets?.length || !this.root.visible) return null; const r = new THREE.Raycaster(); r.setFromCamera(this.S.input.ndc, this.E.ui.camera); const h = r.intersectObjects(this.sockets.slice(this.tokens.length).map((T) => T.mesh), false)[0]; return h ? this.sockets[h.object.userData.socket] : null; }
   /** where a dragged trinket would land */
   dropIndex() { const p = this.pointerLocal(); return clamp(Math.round(p.x / SP + (this.n - 1) / 2), 0, this.tokens.length - 1); }
   pointerLocal() { const cam = this.E.ui.camera; const v = new THREE.Vector3(this.S.input.ndc.x, this.S.input.ndc.y, 0.5).unproject(cam).sub(cam.position).normalize(); const t = (this.z - cam.position.z) / v.z; const w = cam.position.clone().addScaledVector(v, t); return this.root.worldToLocal(w); }
@@ -359,11 +351,12 @@ export class CharmRail {
       let x = this.slotX(i), y = 0, z = 0.1; if (d) { if (t === d.t) { const p = this.pointerLocal(); x = clamp(p.x, this.slotX(0) - 0.4, this.slotX(this.tokens.length - 1) + 0.4); y = 0.15; z = 0.6; } else { let j = i; if (i > d.from) j--; if (j >= to) j++; x = this.slotX(j); } }
       const g = t.group.position; const vx = (x - g.x); g.x += vx * Math.min(1, dt * (t === d?.t ? 22 : 10)); g.y += (y - g.y) * Math.min(1, dt * 10); g.z += (z - g.z) * Math.min(1, dt * 10); if (Math.abs(vx) > 0.02) t.rz.vel -= vx * dt * 30; t.update(dt, ptr);
     });
+    for (const T of this.sockets || []) { T.hover = this.hoverS === T; T.update(dt); }
     this.tip.update(dt);
     this.says = this.says.filter((q) => { q.t -= dt; q.T.update(dt); if (q.t <= 0 && q.T.on) q.T.leave(); if (q.t < -0.6) { q.T.dispose(); return false; } return true; });
   }
   hide(on = true) { this.root.visible = !on; if (on) this.tip.hide(); }
-  dispose() { this.E.remove(this); this.S.input.remove(this.handler); this.tip.dispose(); for (const q of this.says) q.T.dispose(); this.says = []; for (const t of this.tokens) t.dispose(); this.tokens = []; this.root.parent?.remove(this.root); }
+  dispose() { this.E.remove(this); this.S.input.remove(this.handler); this.tip.dispose(); for (const T of this.sockets || []) T.dispose(); for (const q of this.says) q.T.dispose(); this.says = []; for (const t of this.tokens) t.dispose(); this.tokens = []; this.root.parent?.remove(this.root); }
 }
 
 // ================================================================ the boss's rule: an engraved iron plaque

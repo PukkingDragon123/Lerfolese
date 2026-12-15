@@ -14,7 +14,8 @@
 import * as THREE from 'three';
 import { inkHull } from './craft.js';
 import { Body } from './craft.js';
-import { cineText } from './cinetext.js';
+import { Tag } from './worldkit.js';
+import { giltFrame } from './hudparts.js';
 import { Spring } from '../core/tween.js';
 import { audio } from '../core/audio.js';
 
@@ -133,13 +134,14 @@ export class TimeApple extends Body {
     this.hit = []; p.traverse((o) => { if (o.isMesh) { o.userData.bell = this; this.hit.push(o); } });
     this.labelG = new THREE.Group(); this.labelG.position.set(0, -2.42, 0.5); p.add(this.labelG); this.setLabel('End Turn', 'SPACE');
   }
+  /** the label: END TURN gilded big on the HUD's walnut cartouche (the same gilt bead and ink line as every reading) */
   setLabel(t, sub) {
-    const k = t + '|' + this.enabled; if (k === this.lbl) return; this.lbl = k;
-    for (const c of [...this.labelG.children]) { this.labelG.remove(c); c.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) { m.map?.dispose?.(); m.dispose(); } }); }
-    const L = cineText(String(t).toUpperCase(), { height: 0.4, depth: 1.6, bevel: 0.22, style: this.enabled ? 'gold' : 'bronze', maxW: 3.4 }); this.labelG.add(L); this.labelU = L.userData.U; this.labelT = String(t); void sub;
+    const k = t + '|' + this.enabled; if (k === this.lbl) return; this.lbl = k; this.labelT = String(t); void sub; const on = this.enabled;
+    if (!this.lab) { this.lab = new Tag({ w: 3.7, h: 0.92, kind: 'walnut', depth: 0.16, seed: 17 }); this.lab._in = true; this.labelG.add(this.lab.group); this.lab.mesh.userData.bell = this; this.hit.push(this.lab.mesh); }
+    this.lab.paint((S) => giltFrame(S, { dots: false, deep: on ? 1 : 2 }), (T) => T.letter(String(t).toUpperCase(), 0, -0.02, 0.44, { style: 'gilded', color: on ? '#ffe08a' : '#b0a080', maxW: T.w - 0.4 })); this.lab.hit(0.4);
   }
   setEnabled(on) { on = !!on; if (on === this.enabled) return; this.enabled = on; this.restRz = 0; if (!on) this.hover = false; this.setLabel(this.labelT || 'End Turn'); }
-  ring() { this.press.kick(-16); this.squash(1.2); this.burst.kick(9); this.race = 1.6; this.sweepT = 0; this.glow.kick(10); audio.play('chime_soft', { vol: 0.85 }); audio.play('magic_shimmer', { vol: 0.6 }); audio.play('clockwork', { vol: 0.35 }); }
+  ring() { this.lab?.hit(1.3); this.press.kick(-16); this.squash(1.2); this.burst.kick(9); this.race = 1.6; this.sweepT = 0; this.glow.kick(10); audio.play('chime_soft', { vol: 0.85 }); audio.play('magic_shimmer', { vol: 0.6 }); audio.play('clockwork', { vol: 0.35 }); }
   update(dt, ptr) {
     this.t += dt; const t = this.t; const on = this.enabled, hv = on && this.hover;
     if (hv && !this._hv) audio.play('clockwork', { vol: 0.18, minGap: 400 }); this._hv = hv;
@@ -160,7 +162,7 @@ export class TimeApple extends Body {
     this.bezelSpin.rotation.y = -this.clockT;
     // motes: faster on hover, a burst on press, faint when disabled
     this.MU.uT.value += dt * (0.15 + 0.85 * al + (hv ? 1.6 : 0) + this.race * 2); this.MU.uBurst.value = Math.max(0, this.burst.value) * 0.12; this.MU.uAlpha.value = 0.12 + 0.88 * al;
-    if (this.labelU) { this.labelU.uShine.value = hv ? 0.8 : 0.2 * al; this.labelU.uSweep.value = -2.2 + ((t * 0.5) % 1.6) * 2.8; this.labelU.uRim.value = 0.6 + al * 0.6; }
+    if (this.lab) { this.lab.hover = hv; this.lab.update(dt); this.lab.faceM.emissiveIntensity += (hv ? 0.14 : 0) + (on ? Math.max(0, Math.sin(t * 2.4)) * 0.05 : 0); }
     this.labelG.position.y = -2.42 + (hv ? 0.06 : 0);
   }
 }

@@ -180,35 +180,67 @@ export class LawTag extends Body {
 }
 
 // ================================================================ ENEMY BOARD: walnut tally board under a foe + parchment intent flag above it
-const ST_INK = { burn: '#a83a10', wet: '#1e5a8a', venom: '#3e6a22', weak: '#5a3a8a', vulnerable: '#9e2218', strength: '#8a1a1c', stun: '#8a6a10', prone: '#8a6a10', evade: '#1e6a5a', blind: '#4e2e7e', dizzy: '#9e2218' };
+// ================================================================ THE HUD'S FRAME LANGUAGE: one thin gilt bead, one ink line
+/** paint a fine gilt frame round a Surf: an ink hairline, a two-row gilt bead lit from the top left (a glint here and
+ *  there), a dark sight edge, an optional dotted fillet; `deep` darkens the field so gilded letters stand out; `cut`
+ *  follows an 'oct' slab's chamfer (px). Returns inside(x, y, inset). Every HUD cartouche shares it. */
+export function giltFrame(S, { cut = 0, dots = true, deep = 0, band = 2 } = {}) {
+  const A = S.w, B = S.h; const inO = (x, y, i) => x >= i && y >= i && x < A - i && y < B - i && (!cut || Math.min(x, A - 1 - x) + Math.min(y, B - 1 - y) >= cut + Math.round(i * 0.42));
+  for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) {
+    if (!inO(x, y, 0)) continue; const lit = Math.min(y, x) <= Math.min(B - 1 - y, A - 1 - x);
+    if (!inO(x, y, 1)) { S.pix(x, y, '#0c0604'); continue; } // the ink line
+    if (!inO(x, y, 1 + band)) { const outer = !inO(x, y, 2); let t = lit ? (outer ? 5 : 4) : (outer ? 2 : 1); if ((x * 7 + y * 5) % 13 === 0) t = Math.min(6, t + 1); S.set(x, y, RAMP.gold, t); continue; } // the gilt bead
+    if (!inO(x, y, 2 + band)) { S.pix(x, y, lit ? '#140a06' : '#3a2410'); continue; } // the sight edge
+    if (deep) S.shift(x, y, -deep);
+    if (dots && inO(x, y, 3 + band) && !inO(x, y, 4 + band) && (x + y) % 3 === 0) S.set(x, y, RAMP.gold, (x + y) % 6 === 0 ? 4 : 3); // a dotted gilt fillet
+  }
+  return inO;
+}
+/** width (UI units) of `str` lettered at cap height `cap` (Tag.letter's metrics) */
+const _mc = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+export function letterW(str, cap) { if (!_mc) return String(str).length * cap; _mc.font = '100px Alagard'; return (_mc.measureText(String(str)).width / 100) * (cap / 0.6875); }
+/** coloured runs [[text, colour], ...] lettered side by side, centred at (x, y) on a Tag */
+export function letterRuns(T, runs, x, y, cap, o = {}) { const ws = runs.map(([s]) => letterW(s, cap)); let cx = x - ws.reduce((a, b) => a + b, 0) / 2; runs.forEach(([s, c], i) => { if (s) T.letter(s, cx, y, cap, { ...o, align: 'left', color: c, maxW: 99 }); cx += ws[i]; }); }
+
+/** a small iron heater shield with a gilt rim and an ink line (13 x 15 px), lit from the top left: Block's badge */
+export function shieldBadge(S, bx, by) {
+  const inS = (x, y) => x >= 0 && x < 13 && y >= 0 && y < 15 && Math.abs(x - 6) / 6.5 <= 1 - Math.max(0, y / 15 - 0.45) * 1.7;
+  for (let y = 0; y < 15; y++) for (let x = 0; x < 13; x++) { if (!inS(x, y)) continue; const e1 = !inS(x - 1, y) || !inS(x + 1, y) || !inS(x, y - 1) || !inS(x, y + 1); const e2 = !inS(x - 2, y) || !inS(x + 2, y) || !inS(x, y - 2) || !inS(x, y + 2);
+    if (e1) S.pix(bx + x, by + y, '#0c0604'); else if (e2) S.set(bx + x, by + y, RAMP.gold, x < 6 || y < 3 ? 5 : 2); else S.set(bx + x, by + y, RAMP.iron, y < 5 ? (x < 6 ? 5 : 4) : x < 6 ? 3 : 2); }
+}
+const ST_INK = { burn: '#ff9a5a', wet: '#8ac8ff', venom: '#a8e070', weak: '#c8a8ff', vulnerable: '#ff8a70', strength: '#ffb0a0', stun: '#ffd870', prone: '#ffd870', evade: '#8ae0c8', blind: '#c8a8ff', dizzy: '#ff8a70' };
+const PLW = 4.9; // a foe plate's width (UI units)
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 export class EnemyBoard {
   constructor(name) {
-    this.name = name; this.group = new THREE.Group(); this.plate = new Tag({ w: 4.3, h: 1.15, kind: 'walnut', depth: 0.2 }); this.group.add(this.plate.group); this.plate.enter(0.1);
+    this.name = name; this.group = new THREE.Group(); this.plate = new Tag({ w: PLW, h: 1.45, kind: 'walnut', depth: 0.2 }); this.group.add(this.plate.group); this.plate.enter(0.1);
     this.flag = new Body(); this.flag.tiltK = 0; this.group.add(this.flag.group); this.flagTex = new SurfTex(68, 26);
     this.flagGeo = new THREE.PlaneGeometry(68 / PX, 26 / PX, 16, 4); this.flagMesh = mesh(this.flagGeo, paperMat(), this.flag.pivot); this.flagMesh.material.map = this.flagTex.tex; this.flagMesh.position.x = 68 / PX / 2 + 0.06; this.flagBase = Float32Array.from(this.flagGeo.attributes.position.array);
     const pole = mesh(turned([[0.05, -1.25], [0.05, 0.85], [0.1, 0.9], [0.11, 0.97], [0.06, 1.04], [0.001, 1.06]], 28), plainMat('walnut'), this.flag.pivot, { ink: 0.025 }); pole.position.y = -0.05; void pole;
-    this.flag.group.visible = false; this.hpKey = ''; this.key = ''; this.vis = true; this.bob = Math.random() * 6;
+    this.flag.group.visible = false; this.hpKey = ''; this.key = ''; this.vis = true; this.bob = Math.random() * 6; this.hover = false; this.t = 0;
   }
-  /** the forecast: how much HP this foe will have after the coming turn (null = none); shown as cracked, paled wax */
+  /** the forecast: how much HP this foe will have after the coming turn (null = none); the loss is hatched on the wax */
   setForecast(hpAfter) { const h = hpAfter == null ? null : Math.max(0, hpAfter); if (h === this.fcHp) return; this.fcHp = h; if (this.hp != null) { this.hpKey = ''; this.setHP(this.hp, this.max, this.block, this.st); } }
-  // a walnut tally board: the name gilded on the wood, a carved channel with red wax poured to the current HP (the predicted
-  // loss paled and hatched), the count gilded beside it, an iron Block shield pinned at the corner, parchment status slips
+  // a gilt-framed walnut plate: the name gilded small, a wax channel poured to the current HP with the count BIG on it (the
+  // predicted loss hatched pale, its amount in red at the end), an iron Block shield at the right, status chips under it
   setHP(hp, max, block, st) {
     const keys = Object.keys(st || {}).filter((k) => st[k] && typeof st[k] !== 'object'); const fh = this.fcHp != null && this.fcHp < hp ? this.fcHp : null; const key = `${hp}/${max}/${block}/${keys.map((k) => k + st[k]).join(',')}/${fh}`; if (key === this.hpKey) return;
     const prev = this.hp; const hurt = prev != null && hp < prev; this.hpKey = key; this.hp = hp; this.max = max; this.block = block; this.st = st; if (hurt) this.plate.hit(Math.min(1.4, 0.45 + (prev - hp) / 16));
-    const sh = keys.length ? 1.6 : 1.15; this.plate.resize(4.3, sh); const chips = [];
+    const sh = keys.length ? 1.95 : 1.45; this.plate.resize(PLW, sh); const chips = []; const Y0 = 10, Y1 = 17; const A = this.plate.aw; const X0 = 6, X1 = block > 0 ? A - 21 : A - 7;
     this.plate.paint((S) => {
-      const A = S.w, Y0 = 9, Y1 = 15, X0 = 3, X1 = A - 24; const f = Math.max(0, hp / max); const xf = X0 + round((X1 - X0) * f);
-      for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const edge = y === Y0 || y === Y1 || x === X0 || x === X1; if (edge) { S.setT(x, y, y === Y1 || x === X1 ? 4 : 0); continue; } if (x < xf) S.set(x, y, RAMP.wax, y === Y0 + 1 ? 4 : y === Y1 - 1 ? 1 : (x + y) % 9 === 0 ? 4 : 3); else S.setT(x, y, y === Y0 + 1 ? 0 : 1); }
-      for (let i = 1; i < 10; i++) { const x = X0 + round((X1 - X0) * i / 10); S.setT(x, Y0, 0); S.setT(x, Y1, 1); }
-      if (fh != null) { const xa = X0 + round((X1 - X0) * Math.max(0, fh / max)); for (let y = Y0 + 1; y < Y1; y++) for (let x = Math.max(X0 + 1, xa); x < xf; x++) S.set(x, y, RAMP.parch, (x - y) % 3 === 0 ? 3 : 6); }
-      if (block > 0) { const bx = A - 13, by = 1; for (let y = 0; y < 10; y++) for (let x = 0; x < 11; x++) { const u = Math.abs(x - 5) / 5.5, v = y / 10; if (u > 1 - Math.max(0, v - 0.5) * 1.8) continue; S.set(bx + x, by + y, RAMP.iron, y === 0 || u > 0.8 ? 4 : 2); } }
-      let x = 3; for (const k of keys) { const t = `${k.slice(0, 4).toUpperCase()} ${st[k] === true ? '' : st[k]}`.trim(); const w = Math.round(t.length * 2.3 + 4); if (x + w > A - 2) break; parchment(S, x, 18, w, 7, { seed: x, torn: 0, tone: 4, age: 0 }); chips.push([t, x + w / 2, k]); x += w + 1; }
+      giltFrame(S, { dots: false, deep: 1 }); const f = Math.max(0, hp / max); const xf = X0 + round((X1 - X0) * f);
+      for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const edge = y === Y0 || y === Y1 || x === X0 || x === X1; if (edge) { S.pix(x, y, y === Y1 || x === X1 ? '#5a3a1c' : '#0c0604'); continue; } if (x < xf) S.set(x, y, RAMP.wax, y === Y0 + 1 ? 5 : y === Y0 + 2 ? 4 : y === Y1 - 1 ? 1 : (x + y) % 9 === 0 ? 4 : 3); else S.pix(x, y, y === Y0 + 1 ? '#0a0504' : '#1a0d08'); }
+      for (let i = 1; i < 10; i++) { const x = X0 + round((X1 - X0) * i / 10); S.pix(x, Y0 + 1, '#0c0604'); }
+      if (fh != null) { const xa = X0 + round((X1 - X0) * Math.max(0, fh / max)); for (let y = Y0 + 1; y < Y1; y++) for (let x = Math.max(X0 + 1, xa); x < xf; x++) S.pix(x, y, (x - y) % 3 === 0 ? '#ffd0a0' : '#e8784c'); }
+      if (block > 0) shieldBadge(S, A - 18, 3);
+      let x = 6; for (const k of keys) { const t = `${k.slice(0, 4).toUpperCase()} ${st[k] === true ? '' : st[k]}`.trim(); const w = Math.round(t.length * 2.4 + 5); if (x + w > A - 6) break; for (let yy = 20; yy < 27; yy++) for (let xx = x; xx < x + w; xx++) { const e = yy === 20 || yy === 26 || xx === x || xx === x + w - 1; S.pix(xx, yy, e ? '#0c0604' : yy === 21 ? '#3a2a20' : '#22160f'); } chips.push([t, x + w / 2, k]); x += w + 2; }
     }, (T) => {
-      T.letter(this.name.toUpperCase(), -T.w / 2 + 0.2, T.h / 2 - 0.26, 0.2, { align: 'left', maxW: T.w - 1.1 });
-      T.letter(fh != null ? `${Math.max(0, hp)}-${fh}` : `${Math.max(0, hp)}/${max}`, T.w / 2 - 0.72, T.h / 2 - 0.75, 0.24, { color: fh != null ? '#ffcfb0' : '#f6e6c0' });
-      if (block > 0) T.letter(String(block), T.w / 2 - 0.5, T.h / 2 - 0.36, 0.17, { style: 'gilded', color: '#ffffff' });
-      for (const [t, cx, k] of chips) T.letter(t, cx / 16 - T.w / 2, T.h / 2 - 21.5 / 16, 0.15, { style: 'inked', color: ST_INK[k] || '#2a1a14' });
+      const py = (px) => T.h / 2 - px / 16, ux = (px) => px / 16 - T.w / 2;
+      T.letter(this.name.toUpperCase(), ux(7), py(6.6), 0.2, { align: 'left', maxW: T.w - (block > 0 ? 1.9 : 0.9), color: '#f3d98e' });
+      T.letter(`${Math.max(0, hp)}/${max}`, ux((X0 + X1) / 2) - (fh != null ? 0.35 : 0), py((Y0 + Y1 + 1) / 2), 0.32, { style: 'gilded', color: '#fff4dc' });
+      if (fh != null) T.letter(`-${hp - fh}`, ux(X1) - 0.08, py((Y0 + Y1 + 1) / 2), 0.26, { style: 'gilded', align: 'right', color: '#ffb08a' });
+      if (block > 0) T.letter(String(block), ux(A - 11.5), py(10.2), 0.3, { style: 'gilded', color: '#eef4ff' });
+      for (const [t, cx, k] of chips) T.letter(t, ux(cx), py(23.4), 0.17, { style: 'gilded', color: ST_INK[k] || '#f0dcb0' });
     });
   }
   setIntent(it, value, hits) {
@@ -226,13 +258,49 @@ export class EnemyBoard {
     });
   }
   update(dt, x, y, yTop, t = performance.now() / 1000) {
-    if (!this.vis) return; this.bob += dt; this.plate.update(dt); this.flag.updateBody(dt, null);
+    if (!this.vis) return; this.bob += dt; this.plate.hover = this.hover; this.plate.update(dt); this.flag.updateBody(dt, null);
+    const W = window.__game?.engine?.uiW ?? 19; x = clampN(x, -W + this.plate.w / 2 + 0.3, W - this.plate.w / 2 - 0.3); // never off the edge (a foe at the frame's side)
     this.group.position.set(0, 0, 0); this.plate.group.position.set(x, y - this.plate.h / 2, 1); this.plate.group.rotation.z = Math.sin(t * 1.1 + this.bob) * 0.012; // it hangs, swaying a little
     this.flag.group.position.set(x - 2.0, yTop + 0.35 + Math.sin(this.bob * 2.2) * 0.08, 1.5);
     if (this.flag.group.visible) { const a = this.flagGeo.attributes.position; const b = this.flagBase; for (let i = 0; i < a.count; i++) { const u = (b[i * 3] + 68 / PX / 2) / (68 / PX); a.setZ(i, Math.sin(t * 5 + u * 4 + this.bob) * 0.12 * u); a.setY(i, b[i * 3 + 1] - u * u * 0.08); } a.needsUpdate = true; }
   }
   setVisible(b) { if (this.vis === b) return; this.vis = b; this.group.visible = b; if (b) this.plate.enter(0.02); }
   dispose() { this.plate.dispose(); this.flagTex.dispose(); this.group.parent?.remove(this.group); }
+}
+// ================================================================ FRAME CORNERS: the screen reads as a painting in its gilt frame
+// A fine gilt moulding L at a screen corner: two thin arms (an ink line, a lit gilt ogee, a bead-and-reel run, a shaded
+// fillet, an ink line; a clean cut end) meeting at a small carved corner block with a lozenge and a garnet. The HUD's
+// instruments sit inside these corners, so the whole interface is one frame, not boxes stuck on the picture.
+const MOULD = 0.375;
+function paintArm(S) {
+  const A = S.w, B = S.h; const BEAD = [6, 4, 2, 3];
+  for (let x = 0; x < A; x++) for (let y = 0; y < B; y++) {
+    if (y === 0 || y === B - 1 || x === A - 1) { S.pix(x, y, '#0c0604'); continue; } // ink lines and the cut end
+    if (x === A - 2) { S.set(x, y, RAMP.gold, 2); continue; }
+    const t = y === 1 ? 5 : y === 2 ? BEAD[x % 4] : y === 3 ? 3 : 1; S.set(x, y, RAMP.gold, (x * 5 + y * 3) % 17 === 0 ? Math.min(6, t + 1) : t);
+  }
+}
+function paintBlock(S) {
+  const A = S.w, B = S.h, c = (A - 1) / 2;
+  for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) {
+    const e = Math.min(x, y, A - 1 - x, B - 1 - y); const lit = x + y < A - 1; const d = Math.abs(x - c) + Math.abs(y - c);
+    if (e === 0) S.pix(x, y, '#0c0604'); else if (e === 1) S.set(x, y, RAMP.gold, lit ? 6 : 2); else if (d <= 1) S.pix(x, y, d < 1 ? '#ff8a7a' : x + y < A ? '#c8283a' : '#6a0c1c'); else if (d <= 3.2) S.set(x, y, RAMP.gold, lit ? 5 : 3); else S.set(x, y, RAMP.gold, lit ? 3 : 1);
+  }
+}
+export class FrameCorner {
+  /** sx, sy: -1 / 1 (left / right, bottom / top); ax, ay: arm lengths (UI units) along x and y */
+  constructor(sx, sy, ax, ay) {
+    this.sx = sx; this.sy = sy; this.group = new THREE.Group(); this.group.name = 'frame-corner'; this.parts = [];
+    const arm = (len, seed) => { const T = new Tag({ w: len, h: MOULD, kind: 'brass', depth: 0.12, seed }); T._in = true; T.paint(paintArm); this.group.add(T.group); this.parts.push(T); return T; };
+    const H = arm(ax, 3), V = arm(ay, 4);
+    H.group.position.set(-sx * ax / 2, -sy * MOULD / 2, 0); if (sx > 0) H.group.scale.x = -1; // the cut end points inward, the lit edge stays up
+    V.group.position.set(-sx * MOULD / 2, -sy * ay / 2, 0); V.group.rotation.z = sy > 0 ? -Math.PI / 2 : Math.PI / 2;
+    this.block = new Tag({ w: 0.75, h: 0.75, kind: 'brass', depth: 0.2, seed: 5 }); this.block._in = true; this.block.paint(paintBlock); this.block.group.position.set(-sx * 0.3, -sy * 0.3, 0.06); this.group.add(this.block.group); this.parts.push(this.block);
+  }
+  /** a glint runs along it (the turn changes, a blow lands near) */
+  glint(k = 1) { for (const T of this.parts) T.flash = Math.max(T.flash, 0.5 * k); this.block.hit(0.3 * k); }
+  update(dt) { for (const T of this.parts) T.update(dt); }
+  dispose() { for (const T of this.parts) T.dispose(); this.group.parent?.remove(this.group); }
 }
 
 // ================================================================ NUMBER CHIPS: painted wooden chips that pop out and tumble (damage / heal)
@@ -264,43 +332,4 @@ export class NumberChips {
     this.list = this.list.filter((n) => { if (n.life <= 0) { this.scene.remove(n.g); return false; } return true; });
   }
   clear() { for (const n of this.list) this.scene.remove(n.g); this.list = []; }
-}
-
-// ---------------------------------------------------------------- the curio shelf (top left of the battle and the map)
-// The hourglass, the coin jar and the backpack stand on one carved walnut wall shelf, in front of a dark, blind-tooled
-// leather backboard with a dotted gilt fillet and brass corner fittings: they read as one set of Isaac's own things, and
-// the glass reads against the leather instead of against a busy landscape. layout() is driven by BattleHUD (shelfTop).
-const TAN = ['#1c110a', '#3e2716', '#5e3d20', '#7c552c', '#9c703a', '#bf9250', '#dcb474']; // rich brown tooled calf (the old oxblood read maroon)
-export class HudShelf {
-  constructor() {
-    this.group = new THREE.Group(); this.group.name = 'hud-shelf'; const BW = 10.9, BH = 4.85; this.BW = BW; this.BH = BH;
-    this.board = new Tag({ w: BW, h: BH, kind: 'leather', depth: 0.14, shape: 'oct', seed: 21 }); this.board.group.position.z = -0.7; this.group.add(this.board.group); this.board.mesh.material[1] = sideMat('walnut'); // brown calf stretched in a walnut frame
-    this.board.paint((S) => {
-      const A = S.w, B = S.h, c = Math.round(Math.min(BW, BH) * 0.2 * 16); const inO = (x, y, i) => x >= i && y >= i && x < A - i && y < B - i && Math.min(x, A - 1 - x) + Math.min(y, B - 1 - y) >= c + Math.round(i * 0.42);
-      // the hide itself, re-grained: a fine PEBBLED calf (3 px cells with creased edges and a lit crown on some pebbles), rich brown
-      // darkening at the foot, a blind-pressed diamond lattice, and a little honest wear (scuffs, a crease): no big blotches
-      const J = (i, j, k) => hash2(i, j, 31 + k);
-      for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { if (!inO(x, y, 0)) continue;
-        const gx = x / 3, gy = y / 3, ci = Math.floor(gx), cj = Math.floor(gy); let d1 = 9, d2 = 9, best = 0, bx = 0, by = 0;
-        for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) { const px = i + 0.15 + J(i, j, 0) * 0.7, py = j + 0.15 + J(i, j, 1) * 0.7; const d = Math.hypot(gx - px, gy - py); if (d < d1) { d2 = d1; d1 = d; best = J(i, j, 2); bx = gx - px; by = gy - py; } else if (d < d2) d2 = d; }
-        const fall = y / B; let t = best < 0.3 || (fall > 0.62 && best < 0.55) ? 1 : 2; // pebbles: most mid, a few raised, darker toward the foot
-        if (d2 - d1 < 0.16) t = 0; else if (d1 < 0.2 && bx < 0 && by < 0 && best > 0.6) t = 3; // creases between pebbles; a lit crown up-left
-        const u = (x + y) % 14, v = (x - y + 1400) % 14; if ((u === 0 || v === 0) && fall < 0.8) t = Math.max(0, t - 1); // the blind-pressed lattice
-        if (J(x, y, 7) > 0.994) t = 3; if (Math.abs(y - (B * 0.38 + Math.sin(x * 0.09) * 3)) < 0.6 && x > A * 0.55 && x < A * 0.8) t = 1; // a scuff, an old crease
-        S.set(x, y, TAN, t === 0 ? 1 : t + 1); }
-      for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) { if (!inO(x, y, 0)) continue; const e5 = inO(x, y, 5), e6 = inO(x, y, 6); if (!e5) S.shift(x, y, 1); else if (!e6) S.shift(x, y, -2); else if (!inO(x, y, 7)) S.shift(x, y, 1); // a blind-tooled groove with a lit lip
-        else if (!inO(x, y, 10) && inO(x, y, 9) && (x + y) % 3 === 0) S.set(x, y, RAMP.gold, (x + y) % 6 === 0 ? 4 : 3); } // a dotted gilt fillet
-      for (let y = 0; y < B; y++) for (let x = 0; x < A; x++) if (inO(x, y, 12) && y > B - 22) S.shift(x, y, -1); // the shelf's shadow on the leather
-      for (const sx of [0, 1]) for (let j = 0; j < 9; j++) for (let i = 0; i < 9 - j; i++) { const x = sx ? A - 3 - i : 2 + i, y = B - 3 - j; if (!inO(x, y, 1)) continue; S.set(x, y, RAMP.brass, i + j === 8 - 0 ? 1 : i === 0 || j === 0 ? 2 : 4 - ((i + j) % 3 === 0 ? 1 : 0)); } // brass corner fittings
-      for (const [x, y] of [[4, B - 7], [A - 6, B - 7]]) rivet(S, x, y);
-      for (let i = 0; i < 9; i++) { const x = Math.round(c * 0.5 + 2 + i * ((A - c - 4) / 8)); rivet(S, x, 2, RAMP.brass); } // nail heads along the top
-    });
-    this.plank = new Tag({ w: BW + 0.6, h: 0.52, kind: 'walnut', depth: 1.3, seed: 5 }); this.plank.group.position.set(0, -BH / 2 + 0.62, 0.1); this.group.add(this.plank.group);
-    this.plank.paint((S) => { for (let x = 1; x < S.w - 1; x++) { S.set(x, 1, RAMP.gold, x % 4 === 0 ? 5 : 3); S.set(x, 2, RAMP.walnut, 1); } for (let x = 3; x < S.w - 3; x += 7) { S.set(x, S.h - 3, RAMP.walnut, 4); S.set(x + 1, S.h - 3, RAMP.walnut, 3); } }); // a gilt bead along its lip, a carved dentil under it
-    this.board._in = true; this.plank._in = true; // (furniture: no swing-in)
-    this.brackets = [-1, 1].map((s) => { const T = new Tag({ w: 0.62, h: 1.05, kind: 'brass', depth: 0.3, shape: 'shield', seed: 9 + s }); T.paint(); T.group.position.set(s * (BW / 2 - 1.1), -BH / 2 + 0.0, -0.1); T._in = true; this.group.add(T.group); return T; });
-  }
-  /** the shelf's top face in its own frame (objects stand on it) */
-  get top() { return -this.BH / 2 + 0.62 + 0.26; }
-  update(dt) { this.board.update(dt); this.plank.update(dt); for (const b of this.brackets) b.update(dt); }
 }

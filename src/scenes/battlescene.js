@@ -143,7 +143,7 @@ export class BattleScene {
     if (e.def.brood) return new THREE.Vector3(4.7, 0, -1.5);
     if (e.def.flying && main.length === 1) return new THREE.Vector3(3.1, 2.0, -0.3);
     if (e.def.isHead) { const body = B.enemies.find((x) => x.uid === e.parent); const bp = body ? this.enemyViews.get(body.uid)?.api.root.position : new THREE.Vector3(5, 0, -1); const heads = B.enemies.filter((x) => x.def.isHead && x.parent === e.parent); const i = heads.indexOf(e); const n = Math.max(3, heads.length); const a = (i / (n - 1) - 0.5) * 2; return new THREE.Vector3((bp?.x ?? 5) - 1.6 + a * 2.0, 2.0 + Math.cos(a * 1.4) * 0.6 + (i % 2) * 0.4, (bp?.z ?? -1) + 1.6 - Math.abs(a) * 0.3); }
-    const i = main.indexOf(e); const n = main.length; const xs = n === 1 ? [2.9] : n === 2 ? [2.0, 4.6] : [1.5, 3.6, 5.7];
+    const i = main.indexOf(e); const n = main.length; const xs = n === 1 ? [2.9] : n === 2 ? [1.9, 4.15] : [1.5, 3.6, 5.7]; // (two foes: the second stays inside the frame)
     if (e.def.heads) return new THREE.Vector3(4.4, 0, -1.6);
     return new THREE.Vector3(xs[i] ?? 3 + i * 2, 0, (i % 2) * -0.6);
   }
@@ -188,7 +188,7 @@ export class BattleScene {
   }
   layoutUI() {
     const W = (this.ui.W = this.engine.uiW), H = (this.ui.H = this.engine.uiH);
-    const k = this.hudB?.k ?? 1; this.drawPile.group.position.set(-W + 1.95 * k, -H + 2.7 * k, 0.5); this.discardPile.group.position.set(W - 7.6 * k, -H + 2.7 * k, 0.5); this.drawPile.k = k; this.discardPile.k = k;
+    const k = this.hudB?.k ?? 1; this.drawPile.group.position.set(-W + 1.75 * k, -H + 2.55 * k, 0.5); this.discardPile.group.position.set(W - 6.9 * k, -H + 2.55 * k, 0.5); this.drawPile.k = k; this.discardPile.k = k;
     this.hand?.layout();
   }
 
@@ -205,7 +205,7 @@ export class BattleScene {
       if (v.api.anchorPos) { const body = this.enemyViews.get(v.e.parent); if (body?.api.anchor) body.api.anchor(v.api.anchorIdx ?? 0, v.api.anchorPos); if (!body?.e.alive) v.api.anchorPos = null; }
       const top = new THREE.Vector3().copy(v.api.root.position); top.y += v.e.def.isHead ? 1.0 : v.h + 0.45; const bot = v.api.root.position.clone(); bot.y += v.e.def.isHead ? -0.9 : -0.1;
       const pt = this.engine.worldToUI(top), pb = this.engine.worldToUI(bot);
-      v.hud.update(dt, pb.x, Math.max(pb.y - 0.5, -this.ui.H + 7.4), pt.y + 0.6); v.hud.setVisible(v.e.alive && !this.dilemmaOn && !v.perf?.active); // (hidden while it performs a blow: the side-on shot needs the body clear)
+      v.hud.hover = this._foeTip === v.e.uid; v.hud.update(dt, pb.x, Math.max(pb.y - 0.5, -this.ui.H + 7.4), pt.y + 0.6); v.hud.setVisible(v.e.alive && !this.dilemmaOn && !v.perf?.active); // (hidden while it performs a blow: the side-on shot needs the body clear)
     }
     for (const [, fv] of this.fieldViews) fv.update(dt, t);
     for (const f of this.fires) {
@@ -734,7 +734,7 @@ export class BattleScene {
 
   dispose() {
     this.input.remove(this.handler); this.engine.remove(this); this.prepT?.dispose(); this.rift?.dispose(); this.tut?.dispose(); for (const b of this.barks || []) b.note.dispose(); this.camera.fov = this.baseFov;
-    this.ui.scene.remove(this.ui.root); this.heatUI?.dispose(); this.heatUI = null; this.rail?.dispose(); this.rail = null; this.reck?.dispose(); this.reck = null; this.halo?.dispose(); this.halo = null; this.plaque?.dispose(); this.plaque = null; this.marks?.dispose(); this.marks = null; this.hudB.dispose(); this.tooltip.dispose(); this.preview.dispose(); hud.clear(); for (const [, v] of this.hand.views) this.ui.scene.remove(v.group);
+    this.ui.scene.remove(this.ui.root); this.drawPile?.dispose?.(); this.discardPile?.dispose?.(); this.heatUI?.dispose(); this.heatUI = null; this.rail?.dispose(); this.rail = null; this.reck?.dispose(); this.reck = null; this.halo?.dispose(); this.halo = null; this.plaque?.dispose(); this.plaque = null; this.marks?.dispose(); this.marks = null; this.hudB.dispose(); this.tooltip.dispose(); this.preview.dispose(); hud.clear(); for (const [, v] of this.hand.views) this.ui.scene.remove(v.group);
     this.numbers.clear(); this.battle = null;
   }
 }
