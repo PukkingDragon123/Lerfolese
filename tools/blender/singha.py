@@ -21,17 +21,23 @@ m = lambda p, s: Vector((p.x * s, p.y, p.z))
 TAIL = K.catmull([V(0, 0.78, 1.02), V(0, 1.02, 0.94), V(0, 1.22, 1.05), V(0, 1.3, 1.3), V(0, 1.22, 1.5)], 5)
 
 # ---------------------------------------------------------------- the body
-def barrel(t):  # pelvis (t=0) to the chest (t=1): a deep chest, a tucked waist
-    w = 0.24 + 0.02 * math.sin(t * math.pi) + 0.1 * t ** 2; h = 0.25 + 0.14 * t ** 1.5 - 0.06 * math.sin(t * math.pi * 1.2)
+BK = [(0.0, 0.22, 0.22), (0.3, 0.18, 0.17), (0.65, 0.27, 0.3), (1.0, 0.31, 0.35)]  # (t, width, depth): croup, the tucked waist, ribs, chest
+def barrel(t):  # pelvis (t=0) to the chest (t=1)
+    for (t0, w0, h0), (t1, w1, h1) in zip(BK, BK[1:]):
+        if t <= t1: k = (t - t0) / (t1 - t0); k = k * k * (3 - 2 * k); w, h = w0 + (w1 - w0) * k, h0 + (h1 - h0) * k; break
     return (w, h, 0, -0.06 * t ** 2 + 0.03 * math.sin(t * math.pi))
 parts = [K.loft('barrel', [J['pelvis'] + V(0, 0.12, 0), J['spine1'], J['spine2'], J['spine3'], J['spine3'] + V(0, -0.14, 0.02)], barrel, sides=12, n=14, up=(1, 0, 0)),
-         K.ellipsoid('chest', (0, -0.5, 0.96), (0.33, 0.3, 0.36)), K.ellipsoid('brisket', (0, -0.66, 0.88), (0.22, 0.16, 0.24)), K.ellipsoid('loin', (0, 0.4, 1.02), (0.26, 0.3, 0.24)),
+         # a lion's mass: the deep keeled ribcage slung low between the shoulders, the waist tucked up under the loin, the
+         # croup over muscular haunches, the shoulder blades standing above the back, and a heavy mane over neck and chest
+         K.ellipsoid('ribs', (0, -0.36, 0.95), (0.3, 0.44, 0.34)), K.ellipsoid('brisket', (0, -0.66, 0.88), (0.22, 0.16, 0.24)), K.ellipsoid('loin', (0, 0.24, 1.07), (0.2, 0.24, 0.17)),
+         K.ellipsoid('croup', (0, 0.58, 1.05), (0.22, 0.18, 0.19)), K.ellipsoid('manevol', (0, -0.68, 1.33), (0.31, 0.27, 0.33)), K.ellipsoid('ruff', (0, -0.76, 1.08), (0.25, 0.17, 0.24)),
          K.loft('neck', [J['spine3'], J['neck1'], J['neck2'], J['head'] + V(0, 0.1, -0.04)], lambda t: (0.25 - 0.06 * t, 0.26 - 0.05 * t), sides=10, n=8, up=(1, 0, 0))]
 def leg(s, L):
-    o = [K.ellipsoid('shoulder', m(J['farm'], s) + V(0.02 * s, 0.04, 0.06), (0.13, 0.2, 0.22)), HU.limb('farm', m(J['farm'], s), m(J['fore'], s), 0.16, 0.11, 0.035, 0.3),
-         HU.limb('fore', m(J['fore'], s), m(J['fpaw'], s), 0.105, 0.085, 0.015, 0.2), K.ellipsoid('fpaw', m(J['fpaw'], s) + V(0, -0.07, -0.06), (0.105, 0.13, 0.07)),
-         K.ellipsoid('haunch', m(J['thigh'], s) + V(0.0, -0.02, -0.06), (0.17, 0.27, 0.3)), HU.limb('thigh', m(J['thigh'], s), m(J['shin'], s), 0.18, 0.12, 0.03, 0.3),
-         HU.limb('shin', m(J['shin'], s), m(J['hock'], s), 0.11, 0.075, 0.015, 0.3), HU.limb('hock', m(J['hock'], s), m(J['htoe'], s) + V(0, 0.06, 0.02), 0.075, 0.07, 0.0, 0.3),
+    o = [K.ellipsoid('shoulder', m(J['farm'], s) + V(0.02 * s, 0.04, 0.06), (0.14, 0.21, 0.23)), K.ellipsoid('scapula', (0.12 * s, -0.42, 1.18), (0.09, 0.19, 0.1)),
+         HU.limb('farm', m(J['farm'], s), m(J['fore'], s), 0.17, 0.12, 0.04, 0.3, back=0.5),
+         HU.limb('fore', m(J['fore'], s), m(J['fpaw'], s), 0.11, 0.088, 0.015, 0.2), K.ellipsoid('fpaw', m(J['fpaw'], s) + V(0, -0.07, -0.06), (0.11, 0.135, 0.072)),
+         K.ellipsoid('haunch', m(J['thigh'], s) + V(0.0, 0.0, -0.05), (0.19, 0.3, 0.32)), HU.limb('thigh', m(J['thigh'], s), m(J['shin'], s), 0.19, 0.12, 0.035, 0.3),
+         HU.limb('shin', m(J['shin'], s), m(J['hock'], s), 0.12, 0.075, 0.025, 0.25, back=0.7), HU.limb('hock', m(J['hock'], s), m(J['htoe'], s) + V(0, 0.06, 0.02), 0.075, 0.07, 0.0, 0.3),
          K.ellipsoid('hpaw', m(J['htoe'], s) + V(0, -0.02, 0.02), (0.1, 0.12, 0.065))]
     return o
 parts += HU.mirror(leg)
@@ -92,6 +98,7 @@ K.paint_weights(mesh, 'jaw', lambda co: 1.0 if ((co - (H + V(0, -0.18, -0.17))).
 # ---------------------------------------------------------------- the paint
 FUR = PA.ramp('#2a1406', '#4a2a0c', '#704210', '#985e1a', '#bc7e2a', '#d8a044', '#ecc470', '#f8e4a8')
 PALE = PA.ramp('#3a2a14', '#6a5230', '#9a8058', '#c4ac80', '#e2d0a6', '#f6ecd0')
+MANE = PA.ramp('#1e0e04', '#3a1e08', '#5c320c', '#844c14', '#a8681e', '#c88a32', '#e0ae54')
 PAW = PA.ramp('#100808', '#24140e', '#3a2416', '#523420')
 IRIS = PA.ramp('#1a1004', '#3e2a06', '#6e4a0a', '#a8780e', '#dcb020', '#fff070')
 
@@ -111,6 +118,10 @@ def paint_singha(pt):
     ST.fur(pt, b & (z < 0.07), PAW, size=0.02)
     belly = b & (pt.N[:, 2] < -0.35) & (z > 0.5) & (z < 1.1)
     ST.fur(pt, belly | (b & (np.linalg.norm(P - (Hn + [0, -0.22, -0.1]), axis=1) < 0.13)), PALE, size=0.02)
+    # the mane: long dark-rooted locks over the neck, shoulders and chest (the face and muzzle stay short-furred)
+    nd, _ = HU.dist_seg(P, H + V(0, 0.08, 0.02), J['spine3'] + V(0, 0.05, 0.05))
+    mane = b & (nd < 0.36 + (PA.vnoise(P * 14, 4.0) - 0.5) * 0.08) & (np.linalg.norm(P - (Hn + [0, -0.2, -0.02]), axis=1) > 0.2) & (z > 0.82)
+    ST.fur(pt, mane, MANE, size=0.05)
     ST.fur(pt, b, FUR, size=0.028)
 
 PA.texture(mesh, NAME, 512, paint_singha, ao_dist=0.25)

@@ -70,6 +70,7 @@ class Game {
     this.run = debugRunAt(newRun(Number(q.get('seed')) || 1234), piece); attachRun(this.run);
     if (q.get('finale')) { const { playFinale } = await import('./scenes/chesscine.js'); await playFinale(this, this.run); return this.toMenu(); }
     if (q.get('beat')) { const { playActBeat } = await import('./scenes/chesscine.js'); await playActBeat(this, this.run); return; }
+    if (q.get('intro')) { const { playActIntro } = await import('./scenes/chesscine.js'); await playActIntro(this, this.run); return this.toMap(true, 'galaxy'); } // ?chess=trook&intro=1: Act II's arrival
     if (q.get('map')) return this.toMap(true, 'galaxy'); // the act's diorama, its boss node a great chessman
     const node = Object.values(this.run.map.nodes).find((n) => (piece === 'queen' ? n.fixed : n.type === 'guardian'));
     return this.enterNode(node.id);
@@ -160,7 +161,9 @@ class Game {
     const r0 = this.run; let cine = null; try { cine = await import('./scenes/chesscine.js'); } catch (e) { console.warn('chess cinematics', e); }
     if (AREAS[r0.area]?.next) {
       try { await cine?.playActBeat(this, r0); } catch (e) { console.warn('act beat', e); }
-      nextAct(r0); this.saveRun(); return this.toMap(true, 'galaxy');
+      nextAct(r0); this.saveRun();
+      try { await cine?.playActIntro(this, r0); } catch (e) { console.warn('act intro', e); } // (Act II: the Rook on the Thai board, the forest's edge)
+      return this.toMap(true, 'galaxy');
     }
     try { await cine?.playFinale(this, r0); } catch (e) { console.warn('finale', e); }
     return this.gameWon();

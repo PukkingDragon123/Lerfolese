@@ -118,10 +118,19 @@ export function roofTile(seed = 7) { // terracotta barrel tiles: prism-banded co
 }
 
 // ---------------------------------------------------------------- bark (32x64: wraps round the trunk and along it)
-const BARK = { olive: GR.stone, oak: ['#140e14', '#2a1e1e', '#46342c', '#66503e', '#8a7056', '#b0967a'], pine: ['#1c0a10', '#481a16', '#7a3222', '#a8502e', '#d07a46', '#f0aa70'], fir: ['#120c12', '#2c1c1a', '#4a3226', '#6a4a34', '#8c6a4a', '#b08e68'], cypress: ['#160c10', '#34201a', '#563824', '#7c5432', '#a07446', '#c49a66'], wood: GR.walnut };
+const BARK = { olive: GR.stone, oak: ['#140e14', '#2a1e1e', '#46342c', '#66503e', '#8a7056', '#b0967a'], pine: ['#1c0a10', '#481a16', '#7a3222', '#a8502e', '#d07a46', '#f0aa70'], fir: ['#120c12', '#2c1c1a', '#4a3226', '#6a4a34', '#8c6a4a', '#b08e68'], cypress: ['#160c10', '#34201a', '#563824', '#7c5432', '#a07446', '#c49a66'], wood: GR.walnut,
+  ficus: ['#1a181e', '#2e2c32', '#46444a', '#5e5c5e', '#787672', '#96928a'], frangi: ['#1c1a1a', '#343230', '#4c4a44', '#66645a', '#828070', '#a29e88'],
+  bamboo: ['#1a1e0e', '#34401a', '#566a24', '#7a8e2e', '#a0aa3c', '#c8c862'], palm: ['#141214', '#262224', '#3a3434', '#524a46', '#6c625a', '#8a7e72'] };
 export function barkTile(kind = 'oak', seed = 1) {
   const R = BARK[kind] || BARK.oak; const S = new Buf(32, 64, 0, { wrap: true }); const r = mulberry32(seed * 7 + kind.length);
-  if (kind === 'pine') { // puzzle plates split by dark fissures
+  if (kind === 'bamboo') { // culm: glossy green-gold, vertical sheen streaks, dark node rings with a pale sheath scar
+    base(S, R, [2, 3], { cell: 8, seed }); for (let x = 0; x < 32; x++) for (let y = 0; y < 64; y++) { if (x % 8 === 2) S.px(x, y, R, 4); if (x % 8 === 3 && (y * 7 + x) % 5) S.px(x, y, R, 5); if (x % 8 === 6) S.px(x, y, R, 1); }
+    for (const ny of [0, 31]) for (let x = 0; x < 32; x++) { S.px(x, ny, R, 0); S.px(x, ny + 1, R, 1); S.px(x, ny - 1, R, 4); if ((x * 5) % 7 < 2) S.px(x, ny + 2, TR.dry, 3); }
+  } else if (kind === 'ficus' || kind === 'frangi' || kind === 'palm') { // smooth barks: soft plates, lenticels / leaf-scar rings, lichen
+    base(S, R, [2, 3, 3, 4], { cell: 12, seed }); for (let y = 0; y < 64; y++) if (kind === 'palm' ? y % 9 === 0 : r() < 0.12) for (let x = 0; x < 32; x++) if (kind === 'palm' || r() < 0.5) S.px(x, y, R, kind === 'palm' ? 1 : 2);
+    for (let i = 0; i < 26; i++) { const cx = r() * 32, cy = r() * 64; S.px(cx, cy, R, 1); S.px(cx + 1, cy, R, 4); }
+    for (let i = 0; i < 9; i++) { const cx = r() * 32, cy = r() * 64; S.px(cx, cy, GR.moss, 3); S.px(cx + 1, cy, GR.moss, 4); S.px(cx, cy + 1, GR.moss, 2); }
+  } else if (kind === 'pine') { // puzzle plates split by dark fissures
     base(S, R, [0, 1], { cell: 8, seed }); let y = 0; while (y < 64) { const h = 7 + Math.floor(r() * 6); let x = Math.floor(r() * 6); while (x < 32) { const w = 5 + Math.floor(r() * 5); S.el(() => S.facet([[x + 1, y + 1], [x + w - 1, y + 1 + (r() - 0.5)], [x + w - 1, y + h - 1], [x + 1, y + h - 1]], R, { k: 1.3, table: 1.6, sh: r() < 0.3 ? -1 : 0 })); x += w + 1; } y += h + 1; }
   } else { // vertical ridges: lit left edge, shaded body, dark fissures, horizontal checks, lichen
     let x = 0; while (x < 32) { const w = 3 + Math.floor(r() * 4); const ph = r() * 6; for (let yy = 0; yy < 64; yy++) { const sw = Math.round(Math.sin(yy * 0.2 + ph) * 0.8); for (let k = 0; k < w; k++) S.px(x + k + sw, yy, R, k === 0 ? 4 : k === w - 1 ? 2 : 3); S.px(x + w + sw, yy, R, 0); } x += w + 1; }

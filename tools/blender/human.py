@@ -53,3 +53,15 @@ def dist_seg(P, a, b):
     import numpy as np
     a = np.array(tuple(a)); b = np.array(tuple(b)); ab = b - a; t = np.clip(((P - a) @ ab) / max(1e-9, ab @ ab), 0, 1)
     return np.linalg.norm(P - (a + t[:, None] * ab), axis=1), t
+
+
+def bird_leg(hip, kn, an, to, k=1.0, sides=8):
+    """a raptor's leg for the Himmapan bird-folk (garuda, kinnaree): a heavy feathered thigh whose plumage hangs over
+    the knee like trousers, a muscled drumstick, a knuckled ankle and a slim tarsus to the toes (k scales thickness)"""
+    hip, kn, an, to = Vector(hip), Vector(kn), Vector(an), Vector(to)
+    fwd = Vector((0, -1, 0))
+    return [limb('thigh', hip, kn, 0.13 * k, 0.085 * k, 0.03 * k, 0.35, sides=sides + 1),
+            K.ellipsoid('trouser', kn.lerp(an, 0.12) + Vector((0, 0.025, 0.0)), (0.095 * k, 0.1 * k, 0.15 * k)),
+            limb('shin', kn, an, 0.068 * k, 0.04 * k, 0.014 * k, 0.3, sides=sides, back=0.6),
+            K.ellipsoid('ankle', an + fwd * 0.004, (0.042 * k, 0.04 * k, 0.04 * k)),
+            limb('tarsus', an, to + Vector((0, 0.07, 0.025)), 0.036 * k, 0.03 * k, 0.0, 0.5, sides=sides - 1, flat=0.85)]

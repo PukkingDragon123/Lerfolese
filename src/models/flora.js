@@ -194,6 +194,63 @@ const TREE = {
     return { wood: W.geo(), leaves: F.geo(), leaf: 'cypress', bark: 'cypress' };
   },
   laurel(r, lod) { return { ...TREE.oak(r, lod, 'laurel'), leaf: 'laurel' }; },
+  // ---- the Himmapan (Act II)
+  banyan(r, lod, { leaf = 'ficus', roots = 1, H = 1 } = {}) { // the strangler fig: a trunk braided from many stems, buttresses, vast level limbs letting down curtains of aerial roots, some thickened into pillars
+    const W = new Acc(), F = new Acc(); const sd = lod ? 5 : 8; const tips = [];
+    const nS = lod ? 3 : 5; for (let i = 0; i < nS; i++) { const a = (i / nS) * 6.28 + r() * 0.5; const o = V(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42); grow(W, r, o, V(-o.x * 0.35, 1, -o.z * 0.35), 3.0 * H + r() * 0.6, 0.36, 0.24, 6, { bend: 0.1, sides: sd, gnarl: 0.35, flare: 1.1 }); }
+    const tr = grow(W, r, V(), V(0, 1, 0), 3.2 * H, 0.62, 0.42, 6, { bend: 0.05, sides: sd, gnarl: 0.3, flare: 1.4 });
+    const nL = 6 + Math.floor(r() * 2);
+    for (let i = 0; i < nL; i++) {
+      const a = at(tr, 0.62 + (i / nL) * 0.38); const az = (i / nL) * 6.28 * 1.618 + r() * 0.4; const L = grow(W, r, a.p, V(Math.cos(az), 0.32 + r() * 0.2, Math.sin(az)), 3.6 + r() * 2.2, a.r * 0.6, 0.08, 6, { bend: 0.12, up: -0.012, sides: sd - 2, gnarl: 0.12 });
+      for (let k = 0; k < 3; k++) { const b = at(L, 0.3 + k * 0.25 + r() * 0.08); const tw = grow(W, r, b.p, spread(b.d, 0.6 + r() * 0.4, r).add(V(0, 0.35, 0)).normalize(), 1.0 + r() * 0.9, b.r * 0.6, 0.025, 3, { bend: 0.25, up: 0.08, sides: 4 }); tips.push(tw.pts.at(-1)); }
+      tips.push(L.pts.at(-1));
+      if (!lod) for (let k = 0; k < Math.round((3 + r() * 3) * roots); k++) { const q = at(L, 0.18 + r() * 0.8); const pillar = r() < 0.22; const len = Math.max(0.6, pillar ? q.p.y + 0.05 : q.p.y * (0.35 + r() * 0.55)); const rr = pillar ? 0.07 + r() * 0.08 : 0.018 + r() * 0.025; const rt = grow(W, r, q.p, V((r() - 0.5) * 0.06, -1, (r() - 0.5) * 0.06), len, rr, pillar ? rr * 1.35 : rr * 0.5, pillar ? 4 : 3, { bend: 0.03, sides: pillar ? 5 : 4, flare: pillar ? 0.5 : 0 }); void rt; }
+    }
+    const cc = tips.reduce((s, p) => s.add(p), V()).multiplyScalar(1 / tips.length); cc.y -= 0.9;
+    for (const t of tips) clump(F, t.clone().add(V(0, 0.25, 0)), V(1.5, 0.85, 1.5).multiplyScalar(0.85 + r() * 0.3), lod ? 13 : 30, lod ? 2.0 : 1.35, cc, r, { lit: 0.5 });
+    return { wood: W.geo(), leaves: F.geo(), leaf, bark: 'ficus' };
+  },
+  bodhi(r, lod) { // the sacred fig: a tall grey bole, ascending limbs, an open rounded crown of trembling heart leaves
+    const W = new Acc(), F = new Acc(); const sd = lod ? 5 : 8; const tips = [];
+    const tr = grow(W, r, V(), V((r() - 0.5) * 0.15, 1, (r() - 0.5) * 0.15), 3.6 + r() * 0.8, 0.46, 0.3, 6, { bend: 0.06, sides: sd, gnarl: 0.22, flare: 0.9 });
+    const nL = 5 + Math.floor(r() * 2);
+    for (let i = 0; i < nL; i++) {
+      const a = at(tr, 0.55 + (i / nL) * 0.45); const L = grow(W, r, a.p, spread(V(0, 1, 0), 0.6 + r() * 0.35, r, (i / nL) * 6.28 * 1.618), 2.6 + r() * 1.3, a.r * 0.62, 0.06, 5, { bend: 0.16, up: 0.04, sides: sd - 3 });
+      for (let k = 0; k < 3; k++) { const b = at(L, 0.4 + k * 0.22); const tw = grow(W, r, b.p, spread(b.d, 0.6 + r() * 0.4, r), 1.0 + r() * 0.7, b.r * 0.62, 0.025, 3, { bend: 0.25, up: 0.05, sides: 4 }); tips.push(tw.pts.at(-1)); }
+      tips.push(L.pts.at(-1));
+    }
+    const cc = tips.reduce((s, p) => s.add(p), V()).multiplyScalar(1 / tips.length); cc.y -= 0.4;
+    for (const t of tips) clump(F, t, V(1.2, 1.0, 1.2).multiplyScalar(0.85 + r() * 0.3), lod ? 12 : 26, lod ? 2.0 : 1.45, cc, r, { lit: 0.6 });
+    return { wood: W.geo(), leaves: F.geo(), leaf: 'bodhi', bark: 'ficus' };
+  },
+  frangipani(r, lod) { // the temple tree: a short grey trunk forking again and again into thick blunt candelabra arms, each ending in a rosette of leaves and blossom
+    const W = new Acc(), F = new Acc(); const sd = lod ? 5 : 7; const tips = [];
+    const tr = grow(W, r, V(), V((r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3), 1.1 + r() * 0.4, 0.2, 0.16, 3, { bend: 0.1, sides: sd, gnarl: 0.15, flare: 0.5 });
+    const fork = (p, d, rr, depth) => { const n = 2 + (r() < 0.4 ? 1 : 0); for (let i = 0; i < n; i++) { const dd = spread(d, 0.45 + r() * 0.3, r, (i / n) * 6.28 + r()).add(V(0, 0.25, 0)).normalize(); const b = grow(W, r, p, dd, 0.75 + r() * 0.4, rr, rr * 0.82, 3, { bend: 0.14, up: 0.06, sides: Math.max(4, sd - 2) }); const e = b.pts.at(-1); if (depth > 0) fork(e, dd, rr * 0.8, depth - 1); else tips.push(e); } };
+    fork(tr.pts.at(-1), V(0, 1, 0), 0.14, lod ? 1 : 2);
+    const cc = tips.reduce((s, p) => s.add(p), V()).multiplyScalar(1 / tips.length); cc.y -= 0.3;
+    for (const t of tips) clump(F, t.clone().add(V(0, 0.18, 0)), V(0.55, 0.38, 0.55), lod ? 5 : 9, lod ? 1.3 : 1.05, cc, r, { lit: 0.55, flat: true });
+    return { wood: W.geo(), leaves: F.geo(), leaf: 'frangi', bark: 'frangi' };
+  },
+  bamboo(r, lod) { // a clump of tall culms leaning out from one rootstock, arching at the top under feathery sprays
+    const W = new Acc(), F = new Acc(); const n = lod ? 9 : 16;
+    for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 0.55; const o = V(Math.cos(a) * d, 0, Math.sin(a) * d); const lean = V(o.x * 0.5 + (r() - 0.5) * 0.25, 1, o.z * 0.5 + (r() - 0.5) * 0.25).normalize(); const H = 6 + r() * 3.5;
+      const pts = [o.clone()]; const rads = [0.07]; let p = o.clone(); const dd = lean.clone(); for (let k = 1; k <= 7; k++) { dd.add(V(lean.x * 0.08 * k, -0.02 * k * k * 0.12, lean.z * 0.08 * k)).normalize(); p = p.clone().addScaledVector(dd, H / 7); pts.push(p); rads.push(0.07 - 0.05 * (k / 7)); }
+      tube(W, pts, rads, lod ? 4 : 5, { uRep: 1, vRep: 0.5, seed: r() * 9 });
+      for (let k = 3; k <= 7; k++) { const q = pts[k]; clump(F, q.clone().add(V(dd.x * 0.6, 0.1, dd.z * 0.6)), V(0.6, 0.45, 0.6).multiplyScalar(0.7 + k * 0.06), lod ? 3 : 6, lod ? 1.3 : 1.0, o.clone().setY(q.y - 1), r, { lit: 0.4, droop: 0.2 }); } }
+    return { wood: W.geo(), leaves: F.geo(), leaf: 'bamboo', bark: 'bamboo' };
+  },
+  palm(r, lod) { // the sugar palm of the rice fields: a tall straight ringed trunk, a ball of stiff fans
+    const W = new Acc(), F = new Acc(); const H = 9 + r() * 4;
+    const tr = grow(W, r, V(), V((r() - 0.5) * 0.08, 1, (r() - 0.5) * 0.08), H, 0.3, 0.24, 6, { bend: 0.02, sides: lod ? 5 : 7, flare: 0.3 });
+    const top = tr.pts.at(-1); const n = lod ? 14 : 26; const col = new THREE.Color(); const q = new THREE.Quaternion();
+    for (let i = 0; i < n; i++) { const az = r() * 6.28, el = -0.5 + r() * 1.35; const dir = V(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)); const c = top.clone().addScaledVector(dir, 1.1);
+      const ax = V().crossVectors(dir, V(0, 1, 0)).normalize(); if (ax.lengthSq() < 0.1) ax.set(1, 0, 0); const ay = V().crossVectors(ax, dir).normalize().multiplyScalar(-1); q.setFromAxisAngle(dir, (r() - 0.5) * 0.6); ax.applyQuaternion(q); ay.applyQuaternion(q);
+      const s = 1.15; const ao = 0.62 + 0.38 * (dir.y * 0.5 + 0.5); col.setRGB(ao, ao, ao); const nl = dir.clone().add(V(0, 0.3, 0)).normalize(); const b0 = F.count;
+      const c0 = top.clone().addScaledVector(dir, 0.25); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) F.vert(c0.clone().addScaledVector(ax, (u * 2 - 1) * s).addScaledVector(dir, v * 2 * s * 0.95).addScaledVector(ay, v * v * 0.35), nl, u, v, col, 0.6); F.quad(b0, b0 + 1, b0 + 2, b0 + 3); void c; }
+    return { wood: W.geo(), leaves: F.geo(), leaf: 'palm', bark: 'palm' };
+  },
+
   apple(r, lod) { return { ...TREE.olive(r, lod, { trunk: 1.45, leaf: 'apple', card: 0.8 }), bark: 'oak' }; },
   golden(r, lod) { return TREE.olive(r, lod, { trunk: 1.3, leaf: 'golden', card: 0.85 }); },
 };

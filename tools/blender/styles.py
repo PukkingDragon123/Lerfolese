@@ -29,7 +29,7 @@ def gold_leaf(pt, sel, sheet=0.034, wear=0.6, under=LACQ_RED, R=GOLD, rough=0.32
     worn highs, grime in the hollows, a few hot sparkle texels"""
     P, N = pt.P, pt.N; u, v, ax = triplanar(P, N, 1.0 / sheet)
     sid = _h3(np.floor(u), np.floor(v), ax.astype(float), 3.0); seam = edge_lines(u, v, 0.07)
-    L = pt.base_L(k_ao=0.7) + pt.wear * 0.32 + (sid - 0.5) * 0.12 - seam * 0.07 + (vnoise(P * 60.0, 1.0) - 0.5) * 0.1
+    L = pt.base_L(k_ao=0.7) + pt.wear * 0.32 + (sid - 0.5) * 0.12 - seam * 0.07 + (vnoise(P * 18.0, 1.0) - 0.5) * 0.06
     n2 = fbm(P * 14.0, 2, 5.0); worn = (pt.wear * wear > 0.35) & (n2 > 0.6)
     dirt = (pt.grime > 0.45) & (n2 < 0.62)
     pt.put(sel & dirt, GRIME, 0.4 + n2 - pt.grime * 0.6, rough=0.9)
@@ -100,7 +100,8 @@ def skin(pt, sel, R, age=0.7, pores=True):
     """demon hide: muscle light, low mottling, creased wrinkles in the hollows, warts and old scars"""
     P = pt.P; m = fbm(P * 5.0, 3, 1.0) - 0.5; L = pt.base_L(k_ao=0.85) + m * 0.16 * age + pt.wear * 0.12
     wr = np.sin(P[:, 2] * 140 + vnoise(P * np.array([14, 14, 4]), 2.0) * 7 + P[:, 0] * 30) > 0.84; L -= wr * np.clip((1 - pt.ao) * 3 + 0.2, 0, 1) * 0.16 * age
-    if pores: L -= (_h3(np.floor(P[:, 0] / 0.006), np.floor(P[:, 1] / 0.006), np.floor(P[:, 2] / 0.006), 4.0) > 0.93) * 0.08
+    if pores:  # pores in small clusters (3-4 texel freckles), not single-texel salt
+        f1, f2, hh, cu, cv = cells2(*triplanar(P, pt.N, 1 / 0.018)[:2], 1.0, 4.0); L -= ((f1 < 0.18) & (hh > 0.7)) * 0.07
     f1, f2, h, cu, cv = cells2(*triplanar(P, pt.N, 1 / 0.22)[:2], 1.0, 9.0); scar = (np.abs(f2 - f1) < 0.03) & (h > 0.7); L += scar * 0.12 * age
     return pt.put(sel, R, L, rough=0.7)
 
@@ -130,7 +131,7 @@ def scales(pt, sel, s, arc, R, rim=GOLD, h=0.034, w=0.04, belly=None, belly_R=No
 def feathers(pt, sel, fu, fv, R, tip=None, shaft=None, barb=34.0):
     """a feather card: the rachis down its middle, barbs raking out at an angle, a darker tip band, ragged vanes"""
     x = fu; y = fv; side = np.sign(x); bar = np.sin((y * 0.6 + np.abs(x) * 1.0) * barb) > 0.35
-    L = pt.base_L(k_ao=0.5) + 0.05 + bar * 0.08 - np.abs(x) * 0.3 + (vnoise(pt.P * 70, 6.0) - 0.5) * 0.1
+    L = pt.base_L(k_ao=0.5) + 0.05 + bar * 0.08 - np.abs(x) * 0.3 + (vnoise(pt.P * 22, 6.0) - 0.5) * 0.06
     rag = (np.abs(x) > 0.3) & (vnoise(pt.P * 40, 2.0) > 0.7); L -= rag * 0.15
     if shaft is not None: pt.put(sel & (np.abs(x) < 0.04), shaft, L + 0.12, rough=0.5)
     if tip is not None: pt.put(sel & (y > 0.78), tip, L, rough=0.6)
@@ -146,11 +147,32 @@ def plumage(pt, sel, R, tip=None, size=0.03):
 
 
 def fur(pt, sel, R, size=0.026, stretch=2.4):
-    """clumped fur: strands flowing down, dark partings between clumps, lit tips"""
-    P = pt.P; Y = P[:, 2] / (size * stretch); u, v, ax = triplanar(P, pt.N, 1.0 / size); f1, f2, h, cu, cv = cells2(u, Y if True else v, 1.0, 3.0)
-    dy = Y - cv; L = pt.base_L(k_ao=0.75) - dy * 0.25 + (h - 0.5) * 0.14 + (vnoise(P * np.array([160, 160, 40]), 1.0) - 0.5) * 0.14
-    L -= ((f2 - f1) < 0.08) * 0.2
-    return pt.put(sel, R, L, rough=0.9)
+    """clumped fur drawn like a pixel artist would: locks that flow down the body, each lit along its upper edge and
+    shaded into a dark parting at its tip, a few lighter guard hairs; tone changes in clusters, never texel salt"""
+    P = pt.P; u, v, ax = triplanar(P, pt.N, 1.0 / size); Y = P[:, 2] / (size * stretch)
+    f1, f2, h, cu, cv = cells2(u, Y, 0.9, 3.0)
+    dy = np.clip((Y - cv) * 0.9 + 0.5, 0, 1)  # 0 at the lock's root (top), 1 at its tip (bottom)
+    # the form is carried by the light and broad painted patches; the locks only whisper (no scale / pine-cone read)
+    L = pt.base_L(k_ao=0.85) + (0.5 - dy) * 0.13 + (h - 0.5) * 0.07 + (fbm(P * 2.5, 2, 1.0) - 0.5) * 0.22
+    part = (f2 - f1) < 0.055
+    strand = ((u - cu) * 3.0 + h * 5.0) % 1.0 < 0.16
+    L = L - part * 0.13 - strand * 0.06 - (dy > 0.88) * 0.05
+    guard = (np.abs(u - cu) < 0.06) & (dy < 0.5) & (h > 0.65)
+    pt.put(sel & guard & ~part, R, L + 0.12, rough=0.85, dither=0.4)
+    return pt.put(sel, R, L, rough=0.9, dither=0.5)
+
+
+def scutes(pt, sel, s, arc, R, rim=None, h=0.03, front=None):
+    """a bird's shank: broad transverse plates (scutella) stacked down the front, small reticulate scales behind; s is
+    the length along the leg, arc the signed distance round it (0 = the front)"""
+    fr = np.abs(arc) < (0.6 if front is None else front)
+    row = np.floor(s / h); fv = s / h - row
+    L = pt.base_L(k_ao=0.8) + (1 - fv) * 0.22 - (fv > 0.85) * 0.22 + (_h3(row, 0.0, 0.0, 9.0) - 0.5) * 0.08 - np.abs(arc) * 0.15
+    if rim is not None: pt.put(sel & fr & (fv < 0.12), rim, L + 0.12, rough=0.4, metal=0.5)
+    pt.put(sel & fr, R, L, rough=0.45, dither=0.5)
+    f1, f2, hh, cu, cv = cells2(arc / (h * 0.45), s / (h * 0.45), 0.8, 12.0)
+    Lb = pt.base_L(k_ao=0.8) + (0.5 - f1) * 0.3 - ((f2 - f1) < 0.12) * 0.25
+    return pt.put(sel, R, Lb, rough=0.55, dither=0.5)
 
 
 def eye(pt, sel, c, fwd, iris, pupil_r=0.32, iris_r=0.72, sclera=None, slit=False, glow=0.0):
@@ -169,3 +191,12 @@ def eye(pt, sel, c, fwd, iris, pupil_r=0.32, iris_r=0.72, sclera=None, slit=Fals
 
 def mouth(pt, sel):
     return pt.put(sel, ramp('#1a0408', '#3a0a10', '#62141a', '#8a2228', '#b04040'), pt.base_L(k_ao=1.0), rough=0.3)
+
+
+def shank(pt, sel, an, to, R, rim=None, h=0.02, r=0.034):
+    """paint a bird's tarsus from ankle an to toes to with scutes: (s, arc) measured round the bone, 0 = the front"""
+    P = pt.P; a = np.array(tuple(an)); b = np.array(tuple(to)); ab = b - a; L = np.linalg.norm(ab); ax = ab / max(L, 1e-9)
+    t = (P - a) @ ax; q = P - a - t[:, None] * ax
+    fwd = np.array([0.0, -1.0, 0.0]); fwd = fwd - ax * (fwd @ ax); fwd /= np.linalg.norm(fwd); side = np.cross(ax, fwd)
+    ang = np.arctan2(q @ side, q @ fwd)
+    return scutes(pt, sel, t, ang * r, R, rim=rim, h=h, front=1.1 * r)

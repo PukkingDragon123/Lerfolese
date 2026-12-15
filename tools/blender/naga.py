@@ -13,21 +13,24 @@ A = K.args(); K.reset()
 PART = {'body': 0, 'gold': 1, 'eye': 2, 'fang': 3, 'mosaic': 4}
 
 # ---------------------------------------------------------------- the body's centre line: coil, rise, neck, head
-c0 = V(0.04, 0.3, 0); coil = []
 def sstep(a, b, x): x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
-for i in range(40):  # 1.75 turns: the tail half rests on top of the front half, the tip flicks up
-    t = i / 39; ph = -math.pi / 2 - 3.5 * math.pi * (1 - t); r = 0.34 + 0.2 * t + 0.05 * math.sin(t * 9)
-    z = 0.15 + 0.25 * (1 - sstep(0.36, 0.62, t)) + 0.22 * (1 - sstep(0.0, 0.07, t))
-    coil.append(c0 + V(math.cos(ph) * r, math.sin(ph) * r, z))
-rise = [coil[-1], V(0.03, -0.52, 0.32), V(0.0, -0.58, 0.72), V(0.0, -0.47, 1.18), V(0.0, -0.33, 1.58), V(0.0, -0.37, 1.92), V(0.0, -0.5, 2.14), V(0.0, -0.62, 2.22)]
-spine = K.catmull(coil + rise[1:], 90)
-# radius along the body (tail tip thin, coil thick, the rising chest a little flattened front-to-back)
+# the resting body: an S laid on the ground behind the rearing chest (no donut ring): the tail tip flicks up at the back,
+# the body sweeps out to the left, back across to the right and round under the chest, thickening all the way
+S_PTS = [V(0.6, 1.62, 0), V(0.82, 1.24, 0), V(0.62, 0.8, 0), V(0.08, 0.6, 0), V(-0.46, 0.36, 0), V(-0.62, -0.02, 0), V(-0.4, -0.32, 0), V(0.0, -0.42, 0)]
+rise = [None, V(0.03, -0.52, 0.32), V(0.0, -0.58, 0.72), V(0.0, -0.47, 1.18), V(0.0, -0.33, 1.58), V(0.0, -0.37, 1.92), V(0.0, -0.5, 2.14), V(0.0, -0.62, 2.22)]
+# radius along the body (tail tip thin, the ground body thick, the rising chest a little flattened front-to-back)
 def body_r(t):
-    if t < 0.06: return 0.022 + t / 0.06 * 0.05
-    if t < 0.5: return 0.072 + (t - 0.06) / 0.44 * 0.098
+    if t < 0.06: return 0.02 + t / 0.06 * 0.045
+    if t < 0.5: return 0.065 + (t - 0.06) / 0.44 * 0.105
     if t < 0.85: return 0.17 + 0.012 * math.sin((t - 0.5) * 9)
-    return 0.17 - (t - 0.85) / 0.15 * 0.06
-body = K.loft('body', spine, lambda t: (body_r(t) * (1.0 if t > 0.55 else 0.86) * (1 + 0.85 * sstep(0.84, 0.95, t)), body_r(t) * (1 - 0.2 * sstep(0.84, 0.95, t))), sides=12, up=(0, 0, 1))
+    return 0.17 - 0.075 * sstep(0.88, 1.0, t)  # the rising chest narrows into the neck
+# the rise is t 0.85..1 (the ground S takes the first 40 control points): the hood spreads only behind the heads
+HOOD = lambda t: 1 + 0.75 * sstep(0.915, 0.955, t) * (1 - 0.55 * sstep(0.975, 1.0, t))
+coil = K.catmull(S_PTS, 40); NCP = len(coil) + len(rise) - 2  # the loft reads body_r at the spline parameter: control index / (count - 1)
+FLAT = lambda t: 0.86 + 0.14 * sstep(0.5, 0.8, t)  # the resting body is a little flattened on its belly
+coil = [Vector((p.x, p.y, body_r(i / NCP) * FLAT(i / NCP) + 0.012 + 0.08 * (1 - sstep(0.0, 0.06, i / NCP)))) for i, p in enumerate(coil)]
+rise[0] = coil[-1]; spine = K.catmull(coil + rise[1:], 90)
+body = K.loft('body', spine, lambda t: (body_r(t) * FLAT(t) * HOOD(t), body_r(t) * (1 - 0.25 * sstep(0.9, 0.95, t))), sides=12, up=(0, 0, 1))
 
 # ---------------------------------------------------------------- heads: the main one and four smaller in the fan
 def head(c, fwd, s, side=0.0, name='h'):

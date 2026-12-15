@@ -34,9 +34,7 @@ parts += HU.mirror(lambda s, L: [K.ellipsoid('pec', (0.1 * s, -0.09, 1.72), (0.1
                                  K.ellipsoid('lat', (0.17 * s, 0.05, 1.65), (0.07, 0.08, 0.14)),
                                  HU.limb('uarm', m(J['sh'], s), m(J['el'], s), 0.075, 0.055, 0.02, 0.4, sides=9), HU.limb('farm', m(J['el'], s), m(J['wr'], s), 0.06, 0.04, 0.012, 0.3, sides=8),
                                  K.ellipsoid('palm', m(J['wr'], s) + V(0.015 * s, -0.05, -0.05), (0.035, 0.05, 0.055), rot=(0.7, 0, 0)),
-                                 HU.limb('thigh', m(J['hip'], s), m(J['kn'], s), 0.11, 0.07, 0.025, 0.3, sides=9),
-                                 HU.limb('shin', m(J['kn'], s), m(J['an'], s), 0.05, 0.032, 0.008, 0.3, sides=7),
-                                 HU.limb('tarsus', m(J['an'], s), m(J['to'], s) + V(0, 0.07, 0.025), 0.032, 0.026, 0.0, 0.5, sides=6)])
+                                 *HU.bird_leg(m(J['hip'], s), m(J['kn'], s), m(J['an'], s), m(J['to'], s), k=1.0)])
 # the eagle head: a round crown of the skull, a heavy brow ridge, the cheeks swept back
 parts += [K.ellipsoid('skull', H + V(0, 0.03, 0.09), (0.11, 0.13, 0.12)), K.ellipsoid('brow', H + V(0, -0.07, 0.1), (0.1, 0.06, 0.045)),
           K.ellipsoid('cheek', H + V(0, -0.04, 0.03), (0.1, 0.08, 0.08)),
@@ -141,7 +139,13 @@ def paint_garuda(pt):
         ec = Hn + np.array([0.062 * s, -0.085, 0.085]); pt.put(head & (np.linalg.norm(P - ec, axis=1) < 0.045), PA.ramp('#0a0404', '#200a06', '#3a120a'), pt.base_L(k_ao=0.5), rough=0.6)
     ST.plumage(pt, head, RED, tip=PA.ramp('#c88a30', '#f0c060'), size=0.022)
     # scaly gold shanks and toes, feathered kilt and thighs, red skin above
-    ST.scales(pt, b & (z < 0.7), np.zeros(pt.n), np.zeros(pt.n), SCALE, h=0.018, w=0.022) if False else ST.skin(pt, b & (z < 0.7), SCALE, age=0.8)
+    # the legs: gold scutella down the front of each tarsus, a knuckled ankle, reticulate scaly skin up the drumstick
+    # to where the thigh feathers hang over it in a ragged hem
+    hem = 0.5 + (PA.vnoise(P * 26, 3.0) - 0.5) * 0.08 + 0.03 * np.sin(np.arctan2(P[:, 1], np.abs(P[:, 0]) - 0.18) * 7)
+    for s in (1, -1):
+        an, to = m(J['an'], s), m(J['to'], s) + V(0, 0.07, 0.025)
+        ST.shank(pt, b & (z < an.z + 0.02) & (P[:, 0] * s > 0), an, to, SCALE, rim=PA.ramp('#6a4a14', '#c09030', '#f0d068'), h=0.022, r=0.036)
+    ST.skin(pt, b & (z < hem), SCALE, age=0.8)
     ST.plumage(pt, b & (z < 1.2), RED, tip=TIP, size=0.034)
     ST.skin(pt, b, SKIN, age=0.4)
 

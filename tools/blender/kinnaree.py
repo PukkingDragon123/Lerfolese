@@ -31,8 +31,7 @@ parts = [K.loft('torso', [V(0, 0.04, 1.06), V(0, 0.02, 1.22), V(0, 0.0, 1.4), V(
 parts += HU.mirror(lambda s, L: [K.ellipsoid('bust', (0.06 * s, -0.07, 1.43), (0.06, 0.045, 0.05)), K.ellipsoid('shoulder', m(J['sh'], s), (0.06, 0.06, 0.06)),
                                  HU.limb('uarm', m(J['sh'], s), m(J['el'], s), 0.05, 0.04, 0.008, 0.4, sides=8), HU.limb('farm', m(J['el'], s), m(J['wr'], s), 0.042, 0.03, 0.006, 0.3, sides=8),
                                  K.ellipsoid('palm', m(J['wr'], s) + V(0.015 * s, -0.04, -0.04), (0.025, 0.05, 0.045), rot=(0.9, 0, 0)),
-                                 HU.limb('shin', m(J['kn'], s), m(J['an'], s), 0.035, 0.022, 0.006, 0.3, sides=7), HU.limb('tarsus', m(J['an'], s), m(J['to'], s) + V(0, 0.06, 0.02), 0.022, 0.018, 0.0, 0.5, sides=6),
-                                 HU.limb('thigh', m(J['hip'], s), m(J['kn'], s), 0.055, 0.035, 0.008, 0.3, sides=8)])
+                                 *HU.bird_leg(m(J['hip'], s), m(J['kn'], s), m(J['an'], s), m(J['to'], s) + V(0, -0.01, -0.005), k=0.74)])
 H = J['head']
 parts += [K.ellipsoid('skull', H + V(0, 0.02, 0.06), (0.085, 0.1, 0.1)), K.ellipsoid('face', H + V(0, -0.05, 0.02), (0.075, 0.06, 0.095)),
           K.ellipsoid('nose', H + V(0, -0.1, 0.025), (0.01, 0.014, 0.022)), K.ellipsoid('chin', H + V(0, -0.08, -0.06), (0.04, 0.035, 0.03)),
@@ -115,7 +114,12 @@ def paint_kinnaree(pt):
     pt.put(b & (z > Hn[2] + 0.04) & (P[:, 1] > Hn[1] - 0.04), PA.ramp('#06060a', '#100e16', '#1e1a26', '#2e2a3a'), pt.base_L(k_ao=0.6) + (np.sin(P[:, 2] * 300) > 0.6) * 0.15, rough=0.4)
     ST.brocade(pt, b & (z > 1.27) & (z < 1.5) & (np.abs(P[:, 0]) < 0.2) & (P[:, 1] < 0.12), PA.ramp('#2a0608', '#4e0c12', '#7a1820', '#a42a2c', '#c84a3a'), cell=0.03, stripe_axis=2, stripes=[(1.27, 1.29), (1.48, 1.5)])
     # the swan below the waist (and the legs: scaly bird skin)
-    ST.skin(pt, b & (z < 0.66), PA.ramp('#2a1a0a', '#4e3214', '#7a5420', '#a87a30', '#cfa048'), age=0.6)
+    LEG = PA.ramp('#2a1a0a', '#4e3214', '#7a5420', '#a87a30', '#cfa048')
+    hem = 0.44 + (PA.vnoise(P * 26, 3.0) - 0.5) * 0.07
+    for s in (1, -1):  # scutella down each tarsus, reticulate scales up the drumstick to the ragged hem of white thigh down
+        an, to = m(J['an'], s), m(J['to'], s) + V(0, 0.06, 0.02)
+        ST.shank(pt, b & (z < an.z + 0.02) & (P[:, 0] * s > 0), an, to, LEG, rim=PA.ramp('#6a4a14', '#c09030', '#f0d068'), h=0.018, r=0.026)
+    ST.skin(pt, b & (z < hem), LEG, age=0.6)
     ST.plumage(pt, b & (z < 1.1), WHITE, tip=PA.ramp('#a4a8b6', '#d6dae2'), size=0.03)
     ST.skin(pt, b, SKIN, age=0.25, pores=False)
 

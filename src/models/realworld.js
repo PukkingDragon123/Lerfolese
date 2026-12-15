@@ -32,6 +32,8 @@ const LOOKS = {
   labyrinth: { turb: 4, ray: 1.5, mie: 0.0032, g: 0.75, haze: '#c8d2ec', fog: [36, 175], cloud: '#ffffff', shade: '#90709a', grass: 0.5 },
   marsh: { turb: 6, ray: 1.3, mie: 0.005, g: 0.75, haze: '#bcd8e2', fog: [28, 155], cloud: '#f8fcff', shade: '#7c8a98', grass: 0.03 },
   guardian: { turb: 6, ray: 2.0, mie: 0.004, g: 0.78, haze: '#bcc4e8', fog: [36, 175], cloud: '#f8f8ff', shade: '#6a4a6a', grass: 0.35 },
+  himmapan: { turb: 4.4, ray: 2.0, mie: 0.004, g: 0.77, haze: '#c0dcea', fog: [38, 175], cloud: '#ffffff', shade: '#8a9cb0', grass: 0.05 }, // Act II: clear tropical daylight
+  himmapancourt: { turb: 4.4, ray: 2.0, mie: 0.004, g: 0.77, haze: '#c2d8ec', fog: [38, 175], cloud: '#ffffff', shade: '#8a94b4', grass: 0.12 },
 };
 export const SUN_SKY = new V3(Math.sin(0.3), 0.088, -Math.cos(0.3)).normalize(); // visible sun, upper right of the battle view
 const SUN_KEY = new V3(-0.55, 0.62, 0.42).normalize(); // key light kept from the front-left so faces read
@@ -173,15 +175,15 @@ function dragonflies(n, area, hY) {
 
 // ---------------------------------------------------------------- battle / event / travel stage
 const GRASS = { meadow: 'meadow', garden: 'lush', gully: 'meadow', labyrinth: 'dry', marsh: 'marsh', guardian: 'dusk' };
-const FIELD = { meadow: '#6a9a3a', garden: '#5a9a3e', gully: '#5e8a3a', labyrinth: '#a49656', marsh: '#5a7a46', guardian: '#8a7c4a' };
+const FIELD = { meadow: '#6a9a3a', garden: '#5a9a3e', gully: '#5e8a3a', labyrinth: '#a49656', marsh: '#5a7a46', guardian: '#8a7c4a', himmapan: '#5e9640', himmapancourt: '#6a9440' };
 const FLOWER_SIZE = { poppy: [0.42, 0.62], daisy: [0.28, 0.42], cornflower: [0.4, 0.56], lavender: [0.55, 0.8], narcissus: [0.34, 0.46], clover: [0.18, 0.26], buttercup: [0.26, 0.4] };
-const WILD = { meadow: ['poppy', 'daisy', 'buttercup', 'cornflower', 'lavender', 'clover'], garden: ['daisy', 'buttercup', 'poppy', 'lavender', 'narcissus'], gully: ['daisy', 'buttercup', 'cornflower', 'clover'], labyrinth: ['lavender', 'cornflower', 'poppy'], marsh: ['buttercup', 'daisy', 'clover'], guardian: ['lavender', 'poppy', 'buttercup'] };
+const WILD = { meadow: ['poppy', 'daisy', 'buttercup', 'cornflower', 'lavender', 'clover'], garden: ['daisy', 'buttercup', 'poppy', 'lavender', 'narcissus'], gully: ['daisy', 'buttercup', 'cornflower', 'clover'], labyrinth: ['lavender', 'cornflower', 'poppy'], marsh: ['buttercup', 'daisy', 'clover'], guardian: ['lavender', 'poppy', 'buttercup'], himmapan: ['buttercup', 'clover', 'daisy'], himmapancourt: ['clover', 'buttercup'] };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const ARENA_C = [0.3, 0.8], ARENA_R = [9.2, 3.0];
 const arenaD = (x, z) => Math.hypot((x - ARENA_C[0]) / ARENA_R[0], (z - ARENA_C[1]) / ARENA_R[1]);
 
 /** opts.event: an event id from game/data/events.js -> its set-piece is staged around the curiosity */
-const WOODS = { meadow: ['oak', 'olive', 'cypress', 'pine'], garden: ['olive', 'oak', 'cypress', 'laurel'], gully: ['pine', 'olive', 'cypress', 'fir'], labyrinth: ['cypress', 'olive', 'pine', 'oak'], marsh: ['oak', 'cypress', 'fir', 'oak'], guardian: ['pine', 'cypress', 'fir', 'olive'] };
+const WOODS = { meadow: ['oak', 'olive', 'cypress', 'pine'], garden: ['olive', 'oak', 'cypress', 'laurel'], gully: ['pine', 'olive', 'cypress', 'fir'], labyrinth: ['cypress', 'olive', 'pine', 'oak'], marsh: ['oak', 'cypress', 'fir', 'oak'], guardian: ['pine', 'cypress', 'fir', 'olive'], himmapan: ['bodhi', 'palm', 'banyan', 'bamboo'], himmapancourt: ['bodhi', 'palm', 'banyan', 'bamboo'] };
 const IMP_CACHE = new Map();
 function outerWoods(renderer, theme, hAt, roadPts, seed) {
   const kinds = WOODS[theme] || WOODS.meadow; const key = kinds.join(','); let IM = IMP_CACHE.get(key);
@@ -200,7 +202,7 @@ export async function realStage(theme = 'meadow', seed = 1, renderer, { arenaCle
   T.WIND.ptrK.value = 0; T.WIND.amp.value = 1;
   const hName = HDRI[theme] || 'golden_cape_hill';
   void hName; const hdr = null; /* (lighting, 2026-12) the sunset HDRIs tinted everything gold: the stages take a clear-daylight sky env instead */ const rep = (t, n) => { const c = t.clone(); c.repeat.set(n, n); c.needsUpdate = true; return c; };
-  const GTILE = { meadow: 'grass', garden: 'lush', gully: 'grass', labyrinth: 'dry', marsh: 'marsh', guardian: 'dusk' };
+  const GTILE = { meadow: 'grass', garden: 'lush', gully: 'grass', labyrinth: 'dry', marsh: 'marsh', guardian: 'dusk', himmapan: 'lush', himmapancourt: 'lush' };
   const groundMat = { map: rep(groundTex(GTILE[theme] || 'grass'), 88) }, dirtMat = { map: rep(soilTex(), 88) }, gravelMat = { map: rep(gravelTex(), 88) }, arenaMat = new THREE.MeshToonMaterial({ map: rep(earthTex(theme === 'marsh' ? 0.2 : 0.45), 11), gradientMap: T.gradientMap([0.55, 0.8, 1.0]) });
   // painted anime sky, cel cumulus, hazy ridges, the sun's serene face, a clear sky-white backlight from it
   const sunDirW = SUN_SKY.clone(); const skyKey = T.SKY[theme] ? theme : 'meadow';
@@ -261,7 +263,7 @@ export async function realStage(theme = 'meadow', seed = 1, renderer, { arenaCle
       const j = Math.sin(it.x * 12.9898 + it.z * 78.233) * 0.5; c.setRGB(1, 1, 1).offsetHSL(j * 0.02, 0, j * 0.04).multiplyScalar(Math.max(0.62, k) * (it.dry ? 1.04 : 1)); it.tint = c.clone(); }
     g.add(plantField(plants, { wind: T.WIND, tick: T.tickWind, push: { value: F.GRASS_PUSH }, onScene: F.updatePushers, cam: CAM, tint: PLANT_TINT[theme] || PLANT_TINT.meadow, ground: { map: groundMat.map, rep: 88 / 220, tint: '#ffffff' }, hue: 0.42, rootH: 0.34 })); } // lit by the scene, the same hue as the soil it grows from
   const rockTops = ctx.rocks.map(([x, z, s]) => new V3(x, hAt(x, z) + 0.4 * s, z));
-  const animals = (cr) => { if (!cr) return; if (theme !== 'marsh') { cr.spawnGrazers?.(4, ctx.pasture || { x: [-15, -9.5], z: [-6.5, -3.8] }, ['sheep', 'sheep', 'goat']); cr.spawnGrazers?.(4, { x: [-24, -15], z: [9, 17] }); } cr.spawnLizards?.(3, rockTops); cr.spawnButterflies?.(2, new V3(-13, 0.8, 11), 7); };
+  const animals = (cr) => { if (!cr) return; if (theme !== 'marsh' && !theme.startsWith('himmapan')) { cr.spawnGrazers?.(4, ctx.pasture || { x: [-15, -9.5], z: [-6.5, -3.8] }, ['sheep', 'sheep', 'goat']); cr.spawnGrazers?.(4, { x: [-24, -15], z: [9, 17] }); } cr.spawnLizards?.(3, rockTops); cr.spawnButterflies?.(2, new V3(-13, 0.8, 11), 7); };
   return { group: g, theme, trees, env: hdr?.envMap ?? T.gradientEnv(renderer, 'stage:day:' + theme, { top: '#4a7ed8', hor: '#dce8f4', gnd: theme === 'marsh' ? '#4e6a5a' : '#66784e' }), background: null, sunDir: SUN_KEY.clone(), sunPos, road, fog: new THREE.Fog(L.haze, L.fog[0], L.fog[1]), animals, hAt, waters };
 }
 
@@ -314,12 +316,13 @@ function makeCtx({ g, theme, seed, rnd, hAt, jobs, trees, waters, hills, skyKey 
 
 // pixel-art grass: layered tufts near the action and along the road, sparser and taller towards the hills, short and
 // clover-dotted at the arena rim; the sprite family follows the tuft height and the field's dryness
-const PLANT_TINT = { meadow: '#fff4e2', garden: '#fff2e8', gully: '#fff2dc', labyrinth: '#ffeedc', marsh: '#eef2e6', guardian: '#ffe6d6' };
+const GRASS_H = { himmapan: 0.6, himmapancourt: 0.48 }; // (Act II: a shorter, cropped temple-ground turf so the pond and the ruins read over it)
+const PLANT_TINT = { meadow: '#fff4e2', garden: '#fff2e8', gully: '#fff2dc', labyrinth: '#ffeedc', marsh: '#eef2e6', guardian: '#ffe6d6', himmapan: '#e4ecd6', himmapancourt: '#ece8d6' };
 const FLOWER_SPRITE = { daisy: 'chamomile', poppy: 'poppy', cornflower: 'cornflower', lavender: 'lavender', clover: 'clover', buttercup: 'buttercup', narcissus: 'narcissus', thistle: 'thistle' };
 function grassField(ctx, theme, L) {
   const r = mulberry32(ctx.seed * 3 + 1); const nP = makeNoise(ctx.seed + 77); const items = []; const hAt = ctx.hAt; const MAX = 7600; const dry = L.grass;
   const add = (x, z, hk = 1) => { if (!ctx.grassOk(x, z)) return; const ad = arenaD(x, z); const rim = ad < 1.45; const patch = nP.fbm(x * 0.12, z * 0.12, 3); if (r() > 0.3 + patch * 1.1) return;
-    const fore = z > 3 ? 0.8 : 1; const h = (rim ? 0.3 : (0.5 + r() * 0.5) * (0.75 + patch * 0.5)) * hk; const isDry = r() < dry * (0.4 + patch); const k = r();
+    const fore = z > 3 ? 0.8 : 1; const h = (rim ? 0.3 : (0.5 + r() * 0.5) * (0.75 + patch * 0.5)) * hk * (GRASS_H[theme] ?? 1); const isDry = r() < dry * (0.4 + patch); const k = r();
     const kind = rim ? (k < 0.62 ? 'short' : k < 0.8 ? 'wide' : 'clover') : isDry ? (k < 0.3 ? 'seed' : 'dry') : h > 0.72 ? (k < 0.45 ? 'tall' : k < 0.7 ? 'wispy' : k < 0.88 ? 'wide' : 'seed') : h > 0.5 ? (k < 0.45 ? 'wide' : k < 0.75 ? 'tall' : k < 0.92 ? 'wispy' : 'fern') : (k < 0.55 ? 'short' : k < 0.85 ? 'wide' : 'clover');
     items.push({ kind, x, y: hAt(x, z) - 0.02, z, s: (0.82 + r() * 0.3) * fore * (rim ? 0.9 : 1), v: r(), dry: isDry }); };
   for (let gz = -24; gz < 7 && items.length < MAX * 0.72; gz += 0.42) for (let gx = -24; gx < 24; gx += 0.42) { const x = gx + (r() - 0.5) * 0.42, z = gz + (r() - 0.5) * 0.42; const far = z < -12 ? (z < -18 ? 0.35 : 0.6) : 1; if (r() > far) continue; add(x, z, z < -14 ? 1.3 : 1); }

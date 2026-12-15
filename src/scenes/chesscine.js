@@ -263,6 +263,72 @@ export async function playActBeat(game, run, piece = null) {
   await D.done; window.__storyBand = false; fstop();
 }
 
+// ================================================================ AN ACT'S ARRIVAL: the Rook is set on a Thai board; Isaac at the forest's edge
+// (main.js areaComplete, after the Pawn's beat and nextAct; debug ?chess=trook&intro=1). Hold to skip skips both shots.
+const INTRO = {
+  himmapan: { piece: 'trook', theme: 'himmapan',
+    board: ['Beyond the rim of the world the board grows old, and its squares remember other games.', 'There the Grandmaster set down his Rook, and the stone beneath it woke in lacquer and in gold.'],
+    god: 'In the Himmapan my squares have teeth, little pawn. Walk softly between them.',
+    walk: ['He stepped past the last tree any map has drawn, into a forest that breathes.', 'Lotus slept on the still water; the fallen towers wore their gold like moss.', 'And past the pool, behind the temple gate, a giant of stone opened his eyes.'] },
+};
+/** Thai lacquer-and-gold squares (lai rod nam): a gilt double rule, an eight-petalled lotus rosette in a ring of pearls,
+ * kranok flames curling from the corners, a dust of gold leaf; red lacquer for the light squares, black for the dark */
+const lacquerMat = (light) => K.uvMat('cboard-thai-' + (light ? 'l' : 'd'), 192, 192, (u, v, o) => {
+  const x = u - 0.5, y = v - 0.5, r = Math.hypot(x, y), a = Math.atan2(y, x), e = Math.max(Math.abs(x), Math.abs(y));
+  const n = K.vnoise(u * 6, v * 6, light ? 2.1 : 5.3), fine = K.vnoise(u * 41, v * 41, light ? 1.7 : 4.4);
+  let C = light ? hex('#8a1c14') : hex('#160f16'), L = 0.5 + (n - 0.5) * 0.14 - e * 0.12 + (light ? 0 : 0.03), gilt = false;
+  if ((e > 0.44 && e < 0.47) || (e > 0.396 && e < 0.406)) gilt = true; // the rules
+  const pr = 0.085 + 0.125 * Math.pow(Math.abs(Math.cos(a * 4)), 0.6); // the petal envelope
+  if (r < 0.048) gilt = true; else if (Math.abs(r - pr) < 0.013 && r < 0.215) gilt = true; else if (r < pr && Math.abs(Math.sin(a * 4)) < 0.05) gilt = true;
+  else if (r < pr) { C = light ? hex('#a42a1c') : hex('#2c1c20'); L += (pr - r) * 0.8; }
+  if (Math.abs(r - 0.25) < 0.012 && Math.cos(a * 16) > 0.25) gilt = true; // the pearls
+  const qx = 0.5 - Math.abs(x) - 0.1, qy = 0.5 - Math.abs(y) - 0.1, cr = Math.hypot(qx, qy), ca = Math.atan2(qy, qx); // the corner flames
+  if (cr < 0.075 && cr > 0.012 && ((ca + 7 + cr * 58) % (Math.PI / 1.5)) < 0.62) gilt = true;
+  if (fine > 0.93 && e < 0.39 && r > 0.27 && cr > 0.08) gilt = true; // gold-leaf dust
+  if (gilt) { C = fine > 0.62 ? hex('#f0d07a') : fine < 0.3 ? hex('#a8742a') : hex('#d8a23c'); L = 0.55 + (n - 0.5) * 0.22; o.me = 0.85; o.ro = 0.32; } else { o.me = 0; o.ro = 0.24; }
+  K.tone(C, K.band(L), o.col);
+});
+/** the lacquer veneer over the board: each square flips over in a wave spreading from `from` (k(t) per square) */
+function thaiVeneer(B, from) {
+  const out = []; const m4 = new THREE.Matrix4(), p = V(), q = new THREE.Quaternion(), sc = V(); const fx = V(1, 0, 0);
+  B.tiles.forEach((im, li) => { const light = li === 0; const ve = new THREE.InstancedMesh(im.geometry, lacquerMat(light), im.count); ve.receiveShadow = true; ve.castShadow = true; ve.frustumCulled = false;
+    const base = []; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); m4.decompose(p, q, sc); base.push({ p: p.clone(), q: q.clone(), d: Math.hypot(p.x - from.x, p.z - from.z) }); ve.setMatrixAt(i, m4.compose(p, q, V(0, 0, 0))); }
+    B.board.add(ve); out.push({ ve, base }); });
+  return (t0, t) => { for (const { ve, base } of out) { base.forEach((b, i) => { const k = ease.out(span(t, t0 + b.d * 0.24, t0 + b.d * 0.24 + 0.5)); const s = k <= 0 ? 0 : 1.004;
+    p.copy(b.p).setY(b.p.y + 0.006 + Math.sin(k * Math.PI) * 0.4); q.setFromAxisAngle(fx, (1 - k) * Math.PI).premultiply(b.q); ve.setMatrixAt(i, m4.compose(p, q, sc.set(s, s, s))); }); ve.instanceMatrix.needsUpdate = true; } };
+}
+/** the arrival in an act's land (Act II, the Himmapan): the Rook set down on a Thai board, then Sir Isaac at the forest's edge */
+export async function playActIntro(game, run) {
+  const I = INTRO[run?.area]; if (!I) return; let skipped = false;
+  await ensureThai(['yak_rook']).catch(() => null);
+  let S; await game.swap(async () => { S = new ChessCineScene(game); game.scene = S; S.build(I.piece, run, 'before'); }, { style: 'galaxy' });
+  const B = S.B, E = S.engine; const D = (S.D = new Director(E, S.input)); window.__storyBand = true; const tmp = V(), pos = V(), look = V();
+  const to = squareXZ(STORY[I.piece].from), boss = B.boss, flip = thaiVeneer(B, to); const bossH = 1.1;
+  const T = { hand: 2.0, land: 3.5, free: 3.8, gone: 4.7, wave: 3.55, end: 9.2 };
+  D.at(0.3, () => { fnarrate(I.board[0], { font: 'head', wait: false }); audio.play('transition_whoosh', { vol: 0.5 }); audio.play('gravity_hum', { vol: 0.35 }); });
+  D.at(T.hand - 0.3, () => { audio.play('whoosh_heavy', { vol: 0.5 }); fsay('grandmaster', I.god, { anchor: () => B.godHead(tmp).lerp(to, 0.62).add(V(0, 2.4, 0)), wait: false, font: 'head' }); });
+  D.at(T.land, () => { B.burst(to); audio.play('stone_grind', { vol: 0.5 }); });
+  for (let k = 0; k < 6; k++) D.at(T.wave + 0.3 + k * 0.55, () => audio.play(k % 2 ? 'magic_sparkle' : 'card_flip', { vol: 0.35 }));
+  D.at(5.0, () => fnarrate(I.board[1], { font: 'head', wait: false })); D.at(T.end - 1.6, () => B.bossApi?.act?.('attack'));
+  D.at(T.end - 0.35, () => { E.flash(0.8, 0xf4f6ff, 0.6); audio.play('implosion', { vol: 0.4 }); });
+  D.hold(T.end - 0.5, () => true, 1);
+  let finished = false; const finish = () => { if (!finished) { finished = true; D.end(); } }; D.onSkip = () => { skipped = true; fstop(); finish(); };
+  D.frame = (t, dt) => {
+    B.update(dt, t); flip(T.wave, t);
+    const u = ease.io(span(t, T.hand, T.land)); boss.position.copy(to).setY((1 - u) * 6.5); boss.rotation.y = Math.PI + (1 - u) * 0.6; // the Rook comes down out of the dark in the god's hand
+    const hv = t > T.hand - 0.8 && t < T.gone + 0.6; B.hand.visible = hv;
+    if (hv) { const top = boss.position.clone().add(V(0, bossH, 0)); const outK = ease.in(span(t, T.free, T.gone)); top.y += outK * 6; top.z -= outK * 2; const gk = t < T.free ? 1 : 1 - span(t, T.free, T.free + 0.3); B.handAt(top, gk, Math.sin(t * 0.7) * 0.06); }
+    if (t < T.land + 0.4) { const k = ease.smooth(span(t, 0, T.land + 0.4)); pos.set(1.8 - k * 3.6, 5.6 - k * 1.6, 10.5 - k * 2.5); B.godHead(look).lerp(to, 0.35 + k * 0.4); B.rig.snap(pos, look, 44 - k * 4); }
+    else { const k = ease.smooth(span(t, T.land + 0.4, T.end)); pos.set(to.x + 2.6 + k * 4.5, 1.25 + k * 1.6, to.z + 2.4 + k * 5.2); look.set(to.x + 0.6 + k * 2.8, 0.45 + k * 0.2, to.z + 0.3 + k * 2.6); B.rig.follow(pos, look, 38, dt, 2.4, 4); }
+    B.rig.apply(); if (t >= T.end) finish();
+  };
+  await D.done; window.__storyBand = false; fstop(); if (skipped) return;
+  // the forest's edge: Sir Isaac walks in out of the trees; the narrator speaks over the pond and the ruined towers
+  try { const { TravelScene } = await import('./travel.js'); let walk;
+    await game.swap(async () => { const tr = new TravelScene(game); game.scene = tr; walk = tr.play(null, { theme: I.theme, seed: 61, lines: I.walk, float: true, dur: 10.8, gap: 3.4 }); await tr.ready; });
+    await walk; } catch (e) { console.warn('act intro walk', e); }
+}
+
 /** the finale: the King resigns (his piece tips over), the board falls into the stars, the white pawn is promoted */
 export async function playFinale(game, run) {
   let S; await game.swap(async () => { S = new ChessCineScene(game); game.scene = S; S.build('king', run, 'before'); }, { style: 'galaxy' });

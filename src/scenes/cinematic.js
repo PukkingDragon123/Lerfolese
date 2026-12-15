@@ -10,7 +10,7 @@ import { Strip, Paper } from '../ui3d/objects.js';
 import { Surf, RAMP, pxTex, frontMat, sideMat, slab, wood, rivet, mesh, uiRig, wrapText, PX, PXP } from '../ui3d/craft.js';
 import { audio } from '../core/audio.js';
 import { narrate, stopAll as stopLines, voiceOnly } from '../story/dialogue.js';
-import { fstop } from '../story/floattext.js';
+import { fstop, fnarrate } from '../story/floattext.js';
 import { hud } from '../ui3d/hud.js';
 
 // the storyteller reads each chapter card aloud (the card itself is drawn by hud.js)
@@ -405,12 +405,12 @@ export function eventIntro(E, { title, text, onReveal = () => {} } = {}) {
 
 // ================================================================ TRAVEL SHOT
 // a stretch of the road between map nodes: crane, then a tracking walk; ends while he is still walking (<= 5 s).
-export function travelShot(T, { lines = [], dur = 4.6 } = {}) {
+export function travelShot(T, { lines = [], dur = 4.6, float = false, gap = 2.0 } = {}) {
   const D = new Director(T.engine, T.input); const cam = T.camera, prof = T.prof, rig = new CamRig(cam);
   const road = roadPath(T.stage, { from: 6.5 }); const pts = road.getSpacedPoints(8); pts.push(V(-1.2, 0, 1.25), V(2.6, 0, 1.0));
   const walk = new Walker(prof, new THREE.CatmullRomCurve3(pts, false, 'centripetal'), { t0: 0.05, speed: 2.0, glide: true });
   const start = walk.path.getPointAt(0), A = frameAt(start, walk.path.getTangentAt(0.02)); const TA = 1.9; const sky = skyPoint(T.stage, start);
-  lines.forEach((l, i) => D.at(0.3 + i * 2.0, () => D.say(l)));
+  lines.forEach((l, i) => D.at(0.3 + i * gap, () => (float ? fnarrate(l, { font: 'head', wait: false }) : D.say(l)))); // (float: crisp Alagard lines in the air, as the chess cinematics)
   D.at(dur - 0.5, () => { D.narr.clear(); D.bars?.hide(); });
   D.at(dur, () => { walk.gait.dispose(); D.end(); });
   D.onSkip = () => { D.at(D.t + 0.15, () => { walk.gait.dispose(); D.end(); }); D.bars?.hide(); };

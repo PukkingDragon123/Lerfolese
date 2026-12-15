@@ -52,7 +52,13 @@ body = K.flesh(parts, NAME, voxel=0.014, smooth=3, smooth_k=0.5, tris=9000)
 hard = []
 G, CL = PART['gold'], PART['cloth']
 for s, L in ((1, 'L'), (-1, 'R')):
-    hard.append(K.ellipsoid('eye', (0.075 * s, -0.19, 2.645), (0.05, 0.045, 0.045), part=PART['eye'], bone='head'))
+    hard.append(K.ellipsoid('eye', (0.075 * s, -0.195, 2.645), (0.056, 0.05, 0.05), part=PART['eye'], bone='head'))  # bulging, staring
+    # the khon mask's fury: gilt flame brows knotted over the eyes and sweeping up and out, a gilt rim round each eye
+    hard.append(K.plate('brow', K.kranok_outline(0.2, 0.075, 0.07 * s, 2, 8), 0.014, part=G, bone='head',
+                        place=K.placer(V(0.03 * s, -0.232, 2.69), V(0, -0.35, 1), V(1 * s, 0.22, 0.5), bend=0.0, bow=0.3)))
+    hard.append(HU.ring('lid', V(0.075 * s, -0.215, 2.645), V(0.25 * s, -1, 0.05), 0.052, 0.014, 0.01, sides=12, part=G, bone='head'))
+    for k in range(3):  # the upper teeth, square and bared, in the grin between the tusks
+        hard.append(K.ellipsoid('tooth', (0.02 * s + 0.026 * k * s, -0.268 + 0.012 * k, 2.487), (0.012, 0.008, 0.016), seg=4, rings=2, part=PART['fang'], bone='head'))
     hard.append(K.loft('tusk', [V(0.1 * s, -0.2, 2.44), V(0.13 * s, -0.25, 2.53), V(0.15 * s, -0.25, 2.62)], lambda t: (0.03 * (1 - t) + 0.004, 0.026 * (1 - t) + 0.004), sides=6, n=6, part=PART['fang'], bone='jaw'))
     # flame epaulettes, arm bands, bracelets, anklets
     hard.append(K.plate('epaulette', K.kranok_outline(0.42, 0.2, 0.14 * s, 2, 10), 0.02, part=G, bone='uarm' + L,

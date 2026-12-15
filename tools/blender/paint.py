@@ -158,7 +158,7 @@ class Painter:
         self.wear = np.clip(self.C * 6.0, 0, 1)  # convex edges
         self.grime = np.clip((0.82 - self.ao) * 2.2, 0, 1)  # occluded hollows
 
-    def put(self, sel, R, L, rough=0.85, metal=0.0, em=None, dither=1.0):
+    def put(self, sel, R, L, rough=0.85, metal=0.0, em=None, dither=0.7):
         """write ramp R at lightness L (0..1) with Bayer dither into the selected texels"""
         sel = sel & ~self.done
         if not sel.any(): return sel

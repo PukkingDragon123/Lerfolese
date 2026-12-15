@@ -62,7 +62,7 @@ export const toonM = (o = {}, sat = 1.15) => T.toon({ roughness: 0.8, ...o }, { 
 // ---------------------------------------------------------------- the diorama
 export class Diorama {
   constructor({ map, seed = 1 }) {
-    this.map = map; this.seed = seed; const rnd = (this.rnd = mulberry32((seed % 100000) + 71)); const n = (this.n = makeNoise((seed % 997) + 13));
+    this.map = map; this.seed = seed; this.thai = map?.area === 'himmapan'; /* (Act II: the Himmapan board: lotus water, rice paddies, temple ruins, jungle) */ const rnd = (this.rnd = mulberry32((seed % 100000) + 71)); const n = (this.n = makeNoise((seed % 997) + 13));
     const D = DIO; this.NX = Math.round((D.X1 - D.X0) / D.ST) + 1; this.NZ = Math.round((D.ZN - D.ZF) / D.ST) + 1;
     this.group = new THREE.Group(); this.group.name = 'diorama'; this.updaters = [];
     // node layout
@@ -186,7 +186,7 @@ export class Diorama {
     // pixel dirt paths with ruts and pebbles, sandy banks, trampled clearings, wildflower speckles, crop furrows
     const P = D.PPU, CW = W * P, CH = L * P; const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const g = cv.getContext('2d'); const img = g.createImageData(CW, CH);
     const mk = document.createElement('canvas'); mk.width = CW; mk.height = CH; const mg = mk.getContext('2d'); const mimg = mg.createImageData(CW, CH);
-    const R = (a) => a.map(rgb); const GR = R(['#3c4a26', '#545e2c', '#6e7832', '#8a8e3a', '#aaa446', '#ccc068']), DRY = R(['#7a7432', '#988a3c', '#b6a24a', '#d0b862']) /* warm golden-olive lawn (user) */, DIRT = R(['#4e3626', '#6c4c32', '#8c6840', '#a8834e', '#c09c62', '#d6b67a']);
+    const R = (a) => a.map(rgb); const GR = R(this.thai ? ['#30462a', '#3e5630', '#506a36', '#647e3e', '#7c9248', '#98a85a'] : ['#3c4a26', '#545e2c', '#6e7832', '#8a8e3a', '#aaa446', '#ccc068']), DRY = R(this.thai ? ['#5a6a2e', '#728036', '#8e9640', '#a8a84c'] : ['#7a7432', '#988a3c', '#b6a24a', '#d0b862']) /* warm golden-olive lawn (user); Act II a deeper monsoon green */, DIRT = R(['#4e3626', '#6c4c32', '#8c6840', '#a8834e', '#c09c62', '#d6b67a']);
     const SAND = R(['#a08a5a', '#c2a872', '#dcc48c', '#ecdaa6']), MUD = R(['#3c4a3a', '#4e5c42']), HIGH = R(['#6a7a46', '#86924e', '#a2a85a']), ROCK = R(['#6e6458', '#8a7e6e', '#a89a86']), SNOW = R(['#c8cce8', '#e8ecfa', '#ffffff']);
     const FLOW = R(['#fff6e0', '#ffd84a', '#ff7a8a', '#b48aff', '#7ab8ff']); const COBBLE = R(['#6e6458', '#9a8e7c', '#bcae96', '#d8ccb2']);
     const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
@@ -214,7 +214,7 @@ export class Diorama {
       if (dp < 0.36) { const e = dp + (b - 0.5) * 0.06; if (e < 0.3) { grass = 0; const rut = Math.abs(dp - 0.1) < 0.025; c = e > 0.24 ? DIRT[1] : rut ? DIRT[2] : tone(DIRT, clamp(0.5 + (fine - 0.5) * 0.6 + (dp < 0.06 ? 0.15 : 0), 0, 0.99), b); if (hsh > 0.975) c = DIRT[5]; else if (hsh < 0.02) c = DIRT[0]; } else c = tone(GR, clamp(v - 0.15, 0, 0.99), b); }
       // village plaza cobbles, crop furrows
       const pz0 = plan.plaza; const pe = ((x - pz0[0]) / pz0[2]) ** 2 + ((z - pz0[1]) / pz0[3]) ** 2; if (pe < 1 + (b - 0.5) * 0.15) { const cz = Math.floor(z * 6), cx = Math.floor(x * 5 + (cz % 2) * 0.5); const edge = (((x * 5 + (cz % 2) * 0.5) % 1) + 1) % 1 < 0.18 || (((z * 6) % 1) + 1) % 1 < 0.2; c = edge ? COBBLE[0] : COBBLE[1 + ((hash(cx, cz) * 3) | 0)]; grass = 0; }
-      for (const f of plan.plots) { const dx = x - f.x, dz = z - f.z, lx = dx * Math.cos(f.r) - dz * Math.sin(f.r), lz = dx * Math.sin(f.r) + dz * Math.cos(f.r); if (Math.abs(lx) < f.w / 2 && Math.abs(lz) < f.d / 2) { const row = ((lz + 10) / 0.24) % 1; c = row < 0.45 ? f.c1 : row < 0.6 ? DIRT[1] : f.c2; grass = 0; } }
+      for (const f of plan.plots) { const dx = x - f.x, dz = z - f.z, lx = dx * Math.cos(f.r) - dz * Math.sin(f.r), lz = dx * Math.sin(f.r) + dz * Math.cos(f.r); if (Math.abs(lx) < f.w / 2 && Math.abs(lz) < f.d / 2) { const row = ((lz + 10) / 0.24) % 1; c = row < 0.45 ? f.c1 : row < 0.6 ? (f.gap || DIRT[1]) : f.c2; grass = 0; } }
       // sandy banks and mud
       if (wet < 0.34 + (b - 0.5) * 0.1) { c = tone(SAND, clamp(0.6 - (0.34 - wet) * 1.2 + (fine - 0.5) * 0.4, 0, 0.99), b); grass = 0; } if (wet < -0.2) c = MUD[hsh > 0.5 ? 1 : 0];
       const o = (py * CW + px) * 4; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255; mimg.data[o] = mimg.data[o + 1] = mimg.data[o + 2] = grass * 255; mimg.data[o + 3] = 255;
@@ -327,21 +327,22 @@ export class Diorama {
 
   // ------------------------------------------------ the village (front-left): cottages, windmill, well, fields, fences
   villagePlan() {
-    if (this._plan) return this._plan; const crops = [['seed', '#d8c060', '#b89a40'], ['dry', '#c8b45a', '#9c8a3c'], ['lavender', '#9a8ac8', '#6e5ea4'], ['tall', '#7aa048', '#567a34']];
-    const plots = [[-17.2, -15.2, 2.4, 2.2, 0.15], [-14.9, -15.8, 1.8, 2.0, -0.1], [-17.6, -18.6, 2.6, 2.0, 0.05], [-17.4, 6.6, 2.2, 1.6, 0.0]].map(([x, z, w, d, r], k) => ({ x, z, w, d, r, kind: crops[k % 4][0], c1: rgb(crops[k % 4][1]), c2: rgb(crops[k % 4][2]) }));
+    if (this._plan) return this._plan; const crops = this.thai ? [['tall', '#8cbc4a', '#6a9a3a', '#3a6a78'], ['wide', '#a6c45a', '#7aa444', '#40727e'], ['tall', '#78ac42', '#5a8a34', '#386470'], ['short', '#b4c860', '#8aa84a', '#3e6e7a']] /* rice paddies: green rows over flooded water */ : [['seed', '#d8c060', '#b89a40'], ['dry', '#c8b45a', '#9c8a3c'], ['lavender', '#9a8ac8', '#6e5ea4'], ['tall', '#7aa048', '#567a34']];
+    const plots = [[-17.2, -15.2, 2.4, 2.2, 0.15], [-14.9, -15.8, 1.8, 2.0, -0.1], [-17.6, -18.6, 2.6, 2.0, 0.05], [-17.4, 6.6, 2.2, 1.6, 0.0]].map(([x, z, w, d, r], k) => ({ x, z, w, d, r, kind: crops[k % 4][0], c1: rgb(crops[k % 4][1]), c2: rgb(crops[k % 4][2]), gap: crops[k % 4][3] ? rgb(crops[k % 4][3]) : null }));
     return (this._plan = { plaza: [-16.6, -2.8, 1.9, 1.4], plots, spots: [[-17.6, -1.5, 0.4], [-16.0, 1.8, -0.3], [-18.2, 3.6, 0.2], [-15.6, -4.8, 0.9], [-18.0, -7.6, -0.2]] });
   }
   buildVillage() {
     const g = new THREE.Group(); g.name = 'village'; this.group.add(g); const rnd = mulberry32((this.seed % 1000) + 9); this.reserved = []; const plan = this.villagePlan(); const spots = plan.spots;
-    this.smokes = []; for (const [x, z, ry] of spots) { const c = cottage(rnd, ry); const y = this.heightAt(x, z); c.position.set(x, y - 0.02, z); g.add(c); this.reserved.push([x, z, 1.3]); c.updateMatrixWorld(true); this.smokes.push(c.localToWorld(c.userData.smoke.clone())); }
-    { const wm = windmill(); const x = -17.4, z = -11.2; wm.position.set(x, this.heightAt(x, z) - 0.02, z); wm.rotation.y = 0.5; wm.scale.setScalar(1.25); g.add(wm); this.reserved.push([x, z, 1.4]); const sails = wm.userData.sails; this.updaters.push((dt) => { sails.rotation.z -= dt * 0.9; }); }
-    { const w = well(); const x = -16.4, z = -2.9; w.position.set(x, this.heightAt(x, z), z); g.add(w); this.reserved.push([x, z, 0.6]); }
+    this.smokes = []; if (this.thai) { for (const [x, z] of [...spots, [-17.4, -11.2], [-16.4, -2.9]]) this.reserved.push([x, z, 1.3]); } else for (const [x, z, ry] of spots) { const c = cottage(rnd, ry); const y = this.heightAt(x, z); c.position.set(x, y - 0.02, z); g.add(c); this.reserved.push([x, z, 1.3]); c.updateMatrixWorld(true); this.smokes.push(c.localToWorld(c.userData.smoke.clone())); }
+    if (!this.thai) { const wm = windmill(); const x = -17.4, z = -11.2; wm.position.set(x, this.heightAt(x, z) - 0.02, z); wm.rotation.y = 0.5; wm.scale.setScalar(1.25); g.add(wm); this.reserved.push([x, z, 1.4]); const sails = wm.userData.sails; this.updaters.push((dt) => { sails.rotation.z -= dt * 0.9; }); }
+    if (!this.thai) { const w = well(); const x = -16.4, z = -2.9; w.position.set(x, this.heightAt(x, z), z); g.add(w); this.reserved.push([x, z, 0.6]); }
     // patchwork fields: crop sprites in rows inside little fences (the furrows are painted into the ground)
     const fields = (this.fields = []);
     for (const f of plan.plots) {
       const items = []; const { x: cx, z: cz, w, d, r: rot, kind } = f;
       for (let r = -d / 2 + 0.16; r < d / 2; r += 0.24) for (let s2 = -w / 2 + 0.1; s2 < w / 2; s2 += 0.15) { const lx = s2 * Math.cos(rot) + r * Math.sin(rot), lz = -s2 * Math.sin(rot) + r * Math.cos(rot); const x = cx + lx, z = cz + lz; items.push({ kind, x, y: this.heightAt(x, z) - 0.01, z, s: 0.75 + rnd() * 0.3 }); }
       fields.push(items); this.reserved.push([cx, cz, Math.max(w, d) * 0.62]);
+      if (this.thai) continue; // (paddies: earth bunds painted into the ground, no fences)
       const fence = fenceRect(w + 0.2, d + 0.2, (x, z) => this.heightAt(cx + x * Math.cos(rot) + z * Math.sin(rot), cz - x * Math.sin(rot) + z * Math.cos(rot)), rnd); fence.position.set(cx, 0, cz); fence.rotation.y = rot; g.add(fence);
     }
     this.refreshPaint();
@@ -350,7 +351,7 @@ export class Diorama {
   buildCamp() {
     const [x, z] = START; const y = this.heightAt(x, z); const g = new THREE.Group(); g.position.set(x, y, z); g.name = 'camp'; this.group.add(g);
     const f = firePit({ seed: 2 }); f.scale.setScalar(0.32); f.position.set(-1.0, 0, 0.5); g.add(f);
-    const sign = signpost(['THE WILDS', 'DELPHI'], this.rnd); sign.position.set(1.15, 0, 0.35); sign.rotation.y = -0.35; g.add(sign);
+    const sign = signpost(this.thai ? ['HIMMAPAN', 'THE GATE'] : ['THE WILDS', 'DELPHI'], this.rnd); sign.position.set(1.15, 0, 0.35); sign.rotation.y = -0.35; g.add(sign);
     const tent = pupTent(); tent.position.set(-1.9, 0, -0.4); tent.rotation.y = 0.5; g.add(tent);
     this.reserved.push([x, z, 2.4]);
   }
@@ -358,17 +359,18 @@ export class Diorama {
   // ------------------------------------------------ scenery models (async): tree clumps, rocks, cliffs, ruins, chests
   async dress() {
     const rnd = mulberry32((this.seed % 1000) + 23); const jobs = []; const D = DIO; this.trees = []; this.chests = [];
+    if (this.thai) this.reserved.push([16.6, -39.5, 2.6]); // (the wat's ground, before the jungle is planted)
     const TREE_LOOK = { sat: 1.55, tint: '#fff0e0', leafTint: '#e4ffa0', wind: 1, windH: 0.18 };
     const put = (name, x, z, s, { ry = rnd() * TAU, sink = 0.03, tree = false, look = tree ? TREE_LOOK : null } = {}) => jobs.push(toonModel(name, rnd, look).then((o) => { o.position.set(x, this.heightAt(x, z) - sink, z); o.rotation.y = ry; o.scale.multiplyScalar(s); this.group.add(o); if (tree) this.trees.push(o); return o; }).catch(() => null));
     const spot = (r, tries = 40, f = () => [D.X0 + rnd() * (D.X1 - D.X0), D.ZF + 6 + rnd() * (D.ZN - D.ZF - 8)]) => { for (let i = 0; i < tries; i++) { const p = f(); if (this.free(p[0], p[1], r)) return p; } return null; };
     // miniature trees: olives on the low meadows, oaks by the water, umbrella pines on the high ground, cypresses by ruins and hamlet
-    const species = (x, z) => { const i = this.idx(x, z), h = this.H[i]; const wet = Math.min(this.dR[i] - this.rW[i], this.dL[i]); if (h > 2.3) return rnd() < 0.7 ? 'pine' : 'cypress'; if (wet < 2.5) return rnd() < 0.7 ? 'oak' : 'olive'; if (x < -13 && z > -22) return rnd() < 0.5 ? 'cypress' : 'oak'; const r = rnd(); return r < 0.5 ? 'olive' : r < 0.75 ? 'oak' : r < 0.9 ? 'cypress' : 'pine'; };
+    const species = (x, z) => { const i = this.idx(x, z), h = this.H[i]; if (this.thai) { const wet = Math.min(this.dR[i] - this.rW[i], this.dL[i]); const r = rnd(); if (h > 2.3) return r < 0.55 ? 'bodhi' : 'palm'; if (wet < 2.5) return r < 0.45 ? 'banyan' : r < 0.8 ? 'bamboo' : 'palm'; return r < 0.34 ? 'palm' : r < 0.6 ? 'bodhi' : r < 0.75 ? 'frangipani' : r < 0.9 ? 'banyan' : 'bamboo'; } const wet = Math.min(this.dR[i] - this.rW[i], this.dL[i]); if (h > 2.3) return rnd() < 0.7 ? 'pine' : 'cypress'; if (wet < 2.5) return rnd() < 0.7 ? 'oak' : 'olive'; if (x < -13 && z > -22) return rnd() < 0.5 ? 'cypress' : 'oak'; const r = rnd(); return r < 0.5 ? 'olive' : r < 0.75 ? 'oak' : r < 0.9 ? 'cypress' : 'pine'; };
     // the environment's cel flora (models/flora.js, instanced groves) when present; otherwise our own miniature trees
     let F = null; try { F = await import('./flora.js'); if (!F.Grove || !F.TREE_KINDS) F = null; } catch (e) { F = null; } const grove = F ? new F.Grove({ shadows: true }) : null;
-    const FH = { olive: 0.39, oak: 0.36, pine: 0.33, cypress: 0.36, apple: 0.4, laurel: 0.36, golden: 0.5 };
+    const FH = { olive: 0.39, oak: 0.36, pine: 0.33, cypress: 0.36, apple: 0.4, laurel: 0.36, golden: 0.5, palm: 0.2, bodhi: 0.26, banyan: 0.24, bamboo: 0.26, frangipani: 0.36 };
     const plant = (x, z, s = 1.5, kind = species(x, z)) => { const y = this.heightAt(x, z) - 0.02; if (grove && F.TREE_KINDS.includes(kind)) grove.add(kind, x, y, z, { s: FH[kind] * (s / 1.5) * (0.88 + rnd() * 0.24), ry: rnd() * TAU }); else { const t = miniTree(kind in FH && !['apple', 'laurel', 'golden'].includes(kind) ? kind : 'oak', rnd, s); t.position.set(x, y, z); this.group.add(t); } this.trees.push([x, z]); this.reserved.push([x, z, 0.6]); };
     // an apple orchard by the hamlet, and one golden apple tree before the guardian's mesa
-    for (let k = 0; k < 9; k++) { const x = -18.6 + (k % 3) * 1.3 + (rnd() - 0.5) * 0.3, z = -22.6 - Math.floor(k / 3) * 1.3 + (rnd() - 0.5) * 0.3; if (this.free(x, z, 0.4)) plant(x, z, 1.25, 'apple'); }
+    for (let k = 0; k < 9; k++) { const x = -18.6 + (k % 3) * 1.3 + (rnd() - 0.5) * 0.3, z = -22.6 - Math.floor(k / 3) * 1.3 + (rnd() - 0.5) * 0.3; if (this.free(x, z, 0.4)) plant(x, z, 1.25, this.thai ? 'frangipani' : 'apple'); }
     { const p = spot(0.6, 60, () => [this.G[0] + (rnd() - 0.5) * 9, this.G[1] + 4 + rnd() * 3]); if (p) plant(p[0], p[1], 1.6, 'golden'); }
     let placed = 0; for (let c = 0; c < 34 && placed < 70; c++) {
       const ctr = spot(1.0, 60); if (!ctr) continue; const nT = 2 + Math.floor(rnd() * 4);
@@ -387,8 +389,9 @@ export class Diorama {
     // rocks at the cascade and the plunge pool
     for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.4; put('rock_moss_set_02', this.fallFoot.x + Math.cos(a) * 1.25, this.fallFoot.z + Math.sin(a) * 1.0, 0.13, { sink: 0.1 }); }
     for (const s of [-1, 1]) put('rock_moss_set_02', this.cascadeAt.x, this.cascadeAt.z + s * 0.95, 0.12, { sink: 0.08 });
+    if (this.thai) jobs.push(this.dressHimmapan(rnd).catch((e) => console.warn('himmapan map', e)));
     // the ruined tholos on the back-right terraces
-    { const cx = 16.6, cz = -39.5; this.reserved.push([cx, cz, 2.2]); const y0 = this.heightAt(cx, cz);
+    if (!this.thai) { const cx = 16.6, cz = -39.5; this.reserved.push([cx, cz, 2.2]); const y0 = this.heightAt(cx, cz);
       for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; const x = cx + Math.cos(a) * 1.25, z = cz + Math.sin(a) * 1.25; const which = [0, 1, 0, 1, 2, 0, 1, 1][k]; jobs.push(loadModel('greek_column#' + which).then((o) => { T.toonify(o, { sat: 1.1, tint: '#fff4ea', wind: 0 }); o.scale.setScalar(0.2); o.position.set(x, Math.min(y0, this.heightAt(x, z)) - 0.03, z); o.rotation.y = rnd() * TAU; if (which === 2) { o.rotation.z = Math.PI / 2; o.position.y += 0.1; } this.group.add(o); }).catch(() => {})); }
       put('marble_bust_01', cx, cz, 0.13, { ry: Math.PI * 0.2 }); }
     // chests hidden round the board (decorative: click to pop them open)
@@ -398,6 +401,29 @@ export class Diorama {
     for (const B of this.bridges) this.group.add(bridge(B, this));
     await Promise.all(jobs);
     return this;
+  }
+  // ------------------------------------------------ Act II: the Himmapan's miniatures (the arena's own Blender stone, models/himmapan.js)
+  async dressHimmapan(rnd) {
+    const H = await import('./himmapan.js'); await H.ensureHimmapan(); const g = new THREE.Group(); g.name = 'wat'; this.group.add(g);
+    const put = (o, x, z, s, ry = rnd() * TAU, sink = 0.04) => { o.position.set(x, this.heightAt(x, z) - sink, z); o.rotation.y = ry; o.scale.setScalar(s); g.add(o); return o; };
+    const guard = (id, x, z, s, ry) => { const o = new THREE.Group(); o.add(H.prop('plinth')); const st = H.statue(id); st.position.y = 1.0; o.add(st); return put(o, x, z, s, ry); };
+    // the hamlet becomes a little wat: a prang where the windmill stood, chedis, a broken stupa, a gate lion, vihara pillars
+    put(H.prop('prang'), -17.4, -11.2, 0.17, 0.3); put(H.prop('stairs'), -17.0, -10.25, 0.15, 0.3 + Math.PI, 0.02);
+    [[-17.6, -1.5, 'chedi', 0.14], [-16.0, 1.8, 'chedi_ruin', 0.22], [-18.2, 3.6, 'chedi', 0.11], [-15.6, -4.8, 'chedi_ruin', 0.2], [-18.0, -7.6, 'chedi', 0.12]].forEach(([x, z, n, s]) => put(H.prop(n), x, z, s));
+    guard('singha', -16.4, -2.9, 0.16, 0.6);
+    for (let k = 0; k < 5; k++) { const p = put(H.prop('pillar'), -15.2 + (k % 3) * 0.55, -12.6 - Math.floor(k / 3) * 0.7, 0.2, k); p.scale.y *= 0.5 + (k * 0.37) % 0.6; }
+    // the ruined temple on the back-right terraces (where Act I keeps its tholos): prang, naga stair, two yaksha guardians
+    { const cx = 16.6, cz = -39.5; this.reserved.push([cx, cz, 2.2]); put(H.prop('prang'), cx, cz - 0.4, 0.15, 0.1); put(H.prop('stairs'), cx + 0.08, cz + 0.55, 0.14, 0.1 + Math.PI, 0.02);
+      guard('yaksha', cx - 0.75, cz + 1.25, 0.16, 0.2); guard('yaksha', cx + 0.9, cz + 1.2, 0.16, -0.2); put(H.prop('chedi_ruin'), cx - 1.7, cz - 0.6, 0.18); put(H.prop('wall'), cx + 1.8, cz - 0.2, 0.16, 1.5); }
+    // the sacred lotus on the lake and in the river's slack water (instanced: one draw per kind)
+    const spots = []; const Lk = this.lake; for (let k = 0; k < 70; k++) { const a = rnd() * TAU, d = 0.35 + rnd() * 0.6; const rr = this.lakeR(a) * d; spots.push([Lk.x + Math.cos(a) * rr, Lk.L, Lk.z + Math.sin(a) * rr, d]); }
+    for (const p of this.river) if (rnd() < 0.22 && p.w > 0.35) { const a = rnd() * TAU; spots.push([p.x + Math.cos(a) * p.w * 0.6, p.L, p.z + Math.sin(a) * p.w * 0.6, 0.9]); }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new V3(), p3 = new V3();
+    for (const [name, n, sk, y0] of [['lotus_pad', 70, 0.22, 0.008], ['lotus_flower', 16, 0.16, -0.1], ['lotus_leaf', 12, 0.18, -0.08], ['lotus_bud', 10, 0.16, -0.08]]) {
+      const proto = H.prop(name); if (!proto.geometry) continue; const im = new THREE.InstancedMesh(proto.geometry, proto.material, n); let i = 0;
+      for (let k = 0; k < n * 3 && i < n; k++) { const sp = spots[Math.floor(rnd() * spots.length)]; if (name !== 'lotus_pad' && sp[3] < 0.55) continue; p3.set(sp[0] + (rnd() - 0.5) * 0.25, sp[1] + y0, sp[2] + (rnd() - 0.5) * 0.25); q.setFromEuler(e.set((rnd() - 0.5) * 0.1, rnd() * TAU, (rnd() - 0.5) * 0.1)); sc.setScalar(sk * (0.75 + rnd() * 0.5)); im.setMatrixAt(i++, m4.compose(p3, q, sc)); }
+      im.count = i; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = name !== 'lotus_pad'; im.name = 'mapLotus:' + name; g.add(im); }
+    g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) { o.castShadow = true; o.receiveShadow = true; } });
   }
   update(dt, t) { for (const u of this.updaters) u(dt, t); for (const c of this.chests || []) { c.open += (c.target - c.open) * Math.min(1, dt * 7); if (c.lid) c.lid.rotation.x = -c.open * 1.6; } }
 }

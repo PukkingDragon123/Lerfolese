@@ -11,6 +11,10 @@ const LR = {
   pine: ['#0a1820', '#14302a', '#204c32', '#346e3a', '#5a944a', '#9cc06a'], fir: ['#081420', '#10282a', '#1a4232', '#2a6040', '#48844e', '#80aa66'],
   cypress: ['#0a141a', '#142820', '#203e28', '#305a30', '#4e7c3c', '#86a85a'], myrtle: ['#0a1814', '#14341e', '#22522a', '#367632', '#5e9e40', '#a0c868'],
   broom: ['#101c10', '#22381a', '#3a5a22', '#5a822a', '#86ac38', '#c4d870'],
+  // the Himmapan (Act II): glossy fig greens, the bodhi's fresh heart leaves, frangipani, bamboo, the sugar palm's fans
+  ficus: ['#06141a', '#0e2c22', '#18482a', '#246432', '#3a8438', '#74b04e'], bodhi: ['#0a1a14', '#163a1e', '#245a24', '#3a7c2a', '#62a236', '#acd45e'],
+  frangi: ['#0a1812', '#14341c', '#225424', '#36742a', '#5c9a34', '#a2c85a'], bamboo: ['#101c10', '#20381a', '#345a20', '#4e7c26', '#76a032', '#bcd462'],
+  palm: ['#0c1a18', '#16322a', '#244e34', '#386c3c', '#5a8c46', '#94b462'],
 };
 const TWIG = GR.walnut;
 export const LEAF_KINDS = {
@@ -20,7 +24,11 @@ export const LEAF_KINDS = {
   bush: { R: LR.apple, len: [5, 7], w: 2, n: 200 }, oleander: { R: LR.laurel, len: [7, 10], w: 1.3, n: 160, bloom: PR.pink, bloomN: 10 },
   broom: { R: LR.broom, needle: true, n: 30, small: true, pea: GR.gold, bloomN: 40 }, myrtle: { R: LR.myrtle, len: [4, 6], w: 1.6, n: 240, bloom: PR.white, bloomN: 12 },
   vine: { R: GR.leaf, len: [7, 9], w: 2.8, n: 100, lobed: true, grapes: true },
+  ficus: { R: LR.ficus, len: [7, 10], w: 2.6, n: 150 }, bodhi: { R: LR.bodhi, len: [9, 12], w: 3.4, n: 95, drip: true },
+  frangi: { R: LR.frangi, len: [12, 17], w: 2.4, n: 34, rosette: true, frangi: true }, bamboo: { R: LR.bamboo, len: [11, 15], w: 1.3, n: 70, droop: true },
+  palm: { R: LR.palm, fan: true },
 };
+const FRANGI = { rows: ['..4..', '.454.', '45y54', '.454.', '..4..'], ax: 2, ay: 2 };
 const APPLE = { rows: ['..s..', '.433.', '45432', '34321', '.221.'], ax: 2, ay: 2 };
 const BLOOM = { rows: ['.4.', '5y3', '.3.'], ax: 1, ay: 1 };
 const PEA = { rows: ['54', '42'], ax: 0, ay: 0 };
@@ -42,12 +50,23 @@ export function leafCard(kind = 'oak') {
     const frond = (x, y, a, len, w, depth) => { const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len; S.el(() => S.stroke(S.curve([x, y], [(x + ex) / 2 + Math.cos(a + 1.5) * 1.2, (y + ey) / 2 + Math.sin(a + 1.5) * 1.2], [ex, ey]), R, w, 1, (u, sd) => (u > 0.8 ? 4 : 3) + (sd > 0 ? -1 : 0) + lit(ex, ey), 0.9));
       if (depth <= 0) return; for (let k = 1; k <= 3; k++) { const t = k / 4; frond(x + (ex - x) * t, y + (ey - y) * t, a + (k % 2 ? 0.8 : -0.8), len * 0.45, Math.max(1, w - 1), depth - 1); } };
     for (let i = 0; i < L.n; i++) frond(c, c, (i / L.n) * Math.PI * 2 + r() * 0.5, 20 + r() * 6, 3, 2);
+  } else if (L.fan) { // the sugar palm's fan: pleated segments radiating from the petiole's hastula, split ragged tips
+    const ox = c, oy = 54; const nSeg = 23;
+    S.el(() => S.stroke(S.curve([c, 63], [c, 60], [ox, oy]), TWIG, 2, 2, () => 2));
+    for (let i = 0; i < nSeg; i++) { const a = -Math.PI * 0.95 + (i / (nSeg - 1)) * Math.PI * 0.9 - 0.08; const len = 30 + Math.sin((i / (nSeg - 1)) * Math.PI) * 18 + (r() - 0.5) * 4; const tipx = ox + Math.cos(a) * len, tipy = oy + Math.sin(a) * len * 0.95;
+      S.el(() => { const n = Math.ceil(len); for (let k = 2; k <= n; k++) { const u = k / n; const x = ox + (tipx - ox) * u, y = oy + (tipy - oy) * u; const w = u < 0.85 ? 1.6 : 0.8; for (let q = -1; q <= 1; q++) { if (Math.abs(q) > w) continue; const sd = i % 2 ? -q : q; S.px(x - Math.sin(a) * q, y + Math.cos(a) * q, R, (u > 0.9 ? 4 : sd > 0 ? 4 : sd < 0 ? 2 : 3) - (u < 0.25 ? 1 : 0)); } } if (r() < 0.5) S.px(tipx + Math.cos(a + 0.3) * 2, tipy + Math.sin(a + 0.3) * 2, R, 3); }); }
+  } else if (L.rosette) { // frangipani: long leathery leaves fanned from a few branch tips, blossom clusters in their hearts
+    const hubs = [[c - 9, c + 6], [c + 8, c + 3], [c, c - 8]];
+    for (const [hx, hy] of hubs) { const lv = []; for (let i = 0; i < L.n / hubs.length; i++) { const a = r() * Math.PI * 2; const ln = L.len[0] + r() * (L.len[1] - L.len[0]); lv.push([a, ln]); }
+      lv.sort((p, q) => Math.sin(q[0]) - Math.sin(p[0]));
+      for (const [a, ln] of lv) S.el(() => S.leaf(hx, hy, hx + Math.cos(a) * ln, hy + Math.sin(a) * ln * 0.8, L.w, R, lit(hx + Math.cos(a) * ln, hy + Math.sin(a) * ln)));
+      for (let k = 0; k < 4; k++) S.el(() => S.stamp(FRANGI, hx + (r() - 0.5) * 9, hy + (r() - 0.5) * 7 - 2, PR.white, { y: [GR.amber, 4] })); }
   } else { // broadleaves along twigs, alternating sides, back to front
     const twigs = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + r() * 0.6; twigs.push([a, 22 + r() * 6]); }
     for (const [a, len] of twigs) twig(a, len);
     const lv = []; for (let i = 0; i < L.n; i++) { const [a, len] = twigs[i % twigs.length]; const t = 0.15 + Math.sqrt(r()) * 0.85; const aa = a + (r() - 0.5) * 0.9; const x = c + Math.cos(aa) * len * t + (r() - 0.5) * 3, y = c + Math.sin(aa) * len * t + (r() - 0.5) * 3; const la = a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.7); lv.push([x, y, la, L.len[0] + r() * (L.len[1] - L.len[0])]); }
     lv.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1])).reverse(); // bottom-right leaves first: the lit top-left ones land on top
-    for (const [x, y, a, ln] of lv) S.el(() => { const sh = lit(x, y); const bx = x + Math.cos(a) * ln, by = y + Math.sin(a) * ln; S.leaf(x, y, bx, by, L.w, R, sh); if (L.lobed) for (const u of [0.35, 0.65]) for (const sd of [-1, 1]) { const px = x + (bx - x) * u, py = y + (by - y) * u; const nx = -Math.sin(a) * sd, ny = Math.cos(a) * sd; S.px(px + nx * (L.w + 0.8), py + ny * (L.w + 0.8), R, (sd < 0 ? 4 : 2) + sh); } });
+    for (const [x, y, a0, ln] of lv) S.el(() => { const sh = lit(x, y); const a = L.droop ? a0 * 0.4 + Math.PI * 0.3 : a0; const bx = x + Math.cos(a) * ln, by = y + Math.sin(a) * ln; S.leaf(x, y, bx, by, L.w, R, sh); if (L.drip) { S.px(bx + Math.cos(a) * 1.5, by + Math.sin(a) * 1.5, R, 3 + sh); S.px(bx + Math.cos(a) * 2.5, by + Math.sin(a) * 2.5, R, 2 + sh); } if (L.lobed) for (const u of [0.35, 0.65]) for (const sd of [-1, 1]) { const px = x + (bx - x) * u, py = y + (by - y) * u; const nx = -Math.sin(a) * sd, ny = Math.cos(a) * sd; S.px(px + nx * (L.w + 0.8), py + ny * (L.w + 0.8), R, (sd < 0 ? 4 : 2) + sh); } });
   }
   if (L.fruit) for (let i = 0; i < L.fruitN; i++) { const a = r() * 6.28, d = 6 + r() * 16; S.el(() => S.stamp(APPLE, c + Math.cos(a) * d, c + Math.sin(a) * d, L.fruit, { s: [TWIG, 1] })); }
   if (L.grapes) for (let i = 0; i < 3; i++) { const a = r() * 6.28, d = 8 + r() * 12; const x0 = c + Math.cos(a) * d, y0 = c + Math.sin(a) * d; S.el(() => { for (const [dx, dy] of [[0, 0], [2, 0], [1, 2], [-1, 2], [3, 2], [0, 4], [2, 4], [1, 6]]) { S.px(x0 + dx, y0 + dy, GR.purple, 4); S.px(x0 + dx + 1, y0 + dy, GR.purple, 2); S.px(x0 + dx, y0 + dy + 1, GR.purple, 2); S.px(x0 + dx + 1, y0 + dy + 1, GR.purple, 1); } }); }

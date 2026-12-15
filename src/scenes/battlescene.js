@@ -10,6 +10,7 @@ import { createProfessor } from '../models/professor.js';
 import { wearArtifacts } from '../models/wearables.js';
 import { createCreature } from '../models/creatures.js';
 import { ensureThai, isThai } from '../models/beasts/thai.js'; // Act II (the Himmapan): glb creatures load before their battle
+import { ensureHimmapan } from '../models/himmapan.js'; // Act II's places (the lotus pond below the temple, the Rook's court): registers PLACES.himmapan / himmapancourt
 import { Particles } from '../gfx/particles.js';
 import { Critters } from '../gfx/critters.js';
 import { makeSun } from '../gfx/vfx.js';
@@ -48,14 +49,6 @@ import { CharmRail, RulePlaque } from '../ui3d/charms3d.js'; // the charm rail (
 import { Reckoner, deckAttack, PileMarks, markDebuffed } from '../ui3d/reckoner.js'; // the scoring count-up, deck attacks, pile tabs, blotted cards
 import { charmSlots } from '../game/run.js';
 
-/** the Himmapan's placeholder look: a borrowed arena washed toward jade foliage and temple gold through its light, sky and
- *  distance (no material is touched, so the Wilds' stages that share them stay exactly as they are) */
-function himmapanTint(S) {
-  const L = S.lights; if (L) { L.hemi.color.lerp(new THREE.Color(0xc8f0d8), 0.35); L.hemi.groundColor.lerp(new THREE.Color(0x8a7a3a), 0.3); L.bounce.color.lerp(new THREE.Color(0xa8d890), 0.4); L.fill.color.lerp(new THREE.Color(0x9ad8c8), 0.3); }
-  const sc = S.scene; if (sc.fog?.color) { sc.fog = sc.fog.clone(); sc.fog.color.lerp(new THREE.Color(0xb4dcc4), 0.4); }
-  if (sc.background?.isColor) sc.background = sc.background.clone().lerp(new THREE.Color(0xbfe0d0), 0.3); else if (sc.background) sc.backgroundIntensity *= 0.95;
-  const jade = new THREE.HemisphereLight(0xbff2d8, 0x6a5a20, 0.22); jade.name = 'himmapanWash'; sc.add(jade);
-}
 const THEME = { satyr: 'meadow', medusa: 'garden', kobalos: 'gully', minotaur: 'labyrinth', minotaur_king: 'labyrinth', hydra: 'marsh', hydra_elder: 'marsh', karkinos: 'marsh', siren: 'marsh', ladon: 'garden', empusa: 'gully', boar: 'gully', bronze_bull: 'labyrinth', automaton: 'labyrinth', magnet_golem: 'gully' };
 const PLAYER_BARKS = {
   start: ['Ah. Violence. The least elegant of the sciences.', 'Hypothesis: you lose. Let us test it.', 'I have died before. Dreadfully overrated.', 'Stand still. I need you for an experiment.'],
@@ -85,7 +78,7 @@ export class BattleScene {
     this.heatUI = this.plain ? null : new HeatLayer(this); // APPLE HEAT (rules agent): the thermometer (click = vent) and the apples' glow
     this.engine.add(this);
     const kind = encounter.kind; audio.playMusic(kind === 'guardian' || encounter.boss ? 'boss' : kind === 'elite' ? 'elite' : vpick(['battle', 'battle2']));
-    audio.setAmbSet(this.theme === 'marsh' ? ['wilderness', 'stream'] : ['wilderness']);
+    audio.setAmbSet(this.theme === 'marsh' || this.theme === 'himmapan' ? ['wilderness', 'stream'] : ['wilderness']);
     for (const e of this.battle.enemies) { const j = this.game.journal; (j.enemies[e.id] ||= { seen: 0, killed: 0, learned: {} }).seen++; }
     this.game.saveJournal();
     await this.intro();
@@ -108,8 +101,8 @@ export class BattleScene {
   // ---------------------------------------------------------------- world
   async buildWorld(enc) {
     const lead = enc.enemies[0]; this.theme = enc.theme || (enc.kind === 'guardian' ? 'guardian' : THEME[lead] || 'meadow'); if (lead.startsWith('hydra')) this.theme = 'marsh'; if (lead.startsWith('minotaur')) this.theme = 'labyrinth';
-    const thai = enc.enemies.some(isThai); if (thai) { this.theme = enc.theme || (enc.kind === 'guardian' ? 'chesstemple' : 'marsh'); await ensureThai([...enc.enemies, ...(enc.enemies.includes('yak_rook') ? ['gate_singha'] : [])]); } // the Himmapan: placeholder arena (tinted below) until its own stage lands
-    { const pc = pieceOfEncounter(enc); if (pc && !enc.theme) this.theme = { pawn: 'chesscourt', knight: 'chesscourt', bishop: 'chesstemple', rook: 'chessrampart', trook: 'chesstemple', queen: 'chessmirror', king: 'cosmic' }[pc]; } // story agent: the Grandmaster's arenas
+    const thai = enc.enemies.some(isThai); if (thai) { this.theme = enc.theme || (enc.kind === 'guardian' ? 'himmapancourt' : 'himmapan'); await Promise.all([ensureThai([...enc.enemies, ...(enc.enemies.includes('yak_rook') ? ['gate_singha'] : [])]), ensureHimmapan()]); } // the Himmapan: the lotus pond below the temple; the Rook's court
+    { const pc = pieceOfEncounter(enc); if (pc && !enc.theme) this.theme = { pawn: 'chesscourt', knight: 'chesscourt', bishop: 'chesstemple', rook: 'chessrampart', trook: 'himmapancourt', queen: 'chessmirror', king: 'cosmic' }[pc]; } // story agent: the Grandmaster's arenas
     const sc = (this.scene = new THREE.Scene());
     let stage = null;
     try { stage = this.theme === 'cosmic' ? await cosmicStage(7 + this.runData.stats.floors, this.engine.renderer) : await realStage(this.theme, 7 + this.runData.stats.floors, this.engine.renderer); sc.environment = stage.env; sc.environmentIntensity = 0.32; sc.background = stage.background; sc.backgroundIntensity = 0.62; }
@@ -120,7 +113,7 @@ export class BattleScene {
     if (this.theme !== 'cosmic') this.critters.spawnBirds(14, this.theme === 'garden' ? ['crow', 'dove', 'sparrow'] : this.theme === 'marsh' ? ['swallow', 'crow'] : ['sparrow', 'swallow', 'hoopoe', 'dove']); if (this.theme !== 'cosmic') this.critters.spawnButterflies(this.theme === 'labyrinth' ? 2 : 6, new THREE.Vector3(0, 0.5, -2), 14);
     sc.fog = stage.fog || new THREE.Fog(this.theme === 'marsh' ? 0xbcd8e2 : 0xc6d6ee, 30, 160); /* light, slightly blue daylight haze, only at distance */ stage.animals?.(this.critters);
     // clear-daylight rig: neutral-white sun with a shadow frustum fitted round the arena, sky / ground hemisphere, green-neutral ground bounce, cool sky fill
-    this.lights = stageLights(sc, { theme: this.theme, sunDir: stage.sunDir || new THREE.Vector3(-0.5, 0.6, 0.4), mapSize: this.engine.quality === 'low' ? 1024 : this.engine.quality === 'medium' ? 2048 : 4096 }); this.contact = new ContactShadows(sc, { hAt: stage.hAt }); if (thai) himmapanTint(this);
+    this.lights = stageLights(sc, { theme: this.theme, sunDir: stage.sunDir || new THREE.Vector3(-0.5, 0.6, 0.4), mapSize: this.engine.quality === 'low' ? 1024 : this.engine.quality === 'medium' ? 2048 : 4096 }); this.contact = new ContactShadows(sc, { hAt: stage.hAt });
     // 2D pixel-art sun billboard far behind the stage, along the sky dome's setting-sun direction
     // practicals, R.O.O.M.-style: braziers (their own fire glow, faint by day), clean sky-white rims, Sir Isaac's spirit glow
     const rim = new THREE.DirectionalLight(0xf4f8ff, 0.5); rim.position.set(6, 5, -9); const arc = new THREE.DirectionalLight(0x9ab8ff, 0.4); /* rim lights: separate the silhouettes from the sky */ arc.position.set(-7, 6, -10); sc.add(rim, arc);

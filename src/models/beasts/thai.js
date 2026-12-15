@@ -47,6 +47,9 @@ export const isThai = (id) => id in FILE;
 /** load (once) the models for these ids; resolves when all are ready (non-Thai ids are ignored) */
 export function ensureThai(ids) { return Promise.all([].concat(ids || []).filter((id) => id in FILE).map((id) => load(FILE[id]))); }
 export const thaiReady = (id) => DATA.has(FILE[id]);
+/** the converted glb (rest-pose geometry with welded normals, material, height) once loaded: the arena casts its stone statues from it */
+export const thaiData = (id) => DATA.get(FILE[id]) || null;
+export { weldNormals };
 
 // ================================================================ the specs: idle life, clips, springs, deaths
 const SPECS = {};

@@ -16,6 +16,8 @@ export const LIGHT_LOOKS = {
   labyrinth: { sun: '#fafbff', k: 3.0, sky: '#92aae6', gnd: '#787a70', hemi: 0.84, bounce: '#ccccc4', bk: 0.3, fill: '#889ce6', fk: 0.42 },
   marsh: { sun: '#f6faff', k: 2.75, sky: '#88b4dc', gnd: '#4e7058', hemi: 0.9, bounce: '#b0ccb4', bk: 0.26, fill: '#78a4dc', fk: 0.42 },
   guardian: { sun: '#f6f6ff', k: 2.9, sky: '#7a88e6', gnd: '#5c6460', hemi: 0.82, bounce: '#b8bcc8', bk: 0.28, fill: '#8a82e6', fk: 0.44 },
+  himmapan: { sun: '#fbfcff', k: 3.05, sky: '#86b6ea', gnd: '#5a8448', hemi: 0.9, bounce: '#b6d8a8', bk: 0.3, fill: '#80a8ea', fk: 0.44 }, // Act II: clean tropical daylight, jade bounce off the pond and the grass
+  himmapancourt: { sun: '#fbfcff', k: 3.05, sky: '#88b4ea', gnd: '#6c8050', hemi: 0.88, bounce: '#c4d4b4', bk: 0.3, fill: '#84a6ea', fk: 0.44 },
 };
 
 /** fit a directional light's ortho shadow camera round a world box (8 corners), tight on every side */

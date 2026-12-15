@@ -160,6 +160,8 @@ export const SKY = {
   labyrinth: { zen: '#2c58b8', hi: '#4c7ed0', mid: '#80a8de', low: '#a8c6e6', hor: '#d2e0ee', gnd: '#a0a29c', glow: '#ffffff', cloud: ['#ffffff', '#ecf0f8', '#b6c0da', '#8a96c0'], mtn: ['#7484b0', '#94a4c6', '#b8c4da'] },
   marsh: { zen: '#2a6aaa', hi: '#4a8cc4', mid: '#80b4d4', low: '#a8d0dc', hor: '#d2e8e8', gnd: '#8aa898', glow: '#ffffff', cloud: ['#ffffff', '#eaf2f4', '#b0c6d4', '#84a0b8'], mtn: ['#6890a8', '#88aec0', '#aecad2'] },
   orchard: { zen: '#141a44', hi: '#2c2e6a', mid: '#6a4a86', low: '#c8708a', hor: '#f0a080', gnd: '#2a2a3a', glow: '#e8ecff', cloud: ['#e4e2f6', '#b4acdc', '#7a6eae', '#463e7c'], mtn: ['#2c2c58', '#3c3a6a', '#524c80'] },
+  himmapan: { zen: '#2464c8', hi: '#3e86dc', mid: '#72b4e8', low: '#a4d4ee', hor: '#d0eaf2', gnd: '#8cae94', glow: '#ffffff', cloud: ['#ffffff', '#ecf4f8', '#b2c8dc', '#869ec0'], mtn: ['#5e8ca4', '#7eaabc', '#a6c8d2'] },
+  himmapancourt: { zen: '#2460c4', hi: '#3e82da', mid: '#70b0e6', low: '#a2d0ec', hor: '#cee6f0', gnd: '#94ac94', glow: '#ffffff', cloud: ['#ffffff', '#ecf2f8', '#b2c6dc', '#869cc0'], mtn: ['#6488a8', '#84a8c0', '#aac6d6'] },
   guardian: { zen: '#2a3ea8', hi: '#4a62c8', mid: '#7c94da', low: '#a6b8e4', hor: '#d0daee', gnd: '#9a9ca8', glow: '#ffffff', cloud: ['#ffffff', '#e8ecf8', '#aeb6d8', '#8088b8'], mtn: ['#6a74a8', '#8c94c0', '#b0b8d6'] },
 };
 /** smooth gradient dome, warm glow around sunDir (the pixel sun billboard is drawn there by the VFX layer) */

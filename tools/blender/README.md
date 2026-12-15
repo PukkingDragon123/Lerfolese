@@ -16,16 +16,19 @@ blender -b --factory-startup --python tools/blender/<creature>.py [-- --preview 
 | `singha.py` | `singha.glb` | quadruped names (farm/fore/fpaw, thigh/shin/hock, tail1-4, ear_L/R, jaw) | temple lion; also used by the boss's gate lions |
 | `kinnaree.py` | `kinnaree.glb` | Limbo human names + wing1/wing2 L/R + tail1-2 | swan-maiden dancer |
 | `garuda.py` | `garuda.glb` | Limbo human names + jaw (lower beak) + wing1/wing2 L/R + tail1 | the elite: red bird-man with vast wings |
+| `arena.py` | `arena.glb` | none (static) | the Act II battle stone: prang, chedi, broken stupa, naga-balustrade stairs, lotus throne, laterite wall, vihara pillar, lotus pad/leaf/flower/bud, flagstones; one atlas per prop. Uses `arch.py` (Khmer redented plans, stacked tiers, block/brick/stucco/carved/bronze painters). `--only=prang,stairs` writes `arena_part.glb`. About 7 minutes |
 
 Flags (after `--`):
 
 * `--preview` renders a Cycles turntable (4 views) and close-ups to `--shots=<dir>` (default `/tmp/thai`).
 * `--noexport` skips the .glb.
 
+To check a model, render a turnaround sheet (one .glb per run): `blender -b --factory-startup --python tools/blender/sheet.py -- assets/models/thai/naga.glb --out=/tmp/naga.png [--views=4 --res=420]`. A close-up (a face): add `--focus=x,y,z --fsize=0.55` (Blender coordinates, Z up).
+
 Each export runs `slim.py` on the new .glb. To rebuild everything and the hosted pack:
 
 ```
-for s in naga yaksha singha kinnaree garuda; do blender -b --factory-startup --python tools/blender/$s.py; done
+for s in naga yaksha singha kinnaree garuda arena; do blender -b --factory-startup --python tools/blender/$s.py; done
 blender -b --factory-startup --python tools/blender/yaksha.py -- --rook
 python3 tools/blender/slim.py --pack assets/models/thai     # writes pack.b64.json for the hosted build
 ```

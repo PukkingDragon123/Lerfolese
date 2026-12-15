@@ -22,7 +22,7 @@ const CASES = [
   B('frog_wizard', 'elite'), B('bookworm_queen', 'elite'), B('sphinx', 'elite'), B('eagle', 'elite'),
   // ACT II, the Himmapan (Blender glb creatures, models/beasts/thai.js)
   ...['naga', 'yaksha', 'kinnaree,singha'].map((ids) => [`battle ${ids} act2`, `?battle=${ids}&act=2${T}`, 9000, { battle: true }]), ['battle garuda act2 elite', `?battle=garuda&kind=elite&act=2${T}`, 9000, { battle: true }],
-  ['chess trook', `?chess=trook${T}`, 12000, { skip: true }], ['chess trook map', `?chess=trook&map=1${T}`, 12000, {}],
+  ['chess trook', `?chess=trook${T}`, 12000, { skip: true }], ['chess trook map', `?chess=trook&map=1${T}`, 12000, {}], ['chess trook intro', `?chess=trook&intro=1${T}`, 12000, { skip: true }],
   ...['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'].map((p) => [`chess ${p}`, `?chess=${p}${T}`, 12000, { skip: true }]),
   ...['pawn', 'rook'].map((p) => [`chess ${p} beat`, `?chess=${p}&beat=1${T}`, 12000, { skip: true }]),
   ['context loss', `?scene=tower${T}`, 15000, { ctxloss: true }],

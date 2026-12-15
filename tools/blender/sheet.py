@@ -21,10 +21,14 @@ for fi, f in enumerate(files):
                 if nd.type == 'TEX_IMAGE': nd.interpolation = 'Closest'
     bpy.context.view_layer.update()
     lo = Vector((1e9,) * 3); hi = Vector((-1e9,) * 3)
+    dg = bpy.context.evaluated_depsgraph_get()
     for o in obs:
-        for c in o.bound_box:
-            w = o.matrix_world @ Vector(c); lo = Vector(map(min, lo, w)); hi = Vector(map(max, hi, w))
+        oe = o.evaluated_get(dg); me = oe.to_mesh()
+        for v in me.vertices:
+            w = oe.matrix_world @ v.co; lo = Vector(map(min, lo, w)); hi = Vector(map(max, hi, w))
+        oe.to_mesh_clear()
     ctr = (lo + hi) / 2; size = max(hi - lo); h = hi.z - lo.z
+    if 'focus' in opt: ctr = Vector(tuple(map(float, opt['focus'].split(',')))); size = float(opt.get('fsize', 0.6)); h = size  # a close-up (a face)
     sc.render.engine = 'CYCLES'; sc.cycles.samples = 20; sc.cycles.use_denoising = False; sc.cycles.device = 'CPU'
     sc.render.resolution_x = RES; sc.render.resolution_y = RES
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (0.62, 0.72, 0.86, 1); bg.inputs[1].default_value = 0.6
@@ -34,8 +38,8 @@ for fi, f in enumerate(files):
     gmat = bpy.data.materials.new('gm'); gmat.use_nodes = True; gmat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.4, 0.42, 0.34, 1); gm.materials.append(gmat)
     cam = bpy.data.cameras.new('c'); cam.lens = 50; co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co
     for i in range(NV):
-        az = math.radians(-35 + i * 360 / NV); d = size * 2.2
-        co.location = ctr + Vector((d * math.sin(az), -d * math.cos(az), h * 0.18)); co.rotation_euler = (ctr - co.location).normalized().to_track_quat('-Z', 'Y').to_euler()
+        az = math.radians(-35 + i * 360 / NV); d = size * float(opt.get('dist', 1.9))
+        co.location = ctr + Vector((d * math.sin(az), -d * math.cos(az), h * float(opt.get('up', 0.18)))); co.rotation_euler = (ctr - co.location).normalized().to_track_quat('-Z', 'Y').to_euler()
         p = f'/tmp/_sheet_{fi}_{i}.png'; sc.render.filepath = p; bpy.ops.render.render(write_still=True); tiles.append(p)
 code = f"""
 from PIL import Image
