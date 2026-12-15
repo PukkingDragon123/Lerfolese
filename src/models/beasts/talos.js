@@ -18,11 +18,11 @@ function helm(S) { // origin = head joint (metres): domed skull, stern face plat
 /** emissive page on the body's UVs: plate seams, the ichor vein down the spine and right leg, the ankle nail, the furnace */
 function glowPage(L) {
   const S = bake(L.mesh.geometry, L.face ? 512 : 256, ['b']); const P = L.P, H = P.H;
-  const res = K.paintSurface(S, (c, o) => {
+  const res = K.paintSurface(S, (c, o) => { // (the furnace glows behind a grille of bars)
     o.col = [0, 0, 0]; const ax = Math.abs(c.x);
     const vein = (c.nz < -0.3 && ax < 0.012 * H && c.y > P.hipY && c.y < P.neckBase) || (c.x < 0 && c.nz < -0.2 && Math.abs(c.x + P.hipX) < 0.014 * H && c.y < P.hipY && c.y > P.ankleY);
     const seam = Math.abs(plateSeam(P, c)) < 0.0028 && K.vnoise(c.x * 40, c.y * 40, c.z * 40) > 0.35; // ichor light through the plate seams
-    const core = c.nz > 0.5 && ax < (L.face ? 0.03 : 0.045) * H && Math.abs(c.y - P.bustY) < 0.04 * H && (!L.face || ax < 0.004 || (Math.floor(c.y / 0.011) & 1) === 1); // the furnace behind a grille const nail = c.x < 0 && c.y < P.ankleY + 0.03 * H && c.nz < -0.3;
+    const core = c.nz > 0.5 && ax < (L.face ? 0.03 : 0.045) * H && Math.abs(c.y - P.bustY) < 0.04 * H && (!L.face || ax < 0.004 || (Math.floor(c.y / 0.011) & 1) === 1); const nail = c.x < 0 && c.y < P.ankleY + 0.03 * H && c.nz < -0.3;
     if (vein || core || nail) o.em = [200, 110, 30]; else if (seam) o.em = [120, 56, 16];
   });
   const t = new THREE.CanvasTexture(res.em); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;

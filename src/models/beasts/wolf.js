@@ -134,7 +134,7 @@ export function quadCage(D) {
     C.loft(tr, { start: 'flat', end: TL.tip });
     // ears: a cupped triangle, the open front facing forward and out
     const E = D.ears;
-    for (const s of [1, -1]) {
+    if (E) for (const s of [1, -1]) {
       const L = s > 0 ? '_L' : '_R'; const o = [E.o[0] * s, E.o[1], E.o[2]]; const up = v3.norm([E.up[0] * s, E.up[1], E.up[2]]); let fw = v3.norm([E.fw[0] * s, E.fw[1], E.fw[2]]); fw = v3.norm(v3.sub(fw, v3.mul(up, v3.dot(fw, up)))); const lat = v3.mul(v3.cross(up, fw), s);
       const R = E.H.map(([h, sl, sd]) => ({ pts: E.base.map(([a, f]) => W(hx(v3.add(o, v3.mul(up, h), v3.mul(lat, a * sl), v3.mul(fw, f * sd))))), w: h ? 'ear' + L : [['ear' + L, 0.7], ['head', 0.3]], c: W(hx(v3.add(o, v3.mul(up, h), v3.mul(fw, -(E.depth ?? 0.013) * sd)))) }));
       const tip = s < 0 && E.tipR ? E.tipR : E.tip; // (a torn right ear sits lower)
@@ -143,7 +143,7 @@ export function quadCage(D) {
     }
     // eyes: found on the skull by casting from inside the head out through the orbit
     const Y = D.eyes;
-    for (const s of [1, -1]) {
+    if (Y) for (const s of [1, -1]) {
       const o = W(hx(Y.from)), d = v3.norm([Y.dir[0] * s, Y.dir[1], Y.dir[2]]); const t = C.ray(o, d); const c = v3.add(o, v3.mul(d, t)); const n = v3.norm([Y.n[0] * s, Y.n[1], Y.n[2]]);
       const a = v3.norm(v3.sub(Y.up, v3.mul(n, v3.dot(Y.up, n)))); const b = v3.mul(v3.cross(n, a), s); const ci = hxi(unW({ x: c[0], y: c[1], z: c[2] })); EYES.push({ c, n, a, b, s, ca: [ci.x, ci.y, ci.z], size: Y.size });
     }

@@ -10,17 +10,18 @@ import { quadCage, WOLF_DEF, sweep, PROF, eyePair, eyeMat, eyeGeo, ramp, lowN, m
 // a mane built from the neck loops (swollen, jagged, ending in a collar round the face), a broad skull, a short deep muzzle,
 // small round-tipped ears, thick forearms and big paws. The goat's neck and head rise from the back (a long face, a bar-pupil
 // eye, a beard, ridged horns curling back); the tail is the serpent, ending in its own head and hinged jaw.
-const LT = WOLF_DEF.trunk.map(([A, B, W, jag = 0], i) => {
-  A = [...A]; B = [...B]; let k = 1.18; const mane = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1.08, 1.3, 1.62, 1.86, 1.96, 1.82][i];
+export const lionTrunk = (maned = true) => WOLF_DEF.trunk.map(([A, B, W, jag = 0], i) => { // (the sphinx borrows it, maneless)
+  A = [...A]; B = [...B]; let k = 1.18; const mane = !maned ? 0 : [0, 0, 0, 0, 0, 0, 0, 0, 0, 1.08, 1.3, 1.62, 1.86, 1.96, 1.82][i];
   if (i === 3) B[1] = 0.54; if (i === 4) B[1] = 0.53; if (i === 5) B[1] = 0.5; // a lion's deep, untucked belly
   if (mane) { k *= mane; const g = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.04, 0.07, 0.08, 0.075][i]; A[1] += g; B[1] -= g * 0.85; jag = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.03, 0.08, 0.2, 0.24, 0.26, 0.3][i]; }
   if (i >= 15 && i <= 17) k = 1.2; // the broad skull
   if (i >= 18) { const sz = (z) => (z > 0.787 ? 0.787 + (z - 0.787) * 0.6 : z); A[0] = sz(A[0]); B[0] = sz(B[0]); B[1] -= 0.012; A[1] += 0.004; k = 1.32; } // a short, deep, blunt muzzle
-  return [A, B, W.map((w) => w * k), jag];
+  return [A, B, W.map((w) => w * k), maned ? jag : 0];
 });
+const LT = lionTrunk(true);
 const LJAW = WOLF_DEF.jaw.rows.map(([A, B, W]) => { const sz = (z) => (z > 0.787 ? 0.787 + (z - 0.787) * 0.6 : z); return [[sz(A[0]), A[1]], [sz(B[0]), B[1] - 0.01], W.map((w) => w * 1.32)]; });
-const legT = (rows, kx, kw, paw, kd) => rows.map(([A, B, cx, W, w], i) => { const p = i >= rows.length - 4 ? paw : 1; const toe = i >= rows.length - 2 ? 0.03 : 0; const m = (A[0] + B[0]) / 2, d = i < 2 ? 1 : kd * (i >= rows.length - 4 ? 1.1 : 1); return [[m + (A[0] - m) * d + toe, A[1]], [m + (B[0] - m) * d, B[1]], cx * kx, W.map((x) => x * kw * p), w]; });
-const lionWarp = ([x, y, z]) => [x * 1.3, (y < 0.6 ? y * 0.85 : y - 0.09) * 1.3, (z < 0.43 ? z * 1.1 : z + 0.043) * 1.3]; // shorter, heavier legs
+export const legT = (rows, kx, kw, paw, kd) => rows.map(([A, B, cx, W, w], i) => { const p = i >= rows.length - 4 ? paw : 1; const toe = i >= rows.length - 2 ? 0.03 : 0; const m = (A[0] + B[0]) / 2, d = i < 2 ? 1 : kd * (i >= rows.length - 4 ? 1.1 : 1); return [[m + (A[0] - m) * d + toe, A[1]], [m + (B[0] - m) * d, B[1]], cx * kx, W.map((x) => x * kw * p), w]; });
+export const lionWarp = ([x, y, z]) => [x * 1.3, (y < 0.6 ? y * 0.85 : y - 0.09) * 1.3, (z < 0.43 ? z * 1.1 : z + 0.043) * 1.3]; // shorter, heavier legs
 const DY = -0.117, dy = (p) => [p[0], p[1] + DY, p[2]];
 // the serpent tail (final space): [z, y, r] from the rump back and up
 const STAIL = [[-0.64, 0.885, 0.078], [-0.78, 0.91, 0.074], [-0.93, 0.96, 0.068], [-1.07, 1.03, 0.062], [-1.19, 1.13, 0.057], [-1.28, 1.26, 0.052], [-1.33, 1.4, 0.047], [-1.34, 1.52, 0.043], [-1.32, 1.6, 0.04]];

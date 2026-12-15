@@ -20,6 +20,7 @@ const OBS = hex('#1c1822'), OBS2 = hex('#2e2838'), OBS3 = hex('#3e3648'), GOLD =
 /** the continuous body's flesh as polished stone: keeps its painted anatomy (each texel's light against the skin
  *  colour) and lays the stone over it: obsidian clouded with gold-leaf veins, ivory, the king split down the middle, or
  *  the rook's coursed basalt. The clothes, armour and trim are the body's own layers (c.lay), left as painted. */
+const FL = hex('#4a4256'), FL2 = hex('#5a5068'); // polished obsidian flesh, lit enough that a face reads at battle distance
 const fleshHook = ({ skin = 'obsidian' } = {}) => (paint, P, spec) => {
   const H = P.H, sk = spec.skin, sL = Math.max(1, lum(sk));
   const put = (o, col, k) => { o[0] = Math.min(255, col[0] * k); o[1] = Math.min(255, col[1] * k); o[2] = Math.min(255, col[2] * k); };
@@ -27,12 +28,12 @@ const fleshHook = ({ skin = 'obsidian' } = {}) => (paint, P, spec) => {
     if (w < 0.035) return put(o, vein, Math.max(0.85, Math.min(1.2, r)) * (w < 0.012 ? 1.12 : 1)); put(o, n > 0.6 ? cloud : base, r * (1 + (n - 0.5) * 0.1)); };
   return wrapAll(paint, (c, o, key) => {
     if (c.lay || key === 'shoe') return; const r = lum(o) / sL;
-    if (skin === 'split') { const ax = Math.abs(c.x); if (ax < 0.0045 * H) return put(o, GOLD2, Math.max(0.9, r)); return c.x > 0 ? marble(c, o, r, IVORY, IVORY2, IVORY2, 20) : marble(c, o, r, OBS2, OBS3, GOLD); }
+    if (skin === 'split') { const ax = Math.abs(c.x); if (ax < 0.0045 * H) return put(o, GOLD2, Math.max(0.9, r)); return c.x > 0 ? marble(c, o, r, IVORY, IVORY2, IVORY2, 20) : marble(c, o, r, FL, FL2, GOLD); }
     if (skin === 'basalt') { // coursed ashlar: blocks offset per course, dark mortar, the odd gold-inlaid block
       const cy = c.y / (0.042 * H), row = Math.floor(cy), cx = (Math.atan2(c.x, c.z) / Math.PI) * 6 + (row % 2) * 0.5, fy = cy - row, fx = cx - Math.floor(cx); const id = K.vnoise(Math.floor(cx) * 3.1, row * 1.7, 0.5);
       if (fy < 0.08 || fx < 0.04) return put(o, [26, 22, 30], r); return put(o, id > 0.82 ? GOLD : id > 0.55 ? hex('#6a6272') : id > 0.3 ? hex('#57505e') : hex('#463f4c'), r * (fy > 0.84 ? 1.12 : fx > 0.92 ? 0.88 : 1) * (1 + (id - 0.5) * 0.12));
     }
-    marble(c, o, r, OBS2, OBS3, GOLD);
+    marble(c, o, r, FL, FL2, GOLD);
   });
 };
 const wrapAll = (paint, fn) => { const w = (f, key) => (f ? (c, o) => { f(c, o); fn(c, o, key); } : f); return { ...paint, acc: w(paint.acc || paint.body, 'acc'), body: w(paint.body, 'body'), skin: w(paint.skin, 'skin'), hand: w(paint.hand, 'hand'), head: w(paint.head, 'head'), shoe: w(paint.shoe || paint.body, 'shoe') }; }; // fn(c, o, painterKey)
@@ -119,7 +120,7 @@ const PAWN_CLIPS = { attack: [[0, {}], [0.25, { chest: [-0.05, 0.35, 0], uarmR: 
 export const warmPawn = () => { prop('chess-pawn-helm', pawnHelm, PAL, P_OPT(3200)); prop('chess-dory', dory, PAL, P_OPT(1200, 256)); prop('chess-pawn-crown', pawnCrown, PAL, P_OPT(1200, 128, 0.006)); };
 export const createChessPawn = (seed = 1) => limboBeast({
     id: 'black_pawn', height: 1.9, blood: [0.55, 0.38, 0.08], speed: 1.0, sway: 0.45, impact: 0.45, attack: 'attack', clips: PAWN_CLIPS, expr: 'cool', angry: 'angry',
-    app: { skin: 0x3e3848, hair: 0x111111, hairStyle: 'bald', build: 'broad', age: 0.3, eyeColor: 0xffc860, height: 1 },
+    app: { skin: 0x4a4256, hair: 0x111111, hairStyle: 'bald', build: 'broad', age: 0.3, eyeColor: 0xffc860, height: 1 },
     outfit: {}, overrides: { eyeH: 1.2 }, hook: fleshHook(), hover: onBase,
     body: { traps: 0.5, greaves: { col: 0xc8963a, patina: 0 }, // an ebony muscle cuirass on a gold girdle, black leather pteruges tipped in gold, gold greaves
       dress: { top: 'tunic', kind: 'metal', anat: true, col: 0x2c2834, patina: 0, len: 'thigh', skirtKind: 'leather', skirtCol: 0x231e2a, trim: 0xc8963a, tabs: true, flare: 0.05, belt: 0xc8963a, beltKind: 'metal' } },
@@ -173,7 +174,7 @@ const KHCLIPS = {
 const KRCLIPS = { attack: [[0, {}], [0.25, { chest: [0, 0.35, 0], uarmR: [-0.4, 0, -0.5], farmR: [-1.4, 0, 0] }], [0.48, { chest: [0.12, -0.3, 0], uarmR: [-1.4, 0, -0.1], farmR: [-0.2, 0, 0] }], [0.9, {}]] }; // the lance couched, then driven home
 const RIDER = {
   id: 'chess-knight-rider', height: 1.8, attack: 'idle', clips: KRCLIPS, impact: 0.48, sway: 0.5, blood: [0.55, 0.38, 0.08], fall: false,
-  app: { skin: 0x3e3848, hair: 0x111111, hairStyle: 'bald', build: 'broad', age: 0.4, eyeColor: 0xffc860, height: 1 }, outfit: {}, severed: ['thigh_l', 'thigh_r'], hook: fleshHook(),
+  app: { skin: 0x4a4256, hair: 0x111111, hairStyle: 'bald', build: 'broad', age: 0.4, eyeColor: 0xffc860, height: 1 }, outfit: {}, severed: ['thigh_l', 'thigh_r'], hook: fleshHook(),
   body: { traps: 0.5, dress: { top: 'tunic', kind: 'metal', anat: true, col: 0x2c2834, patina: 0, len: 'none', belt: 0xc8963a, beltKind: 'metal' } },
   build(ctx) {
     const { sc } = ctx; polish(ctx);
@@ -228,9 +229,9 @@ const BISHOP_CLIPS = {
 export const warmBishop = () => { prop('chess-mitre', mitre, PAL, P_OPT(2600, 256, 0.007)); prop('chess-sunstaff', sunStaff, PAL, P_OPT(1800, 256)); };
 export const createChessBishop = (seed = 1) => limboBeast({
   id: 'oracle_bishop', height: 2.05, blood: [0.55, 0.38, 0.08], speed: 0.8, sway: 0.6, impact: 0.45, attack: 'attack', clips: BISHOP_CLIPS, expr: 'cool', angry: 'angry',
-  app: { skin: 0x3e3848, hair: 0xe6dcc6, hairStyle: 'long', facialHair: 'beard', build: 'slim', age: 0.85, eyeColor: 0xffe8a0, height: 1 },
+  app: { skin: 0x4a4256, hair: 0xe6dcc6, hairStyle: 'long', facialHair: 'beard', build: 'slim', age: 0.85, eyeColor: 0xffe8a0, height: 1 },
   outfit: {}, overrides: { hairVolume: 1.2 }, hook: fleshHook(), hover: onBase,
-  body: { dress: { top: 'robe', sleeves: 'long', col: 0x2a2434, over: 0.74, overCol: 0xd2c6aa, trim: 0xc8963a, pat: 'key', orphrey: 0xc8963a, len: 'ankle', flare: 0.16, folds: 0.02, belt: 0xc8963a } }, // a black robe under an ivory chasuble, gold meander hems, a gold orphrey, a gold cincture
+  body: { dress: { top: 'robe', sleeves: 'long', col: 0x2a2434, over: 0.74, overCol: 0xd2c6aa, trim: 0xc8963a, pat: 'key', trimW: 3, orphrey: 0xc8963a, len: 'ankle', flare: 0.16, folds: 0.02, belt: 0xc8963a } }, // a black robe under an ivory chasuble, gold meander hems, a gold orphrey, a gold cincture
   build(ctx) {
     const { sc } = ctx; polish(ctx, 0.5);
     const mt = prop('chess-mitre', mitre, PAL, P_OPT(2600, 256, 0.007)); const g = new THREE.Group(); const mm = K.mesh(mt.geo, mt.mat); mm.position.set(0, -1.593, -0.0216); g.add(mm); g.scale.setScalar(1.06); mount(ctx, 'head', g, { at: [0, 0.0, 0.0] });
@@ -261,7 +262,7 @@ export const createChessRook = (seed = 1) => limboBeast({
   app: { skin: 0x57505e, hair: 0x222222, hairStyle: 'bald', build: 'heavy', age: 0.9, eyeColor: 0xff8a3a, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: fleshHook({ skin: 'basalt' }), hover: onBase, body: { headK: 1, traps: 1.4, hand: 1.2, belt: { kind: 'metal', col: 0xc8963a, y: 1.1, w: 0.036, buckle: null } },
   build(ctx) {
     const { sc } = ctx; const m = ctx.L.mesh.material; m.roughness = 0.85;
-    const crown = chessPiece('rook', 'ebony'); crown.children[0].visible = false; crown.children[1].visible = false; crown.scale.setScalar(0.8); mount(ctx, 'head', crown, { at: [0, 0.22 * sc - 0.48, -0.01 * sc] }); // the rook's crenellated top as his crown
+    const crown = chessPiece('rook', 'ebony'); crown.children[0].visible = false; crown.children[1].visible = false; crown.scale.setScalar(0.8); mount(ctx, 'head', crown, { at: [0, (ctx.L.face ? 0.17 : 0.22) * sc - 0.48, -0.01 * sc] }); // the rook's crenellated top as his crown
     for (const [b, x] of [['uarmL', 0.05], ['uarmR', -0.05]]) { const t = chessPiece('rook', 'ebony'); t.scale.setScalar(0.42); mount(ctx, b, t, { at: [x * sc, -0.1 * sc, 0] }); } // two turrets for pauldrons
     robe(ctx, robeMat('rook-tower', hex('#4a4452'), GOLD), 1.55); // the lower body widens into a tower's base
     const ga = prop('chess-gate', gate, ROOK_PAL, P_OPT(2200, 256, 0.007)); const gm = K.mesh(ga.geo, ga.mat); gm.scale.setScalar(1.3); mount(ctx, 'chest', gm, { at: [0, 0.0, 0.17 * sc] }); ctx.vars.gate = gm.material;
@@ -290,9 +291,9 @@ const QUEEN_CLIPS = {
 export const warmQueen = () => { prop('chess-coronet', coronet, PAL, P_OPT(2400, 256, 0.006)); prop('chess-sceptre', sceptre, PAL, P_OPT(1200, 128)); qSnakeMat(); };
 export const createChessQueen = (seed = 1) => limboBeast({
   id: 'black_queen', height: 2.25, blood: [0.2, 0.6, 0.3], speed: 0.9, sway: 1.0, impact: 0.45, attack: 'attack', clips: QUEEN_CLIPS, expr: 'cool', angry: 'angry',
-  app: { skin: 0x3e3848, hair: 0x111111, hairStyle: 'buzz', bodyShape: 1, build: 'slim', age: 0.1, eyeColor: 0x3aff9a, mouth: 1, face: 7, brows: 3, height: 1 },
+  app: { skin: 0x4a4256, hair: 0x111111, hairStyle: 'buzz', bodyShape: 1, build: 'slim', age: 0.1, eyeColor: 0x3aff9a, mouth: 1, face: 7, brows: 3, height: 1 },
   outfit: {}, overrides: { makeup: { liner: 1, lash: 1, shadow: [30, 120, 80] }, lipstick: 0x1a0a20 }, hook: fleshHook(),
-  body: { dress: { top: 'peplos', col: 0x2a2236, over: true, overCol: 0x1c4636, trim: 0xc8963a, pat: 'key', len: 'ankle', flare: 0.2, folds: 0.02, belt: 0xc8963a, beltKind: 'metal' } }, // a black peplos under an emerald overfold, gold meanders, a gold girdle hover: onBase,
+  body: { dress: { top: 'peplos', col: 0x2a2236, over: true, overCol: 0x1c4636, trim: 0xc8963a, pat: 'key', trimW: 3, len: 'ankle', flare: 0.2, folds: 0.02, belt: 0xc8963a, beltKind: 'metal' } }, // a black peplos under an emerald overfold, gold meanders, a gold girdle hover: onBase,
   build(ctx) {
     const { L, P, sc } = ctx; polish(ctx, 0.38);
     const cr = prop('chess-coronet', coronet, PAL, P_OPT(2400, 256, 0.006)); const cm = K.mesh(cr.geo, cr.mat); mount(ctx, 'head', cm, { at: [0, (P.browY + 0.05 - L.restOf('head').y) * sc, (P.hcz - L.restOf('head').z) * sc] });
@@ -333,9 +334,9 @@ const GOD_CLIPS = {
 export const warmGod = () => { prop('chess-king-crown', kingCrown, PAL, P_OPT(2600, 256, 0.006)); prop('chess-white-pawn', whitePawn, PAL, P_OPT(600, 64, 0.004)); capeMat(); };
 export const createGrandmaster = (seed = 1) => limboBeast({
   id: 'pessokrator', height: 3.3, chest: [1.08, 1.02, 1.06], blood: [1.0, 0.92, 0.7], speed: 0.7, sway: 0.5, impact: 0.5, attack: 'attack', clips: GOD_CLIPS, expr: 'cool', angry: 'angry',
-  app: { skin: 0x3e3848, hair: 0xe6dcc6, hairStyle: 'long', facialHair: 'beard', build: 'broad', age: 0.65, eyeColor: 0xffffff, height: 1 },
+  app: { skin: 0x4a4256, hair: 0xe6dcc6, hairStyle: 'long', facialHair: 'beard', build: 'broad', age: 0.65, eyeColor: 0xffffff, height: 1 },
   outfit: {}, overrides: { hairVolume: 1.4 }, hook: fleshHook({ skin: 'split' }), hover: onBase,
-  body: { traps: 0.8, dress: { top: 'robe', sleeves: 'long', col: 0x1a1834, trim: 0xe6dcc6, trim2: 0x1c1822, pat: 'checker', orphrey: 0xc8963a, len: 'ankle', flare: 0.22, folds: 0.022, belt: 0xc8963a, beltKind: 'metal' } }, // the night robe hemmed in a checkerboard
+  body: { traps: 0.8, dress: { top: 'robe', sleeves: 'long', col: 0x1a1834, trim: 0xe6dcc6, trim2: 0x1c1822, pat: 'checker', trimW: 3, orphrey: 0xc8963a, len: 'ankle', flare: 0.22, folds: 0.022, belt: 0xc8963a, beltKind: 'metal' } }, // the night robe hemmed in a checkerboard
   build(ctx) {
     const { L, P, sc } = ctx; polish(ctx, 0.45); const m = ctx.L.mesh.material; m.emissive = new THREE.Color(0.25, 0.22, 0.4); m.emissiveIntensity = 0.12; ctx.vars.glow = m;
     const cr = prop('chess-king-crown', kingCrown, PAL, P_OPT(2600, 256, 0.006)); const cm = K.mesh(cr.geo, cr.mat); mount(ctx, 'head', cm, { at: [0, (P.browY + 0.04 - L.restOf('head').y) * sc, (P.hcz - L.restOf('head').z) * sc] });

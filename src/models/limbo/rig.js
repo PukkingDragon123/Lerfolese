@@ -485,7 +485,7 @@ function wearOf(H) {
   const lk = body.legs || 'human'; W.legK = typeof lk === 'string' ? [lk, lk] : [lk.L || 'human', lk.R || 'human'];
   const D = body.dress;
   if (D) {
-    const lay = { kind: D.kind || 'cloth', col: rgbOf(D.col ?? 0x8a7a64), trim: D.trim != null ? rgbOf(D.trim) : null, trim2: D.trim2 != null ? rgbOf(D.trim2) : null, orph: D.orphrey != null ? rgbOf(D.orphrey) : null, patina: D.patina ?? 1, anat: D.anat ? 1 : 0, pat: D.pat || 'band', patches: (D.patches || []).map(rgbOf), ragged: D.ragged || 0, drape: D.top || 'chiton', seed: 3 };
+    const lay = { kind: D.kind || 'cloth', col: rgbOf(D.col ?? 0x8a7a64), trim: D.trim != null ? rgbOf(D.trim) : null, trim2: D.trim2 != null ? rgbOf(D.trim2) : null, trimW: D.trimW || 1, orph: D.orphrey != null ? rgbOf(D.orphrey) : null, patina: D.patina ?? 1, anat: D.anat ? 1 : 0, pat: D.pat || 'band', patches: (D.patches || []).map(rgbOf), ragged: D.ragged || 0, drape: D.top || 'chiton', seed: 3 };
     if (D.top !== 'none') W.top = { ...lay, band: D.top === 'bandeau' ? [P.bustY - 0.055, P.bustY + 0.05] : [P.hipY + 0.02, P.neckBase - 0.004], scoop: D.top !== 'bandeau', tk: D.top === 'bandeau' ? 0.004 : lay.kind === 'wool' ? 0.009 : 0.006,
       sleeve: D.sleeves || 'none', sleeveTo: D.sleeves === 'long' ? P.wristY + 0.024 : D.sleeves === 'short' ? P.elbowY + 0.1 : D.sleeves === 'loose' ? P.elbowY + 0.07 : 9 };
     const hem = typeof D.len === 'number' ? D.len : { ankle: P.ankleY + 0.045, calf: P.kneeY - 0.14, knee: P.kneeY + 0.02, thigh: P.kneeY + 0.17 }[D.len || 'knee'];
@@ -604,8 +604,8 @@ function basePainters(H, W) {
     if (tg?.fold) { const v = tg.fold(th, c.y) * Math.min(1, (L.top ?? 9) - c.y > 0 ? ((L.top ?? 9) - c.y) / 0.12 : 1); f *= v < -0.42 ? 0.84 : v < -0.12 ? 0.93 : v > 0.55 ? 1.08 : 1; } else f *= drapeShade(c, L, th);
     if (c.part === 'torso' && Math.abs(c.x) / (Math.hypot(c.x, c.z) || 1) > 0.988) f *= c.py % 3 === 0 ? 1.06 : 0.82; // side seams
     if (d < 0.0028) f *= 1.1; else if (d > 0.0055 && d < 0.008) f *= c.px % 3 === 0 ? 0.8 : 0.95; else if (d > 0.0095 && d < 0.0125) f *= 0.86; // the hem: a worn edge, stitches, the fold line
-    const tx = tg?.tex || 0.0026;
-    if (L.trim && d > 0.0135 && d < 0.0135 + tx * 8) { const row = Math.floor((d - 0.0135) / tx); col = L.trim; f = row === 0 || row === 7 ? 0.7 : 1; if (row > 0 && row < 7 && L.pat === 'key' && KEY[row - 1][((c.px % 6) + 6) % 6] === '#') f = 0.6; else if (row > 2 && row < 5 && L.pat === 'dots' && c.px % 5 < 2) f = 0.66; else if (row > 0 && row < 7 && L.pat === 'checker' && (Math.floor(c.px / 3) + (row > 3 ? 1 : 0)) % 2) { col = L.trim2 || mulc(L.col, [0.5, 0.5, 0.5]); f = 1; } }
+    const tW = L.trimW || 1, tx = (tg?.tex || 0.0026) * tW, qx = Math.floor(c.px / tW); // (a wider band draws its pattern in bigger pixels)
+    if (L.trim && d > 0.0135 && d < 0.0135 + tx * 8) { const row = Math.floor((d - 0.0135) / tx); col = L.trim; f = row === 0 || row === 7 ? 0.7 : 1; if (row > 0 && row < 7 && L.pat === 'key' && KEY[row - 1][((qx % 6) + 6) % 6] === '#') f = 0.6; else if (row > 2 && row < 5 && L.pat === 'dots' && qx % 5 < 2) f = 0.66; else if (row > 0 && row < 7 && L.pat === 'checker' && (Math.floor(qx / 3) + (row > 3 ? 1 : 0)) % 2) { col = L.trim2 || mulc(L.col, [0.5, 0.5, 0.5]); f = 1; } }
     if (L.orph && c.nz > 0.25 && Math.abs(c.x) < 0.016 && (c.part === 'torso' || c.part === 'skirt') && d > 0.012) { const e = Math.abs(c.x); col = L.orph; f = e > 0.0125 ? 0.7 : (L.pat === 'key' && KEY[Math.min(5, Math.floor((0.0125 - e) / 0.0042) * 2)][((c.py % 6) + 6) % 6] === '#') ? 0.72 : 1.04; } // an orphrey: the gold band down the front
     if (lowN(c, 5, L.seed || 0) > 0.7) f *= 0.92; if (c.ny > 0.55) f *= 1.04; // a few soft stains, sun-faded tops
     set3(o, col, stp(f));
