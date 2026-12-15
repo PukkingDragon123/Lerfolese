@@ -128,8 +128,8 @@ const TAIL_TIP = [0, 0.248, -0.597];
 const TB = ['tail1', 'tail2', 'tail3', 'tail4'];
 // ---------------------------------------------------------------- lower jaw loops [top [z, y], bottom [z, y], half-widths at F3]
 const F3 = [0.1, 0.5, 0.82];
-const JAW = [[[0.68, 0.9], [0.69, 0.862], [0.04, 0.045, 0.034]], [[0.74, 0.896], [0.745, 0.856], [0.036, 0.038, 0.029]], [[0.8, 0.897], [0.8, 0.861], [0.029, 0.03, 0.023]], [[0.855, 0.899], [0.855, 0.869], [0.025, 0.025, 0.019]], [[0.9, 0.9], [0.898, 0.88], [0.019, 0.018, 0.013]]];
-const CHIN = [0, 0.89, 0.91];
+const JAW = [[[0.68, 0.9], [0.69, 0.862], [0.04, 0.045, 0.034]], [[0.74, 0.896], [0.745, 0.856], [0.036, 0.038, 0.029]], [[0.8, 0.897], [0.8, 0.856], [0.029, 0.031, 0.024]], [[0.852, 0.899], [0.852, 0.863], [0.025, 0.026, 0.02]], [[0.89, 0.9], [0.888, 0.874], [0.02, 0.02, 0.015]]];
+const CHIN = [0, 0.886, 0.9];
 const jawTop = (z) => { for (let i = 0; i + 1 < JAW.length; i++) { const [z0, y0] = JAW[i][0], [z1, y1] = JAW[i + 1][0]; if (z <= z1 || i + 2 === JAW.length) return y0 + (y1 - y0) * Math.max(0, Math.min(1, (z - z0) / (z1 - z0))); } return 0.9; };
 
 const EYES = []; // eye frames found on the finished skull (for the painter and the eye lenses)
@@ -165,7 +165,7 @@ function build(C) {
   // ears: a cupped triangle, the open front facing forward and out
   for (const s of [1, -1]) {
     const L = s > 0 ? '_L' : '_R'; const o = [0.052 * s, 0.996, 0.674]; const up = v3.norm([0.42 * s, 1, -0.16]); let fw = v3.norm([0.34 * s, 0, 1]); fw = v3.norm(v3.sub(fw, v3.mul(up, v3.dot(fw, up)))); const lat = v3.mul(v3.cross(up, fw), s);
-    const base = [[0.034, 0.008], [0.003, -0.002], [-0.029, 0.008], [-0.026, -0.01], [0, -0.018], [0.03, -0.011]];
+    const base = [[0.034, 0.01], [0.003, -0.001], [-0.029, 0.01], [-0.026, -0.013], [0, -0.024], [0.03, -0.014]];
     const H = [[0, 1.05, 1], [0.031, 0.98, 0.92], [0.057, 0.68, 0.66], [0.077, 0.34, 0.36]];
     const R = H.map(([h, sl, sd]) => ({ pts: base.map(([a, f]) => hx(v3.add(o, v3.mul(up, h), v3.mul(lat, a * sl), v3.mul(fw, f * sd)))), w: h ? 'ear' + L : [['ear' + L, 0.7], ['head', 0.3]], c: hx(v3.add(o, v3.mul(up, h), v3.mul(fw, -0.013 * sd))) }));
     C.loft(R, { end: hx(v3.add(o, v3.mul(up, 0.095), v3.mul(fw, -0.004))) });
@@ -310,7 +310,7 @@ const SPEC = {
     const fang = K.uvMat('wolf-fang', 16, 32, (u, v, o) => K.tone(hex('#efe6d2'), K.band(0.64 + Math.cos(u * 6.28) * 0.16 - v * 0.2, 3), o.col));
     const parts = [];
     for (const s of [-1, 1]) {
-      parts.push([curved(hx([0.0205 * s, 0.905, 0.893]), [0.08 * s, -1, 0.06], 0.024 * HK, 0.0055 * HK, [0, 0, -0.003], 3, 4), 'head'], [curved(hx([0.0165 * s, 0.894, 0.898]), [0.05 * s, 1, 0.05], 0.019 * HK, 0.005 * HK, [0, 0, 0.002], 3, 4), 'jaw']); // canines
+      parts.push([curved(hx([0.021 * s, 0.905, 0.876]), [0.08 * s, -1, 0.06], 0.024 * HK, 0.0055 * HK, [0, 0, -0.003], 3, 4), 'head'], [curved(hx([0.0165 * s, 0.894, 0.885]), [0.05 * s, 1, 0.05], 0.019 * HK, 0.005 * HK, [0, 0, 0.002], 3, 4), 'jaw']); // canines
       for (const z of [0.85, 0.815]) parts.push([curved(hx([0.023 * s, 0.904, z]), [0, -1, 0], 0.008 * HK, 0.0045 * HK, [0, 0, 0], 3, 4), 'head'], [curved(hx([0.02 * s, 0.894, z + 0.012]), [0, 1, 0], 0.006 * HK, 0.0035 * HK, [0, 0, 0], 3, 4), 'jaw']); // carnassial row
     }
     rigidSkinned(ctx.B, parts, ctx.own(fang), ctx.model);
