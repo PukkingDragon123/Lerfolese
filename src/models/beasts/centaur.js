@@ -38,8 +38,8 @@ const SKIN = hex('#b08a6a');
 const riderHook = (paint, P, spec) => {
   const H = P.H, sk = spec.skin;
   const wrap = (fn) => (c, o) => {
-    fn(c, o); if (!near(o, sk, 0.12)) return;
-    if (Math.abs(c.x * 0.8 + (c.y - P.bustY) * 0.6) < 0.018 * H && c.y > P.pelvisY && c.y < P.shoulderY) return recolor(o, hex('#4a2c1a'), sk, 0, c, 'leather'); // quiver strap
+    fn(c, o); if (c.lay || !near(o, sk, 0.12)) return;
+    if (!c.tg && Math.abs(c.x * 0.8 + (c.y - P.bustY) * 0.6) < 0.018 * H && c.y > P.pelvisY && c.y < P.shoulderY) return recolor(o, hex('#4a2c1a'), sk, 0, c, 'leather'); // quiver strap
     recolor(o, SKIN, sk, 0, c, 'skin', 0.7);
   };
   return { ...paint, acc: wrap(paint.acc || paint.body), body: wrap(paint.body), skin: wrap(paint.skin), hand: wrap(paint.hand) };
@@ -53,6 +53,7 @@ function bow(ctx) {
 const RIDER = {
   id: 'centaur-rider', height: 1.75, attack: 'idle', clips: RCLIPS, impact: 0.5, sway: 0.6, blood: [0.12, 0.004, 0.006], fall: false,
   app: { skin: 0xb08a6a, hair: 0x2a1a12, hairStyle: 'long', facialHair: 'beard', build: 'broad', age: 0.55, eyeColor: 0x4a3420, height: 1 }, outfit: {}, severed: ['thigh_l', 'thigh_r'], hook: riderHook, overrides: { hairVolume: 1.3 },
+  body: { traps: 0.4, straps: [{ from: 'L', col: 0x4a2c1a, w: 0.036, studs: 0x9a7a44 }] }, // the quiver's baldric
   build(ctx) {
     bow(ctx); const lm = K.uvMat('npc-laurel', 32, 16, (u, v, o) => { const leaf = Math.abs(((u * 18) % 1) - 0.5) < 0.3; K.tone(leaf ? hex('#4a7a34') : hex('#3a5a28'), K.band(0.5 + Math.cos(u * 6.28) * 0.15), o.col); });
     const hr = ctx.L.restOf('head'); const l = new K.Loft(4, 18).set((t, p) => p.set(0, t * 0.02, 0), () => [0.105, 0.11], {}); mount(ctx, 'head', K.mesh(l.geo, lm), { at: [0, (ctx.P.browY + 0.03 - hr.y) * ctx.sc, (ctx.P.hcz - hr.z) * ctx.sc] });

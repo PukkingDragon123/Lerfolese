@@ -509,33 +509,86 @@ const BIRD_SPEC = {
 };
 
 // ================================================================== KHALKOTAUROS (the bronze bull)
-const BU = { Lb: 1.35, Hw: 1.18, W: 0.26, Ln: 0.3, Lh: 0.55, Hd: -0.04, tail: 4, tailDir: [0, -0.85, -0.45], tailLen: 0.75 };
-const BULL = quadRows(BU); const UJ = J(BULL); const UH = UJ.head;
-const BULL_PAL = {
-  bronze: { s: 'metal', c: hex('#9a6c38'), me: 0.7, ro: 0.36, seam: 0.0035, glowC: [255, 160, 60], e: [200, 90, 20], rivet: 0.06 },
-  dark: { s: 'metal', c: hex('#5a3e22'), me: 0.65, ro: 0.45 }, glow: { s: 'dark', c: hex('#ffb040'), e: [255, 140, 30] }, hoof: { s: 'metal', c: hex('#2e2620'), me: 0.6, ro: 0.5, patina: false },
-  default: { s: 'metal', c: hex('#8e6434'), me: 0.7 },
-};
-function bullSculpt(S) {
-  sculptQuad(S, UJ, BU, { bulk: 1.28, depth: 1.15, tuck: 0.12, hoof: true, legR: 0.95, tags: { body: 'bronze', belly: 'bronze', leg: 'bronze', paw: 'hoof' } });
-  const [, hy, hz] = UH;
-  S.blob([0, 1.4, 0.42], [0.3, 0.2, 0.34], ['spine2', 'spine3'], { k: 0.08, tag: 'bronze' }); // the hump
-  S.limb([0, 1.22, 0.6], [0, 1.34, 0.9], 0.34, 0.22, ['neck1', 'neck2'], { k: 0.08, tag: 'bronze' });
-  S.blob([0, 1.0, 0.78], [0.12, 0.22, 0.15], 'neck1', { k: 0.06, tag: 'bronze' }); // dewlap
-  S.box([0, hy + 0.01, hz + 0.05], [0.16, 0.17, 0.17], 0.08, 'head', { k: 0.05, tag: 'bronze', imp: 3 });
-  S.limb([0, hy - 0.03, hz + 0.12], [0, hy - 0.12, hz + 0.38], 0.15, 0.12, 'head', { k: 0.05, tag: 'bronze', imp: 3 });
-  S.limb([0, hy - 0.16, hz + 0.12], [0, hy - 0.19, hz + 0.34], 0.1, 0.08, 'jaw', { k: 0.04, tag: 'dark', imp: 3 });
-  S.box([0, hy - 0.16, hz + 0.3], [0.1, 0.02, 0.12], 0.01, 'head', { k: 0.01, tag: 'glow', sub: true }); // the furnace maw
-  S.sym((s, L) => {
-    S.blob([0.065 * s, hy - 0.12, hz + 0.45], [0.035, 0.028, 0.025], 'head', { k: 0.01, tag: 'glow', sub: true }); // nostrils, lit from inside
-    S.blob([0.14 * s, hy + 0.06, hz + 0.18], [0.03, 0.022, 0.02], 'head', { k: 0.006, tag: 'glow', imp: 4 }); // furnace eyes
-    S.blob([0.15 * s, hy + 0.09, hz + 0.18], [0.05, 0.02, 0.04], 'head', { k: 0.015, tag: 'dark', imp: 3 });
-    S.blob([0.19 * s, hy + 0.12, hz - 0.02], [0.08, 0.04, 0.02], 'ear' + L, { k: 0.015, tag: 'dark', rot: [0, 0, -0.4 * s] });
-  });
-  S.blob([0, 1.05, 0.0], [0.08, 0.08, 0.1], 'spine2', { k: 0.03, tag: 'glow' }); // the belly furnace door
-  const T = ['tail1', 'tail2', 'tail3', 'tail4']; const tp = T.map((n) => UJ[n]); tp.push(BULL.tailEnd); S.chain(tp, [0.045, 0.035, 0.03, 0.025, 0.06], T, { k: 0.03, tag: 'dark' });
+// An authored cage (wolf.js quadCage, like the boar) under a warp to bull size: a deep barrel on straight columns of legs, a
+// muscled hump over the withers, a hanging dewlap, a short thick neck, a broad flat forehead under the horns, a deep square
+// muzzle, cloven hooves and a long tail with a tuft. It is cast bronze: riveted plates, a polished back, verdigris low down,
+// and the furnace inside shows through the rib gaps, the nostrils, the mouth seam and a grated door under the belly.
+const UTR = [ // [A top [z, y], B bottom [z, y], half-widths at F8] (authored space; the warp makes it bull-sized)
+  [[-0.68, 0.9], [-0.7, 0.72], [0.05, 0.1, 0.13, 0.14, 0.14, 0.13, 0.1, 0.05]], // rump, the pin bones square
+  [[-0.62, 0.94], [-0.63, 0.58], [0.06, 0.12, 0.155, 0.17, 0.172, 0.165, 0.13, 0.07]], // croup
+  [[-0.52, 0.955], [-0.52, 0.5], [0.07, 0.13, 0.165, 0.18, 0.182, 0.172, 0.14, 0.07]], // hips, the haunch
+  [[-0.36, 0.95], [-0.36, 0.44], [0.065, 0.125, 0.165, 0.185, 0.19, 0.182, 0.15, 0.08]], // loin
+  [[-0.2, 0.955], [-0.2, 0.4], [0.065, 0.13, 0.18, 0.2, 0.205, 0.198, 0.165, 0.09]], // flank
+  [[-0.06, 0.965], [-0.06, 0.37], [0.065, 0.135, 0.19, 0.212, 0.216, 0.208, 0.172, 0.095]], // barrel
+  [[0.08, 0.985], [0.08, 0.36], [0.065, 0.135, 0.19, 0.215, 0.22, 0.21, 0.17, 0.09]], // ribs
+  [[0.22, 1.05], [0.22, 0.36], [0.062, 0.13, 0.188, 0.215, 0.222, 0.21, 0.17, 0.088]],
+  [[0.34, 1.13], [0.35, 0.37], [0.055, 0.12, 0.183, 0.218, 0.226, 0.212, 0.17, 0.085]], // the hump over the withers
+  [[0.45, 1.15], [0.49, 0.41], [0.05, 0.11, 0.17, 0.205, 0.214, 0.2, 0.15, 0.07]], // shoulders, the brisket
+  [[0.55, 1.1], [0.55, 0.46], [0.046, 0.1, 0.155, 0.182, 0.186, 0.16, 0.1, 0.04]], // the neck crest; the dewlap hangs below
+  [[0.63, 1.035], [0.6, 0.53], [0.044, 0.092, 0.14, 0.162, 0.162, 0.13, 0.075, 0.03]],
+  [[0.7, 0.985], [0.645, 0.6], [0.042, 0.086, 0.125, 0.142, 0.138, 0.11, 0.07, 0.03]], // throat
+  [[0.765, 0.965], [0.69, 0.67], [0.07, 0.1, 0.118, 0.124, 0.12, 0.104, 0.075, 0.036]], // the poll, between the horns
+  [[0.81, 0.94], [0.72, 0.68], [0.08, 0.104, 0.112, 0.114, 0.11, 0.098, 0.074, 0.04]], // the broad flat forehead
+  [[0.86, 0.885], [0.75, 0.665], [0.07, 0.092, 0.1, 0.1, 0.096, 0.086, 0.068, 0.038]], // the eyes
+  [[0.91, 0.82], [0.8, 0.648], [0.058, 0.075, 0.082, 0.083, 0.08, 0.075, 0.062, 0.035]], // the face
+  [[0.955, 0.76], [0.86, 0.636], [0.054, 0.07, 0.076, 0.077, 0.076, 0.071, 0.06, 0.034]], // the muzzle
+  [[0.99, 0.712], [0.915, 0.628], [0.05, 0.066, 0.073, 0.075, 0.074, 0.07, 0.058, 0.034]], // the nose pad
+  [[1.008, 0.684], [0.955, 0.628], [0.044, 0.058, 0.066, 0.068, 0.066, 0.062, 0.052, 0.032]],
+];
+const UTRH = UTR.map(([A, B, W], i) => [A, B, i >= 13 ? W.map((w) => w * 1.15) : W]); // the broad bull's head
+const legU = (rows, kd, hoof) => rows.map(([A, B, cx, W, w], i) => { const m = (A[0] + B[0]) / 2, d = i < 2 ? 1 : kd, h = i >= rows.length - 3 ? hoof : 1; return [[m + (A[0] - m) * d * h, A[1]], [m + (B[0] - m) * d * h, B[1]], cx * 1.02, W.map((x) => x * (i < 2 ? 1.15 : 1.04) * h), w]; });
+const bullWarp = ([x, y, z]) => [x * 1.5, y < 0.45 ? y * 1.55 : 0.6975 + (y - 0.45) * 1.25, z * 1.3];
+const UTAIL = [[-0.9, 1.25, 0.05], [-0.95, 1.13, 0.036], [-0.98, 0.96, 0.028], [-0.995, 0.77, 0.025], [-1.0, 0.6, 0.026], [-1.0, 0.5, 0.042], [-0.995, 0.42, 0.054], [-0.99, 0.35, 0.044]];
+const BUI = quadCage({
+  bones: () => {
+    const B = [['root', null, [0, 0, 0]], ['pelvis', 'root', [0, 0.84, -0.5]], ['spine1', 'pelvis', [0, 0.88, -0.2]], ['spine2', 'spine1', [0, 0.92, 0.1]], ['spine3', 'spine2', [0, 0.95, 0.38]],
+      ['neck1', 'spine3', [0, 0.9, 0.55]], ['neck2', 'neck1', [0, 0.87, 0.66]], ['head', 'neck2', [0, 0.86, 0.76]], ['jaw', 'head', [0, 0.68, 0.8]], ['ear_L', 'head', [0.1, 0.88, 0.79]], ['ear_R', 'head', [-0.1, 0.88, 0.79]]];
+    for (const [s, L] of [[1, '_L'], [-1, '_R']]) B.push(['farm' + L, 'spine3', [0.15 * s, 0.68, 0.44]], ['fore' + L, 'farm' + L, [0.155 * s, 0.38, 0.43]], ['fpaw' + L, 'fore' + L, [0.156 * s, 0.1, 0.445]],
+      ['thigh' + L, 'pelvis', [0.14 * s, 0.7, -0.46]], ['shin' + L, 'thigh' + L, [0.148 * s, 0.43, -0.42]], ['hock' + L, 'shin' + L, [0.15 * s, 0.2, -0.515]]);
+    return B;
+  },
+  warp: bullWarp,
+  tailBones: [['tail1', 'pelvis', [0, 1.24, -0.92]], ['tail2', 'tail1', [0, 1.02, -0.97]], ['tail3', 'tail2', [0, 0.76, -0.995]], ['tail4', 'tail3', [0, 0.5, -1.0]]],
+  HK: 1, HJ: [0, 0.86, 0.76], trunk: UTRH, lipFrom: 17, dense: 9, trunkStart: [0, 0.81, -0.71], nose: [0, 0.656, 1.012],
+  jaw: { rows: [[[0.84, 0.645], [0.82, 0.598], [0.066, 0.071, 0.055]], [[0.89, 0.634], [0.875, 0.592], [0.064, 0.067, 0.05]], [[0.93, 0.63], [0.92, 0.594], [0.058, 0.06, 0.044]], [[0.962, 0.63], [0.955, 0.602], [0.05, 0.05, 0.037]]], chin: [0, 0.61, 0.978] },
+  fore: legU(B_FORE, 1.35, 1.25), hind: legU(B_HIND, 1.28, 1.25), chainHw: [0.08, 0.05], legMix: { fr: 0.12, fk: 0.4, hr: 0.14, hk: 0.55 },
+  tail: { rows: UTAIL, tip: [0, 0.29, -0.985], bones: ['tail1', 'tail2', 'tail3', 'tail4'], root: 'pelvis', n: 8, flute: 0.75, twist: 0.3 },
+  ears: { o: [0.1, 0.875, 0.79], up: [1, 0.15, -0.25], fw: [0.2, -0.3, 1], base: [[0.05, 0.02], [0.005, -0.002], [-0.042, 0.02], [-0.04, -0.026], [0, -0.046], [0.044, -0.028]], H: [[0, 1, 1], [0.035, 0.95, 0.92], [0.065, 0.7, 0.66], [0.088, 0.34, 0.34]], tip: 0.105, depth: 0.022 },
+  eyes: { from: [0, 0.83, 0.84], dir: [1, 0.12, 0.28], n: [0.9, 0.18, 0.38], up: [0, 0.3, -1], size: [0.018, 0.011] },
+});
+const UX = { bronze: hex('#a2703a'), polish: hex('#c89a58'), dark: hex('#5e3e22'), seam: hex('#2e1e12'), verd: hex('#4e7a64'), verdD: hex('#355446'), iron: hex('#2e2620'), ember: hex('#ff9a3a'), coal: hex('#ffd27a') };
+const RIBS = [-0.3, -0.18, -0.06, 0.06, 0.18]; // the glowing gaps between the rib plates, in authored z
+function bullPaint(c0, o) {
+  const c = BUI.unW(c0), g = BUI.GROUP[c0.b] || 'body', ax = Math.abs(c.x), side = c.x >= 0 ? 1 : -1, inner = -c.nx * side; const n1 = lowN(c0, 6) - 0.5;
+  let col = mixq(UX.bronze, UX.polish, sst(0.45, 0.9, c.ny + n1 * 0.3), 2), L = 0.5 + c.ny * 0.04 + (lowN(c0, 9) - 0.5) * 0.04; o.me = 0.72; o.ro = 0.36;
+  const glow = (k = 1) => { ramp(UX.ember, 0.62, o.col); o.em = [255 * k, 120 * k, 26 * k]; o.me = 0.1; o.ro = 0.7; };
+  const seam = () => { ramp(UX.seam, 0.42, o.col); o.me = 0.5; o.ro = 0.6; };
+  if (g === 'body' || g === 'neck' || (g === 'leg' && c.y > 0.55 && inner < 0.3)) {
+    if (c.ny < -0.55 && ax < 0.075 && c.z > -0.1 && c.z < 0.14) { const bar = ((c.z + 0.1) / 0.048) % 1; if (ax > 0.064 || c.z < -0.088 || c.z > 0.128) return seam(); return bar < 0.45 ? glow(0.9) : (ramp(UX.iron, 0.45, o.col), (o.me = 0.6), (o.ro = 0.45)); } // the furnace door under the belly
+    for (const z of RIBS) if (Math.abs(c.z - z + (c.y - 0.7) * 0.12) < 0.0075 && c.y > 0.5 && c.y < 0.86 && c.ny > -0.4) return glow(sst(0.5, 0.62, c.y) * sst(0.86, 0.76, c.y) * 0.6 + 0.4); // fire through the ribs
+    const pl = [c.z > -0.36 ? 1 : 0, c.z > 0.26 ? 1 : 0, c.y > 0.86 ? 1 : 0].join(''); // plate seams: haunch, barrel, shoulder; the back strip
+    if (Math.abs(c.z + 0.36) < 0.006 || Math.abs(c.z - 0.26 + (c.y - 0.7) * 0.25) < 0.006 || (Math.abs(c.y - 0.86) < 0.005 && c.z > -0.5 && c.z < 0.5)) return seam();
+    const rv = [[-0.36, 0], [0.26, 0.25]].some(([z, k]) => { const zz = z - (c.y - 0.7) * k; return Math.abs(c.z - zz - 0.018) < 0.006 && Math.abs(((c.y * 22) % 1) - 0.5) < 0.16; }); // rivet rows
+    if (rv) { ramp(UX.polish, 0.66, o.col); return; }
+    if (c.z > 0.5 && c.ny < -0.2 && ax < 0.06) col = mixq(UX.verd, UX.verdD, sst(-0.4, -0.9, c.ny), 2); // verdigris in the dewlap folds
+    else if (c.ny < -0.5 + n1 * 0.2) col = mixq(UX.dark, UX.verdD, sst(-0.6, -0.95, c.ny), 2);
+    L += (pl.charCodeAt(0) + pl.charCodeAt(1) * 3 + pl.charCodeAt(2) * 7) % 5 * 0.012 - 0.024; // each plate a slightly different cast
+  } else if (g === 'head') {
+    if (c.z > 0.97 && c.nz > 0.3) { const d = Math.hypot(ax - 0.034, (c.y - 0.662) * 0.8); if (d < 0.013) return glow(1); ramp(UX.dark, 0.46, o.col); o.ro = 0.5; return; } // the nose pad, the nostrils lit from inside
+    if (c.z > 0.84 && c.y < 0.644 && c.ny < 0.2) return glow(0.8); // the mouth seam
+    let eyeD = 9; for (const e of BUI.EYES) eyeD = Math.min(eyeD, Math.hypot(c.x - e.ca[0], (c.y - e.ca[1]) * 1.2, c.z - e.ca[2])); if (eyeD < 0.026) return seam(); // the deep cast orbit
+    if (c.ny > 0.55 && c.z < 0.86) col = UX.polish; else if (c.ny < -0.3) col = UX.dark;
+    if (Math.abs(c.z - 0.79 + (c.y - 0.86) * 0.3) < 0.005 && c.ny > -0.2) return seam(); // the brow plate edge
+  } else if (g === 'jaw') { col = c.y > 0.624 ? UX.seam : UX.dark; if (c.y > 0.624 && c.ny > 0) return glow(0.8); }
+  else if (g === 'ear') { const E = BUI.EARS.find((e) => e.s === side); const fwd = c.nx * E.fw[0] + c.ny * E.fw[1] + c.nz * E.fw[2]; col = fwd > 0.35 ? UX.seam : UX.bronze; }
+  else if (g === 'leg' || g === 'paw') {
+    if (c.y < 0.05) { ramp(UX.iron, 0.42 + c.ny * 0.06, o.col); o.me = 0.6; o.ro = 0.5; if (ax > 0.15 && ax < 0.162 && c.nz > 0.3) ramp(UX.seam, 0.3, o.col); return; } // iron hooves, the cleft
+    if (Math.abs(c.y - 0.11) < 0.006 || Math.abs(c.y - 0.45) < 0.006) return seam(); // jointed greaves at the knee and fetlock
+    col = inner > 0.3 ? UX.dark : mixq(UX.bronze, UX.dark, sst(0.3, 0.08, c.y) * 0.6, 2);
+  } else if (g === 'tail') { col = c0.y < 0.5 ? UX.iron : UX.dark; o.ro = 0.5; }
+  ramp(col, L, o.col);
 }
-const bullA = () => asset('bronze_bull', { bones: BULL, sculpt: bullSculpt, pal: BULL_PAL, cell: 0.02, target: 10000, atlas: 512, maxChart: 0.03, woundScale: 1, woundSkip: ['glow', 'hoof'] });
+const bullA = () => cageAsset('bronze_bull', { bones: BUI.BONES, build: (C) => BUI.build(C), paint: bullPaint, atlas: 768, maxChart: 0.03, woundScale: 1, woundOk: (p, b) => ['pelvis', 'spine1', 'spine2', 'spine3', 'neck1', 'thigh_L', 'thigh_R', 'farm_L', 'farm_R'].includes(b) && p[1] > 0.6 });
 const BULL_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, -0.06, -0.2], neck1: [0.4, 0, 0], head: [0.3, 0, 0], farm_L: [0.4, 0, 0], thigh_L: [-0.4, 0, 0], thigh_R: [-0.45, 0, 0] }],
     [0.42, { _pos: [0, 0.04, 0.6], neck1: [0.3, 0, 0], head: [-0.6, 0.25, 0.25], farm_L: [-0.8, 0, 0], farm_R: [-0.7, 0, 0], thigh_L: [0.5, 0, 0], thigh_R: [0.5, 0, 0] }], [0.62, { _pos: [0, 0, 0.35], head: [-0.2, -0.2, -0.15] }], [0.95, {}]],
@@ -544,13 +597,13 @@ const BULL_CLIPS = {
   die: [[0, {}], [0.3, { neck1: [-0.2, 0, 0], head: [-0.2, 0, 0], farm_L: [0.4, 0, 0], farm_R: [0.4, 0, 0] }], [0.8, { farm_L: [0.9, 0, 0], farm_R: [0.9, 0, 0], thigh_L: [-0.7, 0, 0], thigh_R: [-0.7, 0, 0], neck1: [0.4, 0, 0], head: [0.3, 0, 0] }]],
 };
 const BULL_SPEC = {
-  id: 'bronze_bull', bones: BULL, height: 1.75, asset: bullA, clips: BULL_CLIPS, impact: 0.42, lungeK: 0.08,
+  id: 'bronze_bull', bones: BUI.BONES, height: 1.75, asset: bullA, clips: BULL_CLIPS, impact: 0.42, lungeK: 0.08,
   follow: { neck2: [18, 0.5], head: [16, 0.45], jaw: [14, 0.3], tail1: [7, 0.25], tail2: [6.5, 0.25], tail3: [6, 0.25], tail4: [5.5, 0.25] },
-  props(ctx) { // great forward-swept horns of dark iron
+  props(ctx) { // great forward-swept horns of dark iron, and furnace eyes
     const hm = K.uvMat('bull-horn', 16, 48, (u, v, o) => { K.tone(v > 0.8 ? hex('#d0b078') : hex('#3a2c22'), K.band(0.5 + Math.cos(u * 6.28) * 0.22 + (Math.sin(v * 50) > 0.8 ? -0.1 : 0), 3), o.col); o.me = 0.5; });
-    const [, hy, hz] = UH; const parts = []; for (const s of [-1, 1]) parts.push([curved([0.15 * s, hy + 0.13, hz + 0.06], [1 * s, 0.25, 0.35], 0.5, 0.06, [-0.2 * s, 0.3, 0.25], 9, 7), 'head']);
+    const parts = []; for (const s of [-1, 1]) { const a = BUI.place([0.09 * s, 0.935, 0.775]); const l = new K.Loft(20, 8).set(K.curve([[0, 0, 0], [0.14 * s, 0, 0.02], [0.25 * s, 0.05, 0.08], [0.31 * s, 0.15, 0.16], [0.32 * s, 0.26, 0.2]].map((d) => v3.add(a, d))), (t) => 0.056 * (1 - t) ** 0.8 + 0.005); parts.push([l.geo, 'head']); } // out sideways, then forward and up
     rigidSkinned(ctx.B, parts, ctx.own(hm), ctx.model);
-    for (const m of ctx.api.mats) { m.metalness = 0.6; m.roughness = 0.38; }
+    rigidSkinned(ctx.B, BUI.EYES.map((e) => [eyeGeo(e), 'head']), ctx.own(eyeMat('bronze_bull', [[150, 50, 10], [255, 196, 90], [255, 150, 50]], 'bar')), ctx.model);
   },
   idle(P, t, st, ctx) {
     const br = Math.sin(t * 1.3); add(P, 'spine2', br * 0.015); add(P, 'neck1', 0.06 + Math.sin(t * 0.5) * 0.04, Math.sin(t * 0.35) * 0.08); add(P, 'head', 0.05, Math.sin(t * 0.35 + 0.5) * 0.08, 0);

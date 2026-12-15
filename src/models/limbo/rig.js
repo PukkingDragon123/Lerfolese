@@ -155,7 +155,7 @@ export const ring = (angles, fn) => angles.map((a) => fn(a * RAD, a));
 export const around = (n, off = 0) => Array.from({ length: n + 1 }, (_, i) => -180 + off + (360 * i) / n);
 export const hh = (x, y, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 export const set3 = (o, c, k = 1) => { o[0] = Math.min(255, c[0] * k); o[1] = Math.min(255, c[1] * k); o[2] = Math.min(255, c[2] * k); };
-const rgbOf = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+const rgbOf = (n) => (Array.isArray(n) ? n.slice(0, 3) : [(n >> 16) & 255, (n >> 8) & 255, n & 255]);
 const mulc = (c, k) => [Math.min(255, c[0] * k[0]), Math.min(255, c[1] * k[1]), Math.min(255, c[2] * k[2])];
 export class Geo { // faceted, non-indexed triangles: position, uv, four skin influences, a painter tag per triangle
   constructor() { this.P = []; this.U = []; this.SI = []; this.SW = []; this.TG = []; this.tag = null; }
@@ -198,7 +198,7 @@ export function rasterize(geo, W, H, D, done, painters) {
       const px = x + 0.5, py = y + 0.5; const w0 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d, w1 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / d, w2 = 1 - w0 - w1;
       if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue;
       c.x = pa[q] * w0 + pa[q + 3] * w1 + pa[q + 6] * w2; c.y = pa[q + 1] * w0 + pa[q + 4] * w1 + pa[q + 7] * w2; c.z = pa[q + 2] * w0 + pa[q + 5] * w1 + pa[q + 8] * w2; c.px = x; c.py = y;
-      o[0] = o[1] = o[2] = 0; o[3] = 255; fn(c, o); const k = (y * W + x) * 4; D[k] = o[0]; D[k + 1] = o[1]; D[k + 2] = o[2]; D[k + 3] = 255; done[y * W + x] = 1;
+      o[0] = o[1] = o[2] = 0; o[3] = 255; c.lay = null; fn(c, o); const k = (y * W + x) * 4; D[k] = o[0]; D[k + 1] = o[1]; D[k + 2] = o[2]; D[k + 3] = 255; done[y * W + x] = 1;
     }
   }
 }
@@ -485,12 +485,12 @@ function wearOf(H) {
   const lk = body.legs || 'human'; W.legK = typeof lk === 'string' ? [lk, lk] : [lk.L || 'human', lk.R || 'human'];
   const D = body.dress;
   if (D) {
-    const lay = { kind: D.kind || 'cloth', col: rgbOf(D.col ?? 0x8a7a64), trim: D.trim != null ? rgbOf(D.trim) : null, pat: D.pat || 'band', patches: (D.patches || []).map(rgbOf), ragged: D.ragged || 0, drape: D.top || 'chiton', seed: 3 };
+    const lay = { kind: D.kind || 'cloth', col: rgbOf(D.col ?? 0x8a7a64), trim: D.trim != null ? rgbOf(D.trim) : null, trim2: D.trim2 != null ? rgbOf(D.trim2) : null, orph: D.orphrey != null ? rgbOf(D.orphrey) : null, patina: D.patina ?? 1, anat: D.anat ? 1 : 0, pat: D.pat || 'band', patches: (D.patches || []).map(rgbOf), ragged: D.ragged || 0, drape: D.top || 'chiton', seed: 3 };
     if (D.top !== 'none') W.top = { ...lay, band: D.top === 'bandeau' ? [P.bustY - 0.055, P.bustY + 0.05] : [P.hipY + 0.02, P.neckBase - 0.004], scoop: D.top !== 'bandeau', tk: D.top === 'bandeau' ? 0.004 : lay.kind === 'wool' ? 0.009 : 0.006,
       sleeve: D.sleeves || 'none', sleeveTo: D.sleeves === 'long' ? P.wristY + 0.024 : D.sleeves === 'short' ? P.elbowY + 0.1 : D.sleeves === 'loose' ? P.elbowY + 0.07 : 9 };
     const hem = typeof D.len === 'number' ? D.len : { ankle: P.ankleY + 0.045, calf: P.kneeY - 0.14, knee: P.kneeY + 0.02, thigh: P.kneeY + 0.17 }[D.len || 'knee'];
     const by = D.beltY ?? P.waistY + (D.top === 'peplos' || D.top === 'chiton' ? 0.02 : -0.01);
-    if (D.len !== 'none') W.skirt = { ...lay, top: by + 0.012, hem, flare: D.flare ?? 0.1, amp: D.folds ?? 0.016 };
+    if (D.len !== 'none') W.skirt = { ...lay, kind: D.skirtKind || lay.kind, col: D.skirtCol != null ? rgbOf(D.skirtCol) : lay.col, orph: D.skirtKind ? null : lay.orph, tabs: D.tabs ? 1 : 0, top: by + 0.012, hem, flare: D.flare ?? 0.1, amp: D.folds ?? 0.016 };
     if (D.over) W.over = { ...lay, col: D.overCol != null ? rgbOf(D.overCol) : lay.col, top: P.bustY + 0.035, hem: typeof D.over === 'number' ? D.over : by - 0.07, amp: 0.008, flare: 0.05, seed: 7, ragged: 0 };
     if (D.belt !== false) W.belt = { kind: D.beltKind || 'cloth', col: D.belt != null ? rgbOf(D.belt) : mulc(lay.col, [0.62, 0.6, 0.6]), y: by, w: 0.026, buckle: D.buckle != null ? rgbOf(D.buckle) : null, seed: 5 };
   } else {
@@ -506,17 +506,24 @@ function wearOf(H) {
   if (W.legK.some((k) => k === 'goat' || k === 'donkey')) W.fur = { kind: 'fur', col: rgbOf(body.furCol ?? 0x6a4a30), top: body.furTop ?? (W.legK.includes('goat') ? P.waistY - 0.03 : P.kneeY + 0.08) };
   if (W.legK.includes('bronze')) W.bronze = { kind: 'metal', col: rgbOf(body.metalCol ?? 0x9a6a34) };
   W.hoofCol = rgbOf(body.hoofCol ?? 0x2e2628); W.cloven = W.legK.includes('goat');
+  for (const k of ['greaves', 'bracers']) if (body[k]) W[k] = { kind: 'metal', col: rgbOf(body[k].col ?? 0xb08a44), patina: body[k].patina ?? 0.5 };
   return W;
 }
 /** the default painters: skin painted in planes (collarbones, pecs, deltoid, biceps, the knee ...), the outfit's layers as
  *  woven cloth (twill, folds, seams, a stitched hem, trim bands), grained leather, hammered metal and locks of fur; the hair */
+/** a plated body's seams: signed height above the nearest ring seam between its armour plates (engine units) */
+export function plateSeam(P, c) { let b = 9; for (const y of [P.neckBase - 0.03, P.shoulderY - 0.075, P.bustY - 0.06, P.waistY + 0.014, P.pelvisY - 0.012, P.wristY + 0.028, P.kneeY + 0.055, P.kneeY - 0.045, P.ankleY + 0.06]) { const d = c.y - y; if (Math.abs(d) < Math.abs(b)) b = d; }
+  if (c.nz > 0.3 && Math.abs(c.x) < 0.085 && c.y < P.bustY - 0.07) for (const y of [P.waistY + 0.054, P.waistY + 0.094]) { const d = c.y - y; if (Math.abs(d) < Math.abs(b)) b = d; } // the belly's lames
+  return b; }
 function basePainters(H, W) {
-  const { spec, P, app, r, sh } = H; const S = spec.skin, HC = rgbOf(app.hair ?? 0x3b2a1e), fem = H.fem, male = H.male; const legK = (sd) => W.legK[sd > 0 ? 0 : 1];
+  const { spec, P, app, r, sh, body } = H; const S = spec.skin, HC = rgbOf(app.hair ?? 0x3b2a1e), fem = H.fem, male = H.male; const legK = (sd) => W.legK[sd > 0 ? 0 : 1];
   const cover = (c) => {
     const tg = c.tg; if (tg?.lay) return [tg.lay, tg.dist ? tg.dist(c) : 1];
     const p = c.part, y = c.y, leg = p === 'thigh' || p === 'calf' || p === 'foot', sd = leg ? c.side || Math.sign(c.x) : Math.sign(c.x) || 1, k = legK(sd);
     if (leg && k === 'bronze') return [W.bronze, Math.abs(P.crotchY - 0.01 - y)];
     if (W.fur && (k === 'goat' || k === 'donkey') && (leg || p === 'torso')) { const e = W.fur.top + (hh(Math.floor(Math.atan2(c.x, c.z) * 7), 3, 1) - 0.5) * 0.04; if (y < e) return [W.fur, e - y]; }
+    if (W.greaves && p === 'calf' && y > P.ankleY + 0.035 && y < P.kneeY + 0.035 && c.nz > -0.55) return [W.greaves, Math.min(y - P.ankleY - 0.035, P.kneeY + 0.035 - y, (c.nz + 0.55) * 0.04)];
+    if (W.bracers && p === 'farm' && y > P.wristY + 0.012 && y < P.elbowY - 0.05) return [W.bracers, Math.min(y - P.wristY - 0.012, P.elbowY - 0.05 - y)];
     if (W.legs && ((leg && p !== 'foot') || p === 'torso') && y < W.legs.top && y > W.legs.to) return [W.legs, Math.min(W.legs.top - y, y - W.legs.to)];
     const T = W.top; if (T && p === 'torso' && y > T.band[0] && y < T.band[1] && !(T.scoop && c.nz > 0.3 && Math.abs(c.x) < 0.052 && y > P.neckBase - 0.042)) return [T, Math.min(y - T.band[0], T.band[1] - y)];
     if (T && (p === 'uarm' || p === 'farm') && y > T.sleeveTo) return [T, y - T.sleeveTo];
@@ -560,6 +567,21 @@ function basePainters(H, W) {
     f *= 1 + (lowN(c, 7) - 0.5) * 0.07;
     set3(o, S, stp(f));
   };
+  // ---- a body of metal plates (Talos, the clockwork): the painted anatomy pushed harder, ring seams with a bright
+  //      overlapping lip and a row of rivets, hammered facets, verdigris in the seams and hollows
+  const MT = body.metal ? { col: rgbOf(body.metal.col ?? 0x8a6436), col2: body.metal.col2 != null ? rgbOf(body.metal.col2) : null, zone2: body.metal.zone2 || null, patina: body.metal.patina ?? 0.6, rivets: body.metal.rivets ?? 1 } : null;
+  const T4 = [0, 0, 0, 255], lum3 = (q) => q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11;
+  const platePx = (c, o, base = skinPx) => {
+    base(c, T4); let f = 1 + (lum3(T4) / Math.max(1, lum3(S)) - 1) * 1.5; const d = plateSeam(P, c), ad = Math.abs(d), ax = Math.abs(c.x);
+    if (ad < 0.0032) f = 0.5; else if (d > 0 && d < 0.0068) f *= 1.24; else if (d < 0 && d > -0.007) f *= 0.84; // the gap, the lip of the plate above lapping over, its shadow
+    else if (MT.rivets && d > 0.0085 && d < 0.0135 && c.px % 14 < 2) f = d < 0.0115 ? 1.36 : 0.72; // rivets just above each seam
+    if (c.part === 'torso' && c.y > P.pelvisY && c.y < P.neckBase - 0.03) { if (ax < 0.003) f = 0.52; else if (ax < 0.0062) f *= 1.16; } // the keel seam down the sternum and spine
+    const gy = Math.floor(c.y / 0.02), gx = Math.floor((c.x + c.z) / 0.02 + (gy & 1) * 0.5); f *= 0.96 + hh(gx, gy, 23) * 0.08; // hammered facets
+    if (c.ny > 0.45) f *= 1.1; else if (c.ny < -0.5) f *= 0.84;
+    let col = MT.col2 && MT.zone2 && MT.zone2(c, P) ? MT.col2 : MT.col;
+    if (MT.patina && ((lowN(c, 11, 4) > 0.66 && f < 1.02) || (ad < 0.012 && lowN(c, 30, 2) > 0.58))) col = mix3(col, [74, 132, 112], 0.45 * MT.patina);
+    set3(o, col, stp(Math.max(0.45, Math.min(1.45, f))));
+  };
   // ---- cloth: a calm twill, folds, seams, a stitched hem, trim, wear
   const drapeShade = (c, L, th) => {
     const y = c.y, ax = Math.abs(c.x); let f = 1;
@@ -583,7 +605,8 @@ function basePainters(H, W) {
     if (c.part === 'torso' && Math.abs(c.x) / (Math.hypot(c.x, c.z) || 1) > 0.988) f *= c.py % 3 === 0 ? 1.06 : 0.82; // side seams
     if (d < 0.0028) f *= 1.1; else if (d > 0.0055 && d < 0.008) f *= c.px % 3 === 0 ? 0.8 : 0.95; else if (d > 0.0095 && d < 0.0125) f *= 0.86; // the hem: a worn edge, stitches, the fold line
     const tx = tg?.tex || 0.0026;
-    if (L.trim && d > 0.0135 && d < 0.0135 + tx * 8) { const row = Math.floor((d - 0.0135) / tx); col = L.trim; f = row === 0 || row === 7 ? 0.7 : 1; if (row > 0 && row < 7 && L.pat === 'key' && KEY[row - 1][((c.px % 6) + 6) % 6] === '#') f = 0.6; else if (row > 2 && row < 5 && L.pat === 'dots' && c.px % 5 < 2) f = 0.66; }
+    if (L.trim && d > 0.0135 && d < 0.0135 + tx * 8) { const row = Math.floor((d - 0.0135) / tx); col = L.trim; f = row === 0 || row === 7 ? 0.7 : 1; if (row > 0 && row < 7 && L.pat === 'key' && KEY[row - 1][((c.px % 6) + 6) % 6] === '#') f = 0.6; else if (row > 2 && row < 5 && L.pat === 'dots' && c.px % 5 < 2) f = 0.66; else if (row > 0 && row < 7 && L.pat === 'checker' && (Math.floor(c.px / 3) + (row > 3 ? 1 : 0)) % 2) { col = L.trim2 || mulc(L.col, [0.5, 0.5, 0.5]); f = 1; } }
+    if (L.orph && c.nz > 0.25 && Math.abs(c.x) < 0.016 && (c.part === 'torso' || c.part === 'skirt') && d > 0.012) { const e = Math.abs(c.x); col = L.orph; f = e > 0.0125 ? 0.7 : (L.pat === 'key' && KEY[Math.min(5, Math.floor((0.0125 - e) / 0.0042) * 2)][((c.py % 6) + 6) % 6] === '#') ? 0.72 : 1.04; } // an orphrey: the gold band down the front
     if (lowN(c, 5, L.seed || 0) > 0.7) f *= 0.92; if (c.ny > 0.55) f *= 1.04; // a few soft stains, sun-faded tops
     set3(o, col, stp(f));
   };
@@ -593,13 +616,15 @@ function basePainters(H, W) {
     if (L.studs && Math.abs(d - (L.w || 0.03) / 2) < 0.004 && c.px % 12 < 3) { col = L.studs; f = 1.15 + c.ny * 0.1; }
     if (L.buckle && Math.abs(Math.atan2(c.x, c.z)) < 0.16) { col = L.buckle; f = d < 0.004 ? 0.7 : 1.1 + c.ny * 0.1; }
     if (L.trim && d < 0.004) col = L.trim;
+    if (L.tabs) { const q = (((Math.atan2(c.x, c.z + 0.004) + Math.PI) / TAU) * 36) / 3, e = Math.abs(q - Math.round(q)); if (e < 0.05) f *= 0.55; else if (e < 0.1) f *= 1.12; } // pteruges: hanging strips, their slits
     set3(o, col, stp(f));
   };
   const metalPx = (c, o, L, d) => {
     const s = 0.024, gy = Math.floor(c.y / s), gx = Math.floor(c.x / s + (gy & 1) * 0.5), gz = Math.floor(c.z / s + (gy & 1) * 0.5);
     let f = 0.9 + hh(gx * 7 + gz, gy, 21) * 0.16 + c.ny * 0.08; if (c.y / s - gy < 0.09) f *= 0.86; // hammered facets, their rims
+    if (L.anat && c.part === 'torso') { skinPx(c, T4); f = f * 0.5 + 0.5 * (1 + (lum3(T4) / Math.max(1, lum3(S)) - 1) * 1.6); } // a muscle cuirass: the anatomy beaten into the plate
     if (d < 0.006) f = 1.3; else if (d < 0.011) f *= 0.8; // a polished rolled edge, the groove behind it
-    let col = L.col; if (lowN(c, 11, 4) > 0.7 && f < 1.05) col = mix3(col, [74, 132, 112], 0.4); // verdigris in the low places
+    let col = L.col; if ((L.patina ?? 1) && lowN(c, 11, 4) > 0.7 && f < 1.05) col = mix3(col, [74, 132, 112], 0.4 * (L.patina ?? 1)); // verdigris in the low places
     set3(o, col, stp(f));
   };
   const furPx = (c, o, L, d) => {
@@ -609,7 +634,7 @@ function basePainters(H, W) {
     set3(o, L.col, stp(f));
   };
   const layerPx = (c, o, L, d) => (L.kind === 'leather' ? leatherPx(c, o, L, d) : L.kind === 'metal' ? metalPx(c, o, L, d) : L.kind === 'fur' ? furPx(c, o, L, d) : clothPx(c, o, L, d));
-  const garb = (c, o) => { const g = cover(c); if (g) layerPx(c, o, g[0], g[1]); else skinPx(c, o); };
+  const garb = (c, o) => { const g = cover(c); c.lay = g ? g[0] : null; if (g) layerPx(c, o, g[0], g[1]); else if (MT) platePx(c, o); else skinPx(c, o); }; // (c.lay tells a hook what it is painting)
   const handPx = (c, o) => {
     const sd = c.side || Math.sign(c.x) || 1, out = c.nx * sd, k = H.gH || 1; let f = 1;
     if (out > 0.35 && c.y < 0.87 - 0.066 * k && c.y > 0.87 - 0.084 * k) f = 1.08; // knuckles (the backs of the hands face out at rest)
@@ -618,11 +643,13 @@ function basePainters(H, W) {
     set3(o, S, stp(f));
   };
   const buzz = app.hairStyle === 'buzz', hr = r.head;
-  return { body: garb, skin: garb, hand: handPx, ear: (c, o) => set3(o, S, c.nx * (c.x > 0 ? 1 : -1) < 0.2 ? 0.84 : 1),
+  const R = { body: garb, skin: garb, hand: handPx, ear: (c, o) => set3(o, S, c.nx * (c.x > 0 ? 1 : -1) < 0.2 ? 0.84 : 1),
     head: (c, o) => { skinPx(c, o); if (!buzz) return; const a = Math.atan2(c.x - hr[0], c.z - hr[2] - HZ) / RAD; if (c.y - hr[1] > headPt(a, hairRow(a), sh)[1] - 0.003) set3(o, HC, hh(c.px, c.py, 2) > 0.7 ? 1.18 : 1); },
     shoe: (c, o) => { if (legK(c.side || Math.sign(c.x)) === 'bronze') return metalPx(c, o, W.bronze, 1); let f = 1; if (c.z > 0.118 && c.ny > 0.2 && c.px % 4 === 0) f = 0.84; if (c.ny < -0.6) f = 0.8; if (c.ny > 0.5 && c.z < 0.05) f = 1.06; set3(o, S, stp(f)); },
     hoof: (c, o) => { let f = 0.86 + (Math.sin(c.y * 420) > 0.6 ? 0.1 : 0) + c.ny * 0.12; if (c.ny < -0.6) f = 0.66; const fx = r[(c.side || Math.sign(c.x)) > 0 ? 'footL' : 'footR'][0]; if (W.cloven && Math.abs(c.x - fx) < 0.003 && c.nz > 0) f = 0.45; set3(o, W.hoofCol, stp(f)); },
     hair: (c, o) => set3(o, HC), overlay: () => {} };
+  if (MT) for (const k of ['hand', 'ear', 'head', 'shoe']) { const b = R[k]; R[k] = (c, o) => platePx(c, o, b); }
+  return R;
 }
 /** rows (arrays led by y, sorted either way) with extra rows lerped in just either side of each edge (a hem's ledge) */
 function withEdges(rows, edges, eps = 0.0035) {
@@ -690,9 +717,9 @@ function buildHuman(H) {
   const SZ = -0.004, hullS = []; for (let y = 1.47; y >= 0.79; y -= 0.02) { const R = lerpRing(y); hullS.push({ y, pts: R.map((p, j) => { const t = shellT(y, TA[j]), th = TA[j] * RAD; return [p[0] + Math.sin(th) * t, p[2] + Math.cos(th) * t - SZ]; }) }); }
   const hullR = (phi, top, y) => { const dx = Math.sin(phi), dz = Math.cos(phi); let m = 0; for (const h of hullS) { if (h.y > top + 0.005 || h.y < y - 0.02) continue; for (const p of h.pts) m = Math.max(m, p[0] * dx + p[1] * dz); } return m; };
   const drape = (L, part, rigid) => { const { top, hem, flare: fl, amp } = L, seed = L.seed || 0, NS = 36, NR = 8, fold = (th, y) => foldF(th, y, seed);
-    const hj = (k) => (hh(((k % NS) + NS) % NS, 3, seed) - 0.5) * 0.05 * L.ragged + (k % 2 ? 0.014 : -0.008) * L.ragged;
-    const hemAt = (th) => { if (!L.ragged) return hem; const f = ((th + Math.PI) / TAU) * NS, i = Math.floor(f), t = f - i; return hem + hj(i) + (hj(i + 1) - hj(i)) * t; };
-    const mk = (inner) => Array.from({ length: NR + 1 }, (_, k) => { const u = k / NR, out = []; for (let i = 0; i <= NS; i++) { const th = (i / NS) * TAU - Math.PI, hy = L.ragged ? hem + hj(i) : hem, y = top - (top - hy) * Math.pow(u, 0.9), drop = top - y;
+    const hj = (k) => (hh(((k % NS) + NS) % NS, 3, seed) - 0.5) * 0.05 * L.ragged + (k % 2 ? 0.014 : -0.008) * L.ragged + (L.tabs && ((k % 3) + 3) % 3 === 0 ? 0.04 : 0);
+    const hemAt = (th) => { if (!L.ragged && !L.tabs) return hem; const f = ((th + Math.PI) / TAU) * NS, i = Math.floor(f), t = f - i; return hem + hj(i) + (hj(i + 1) - hj(i)) * t; };
+    const mk = (inner) => Array.from({ length: NR + 1 }, (_, k) => { const u = k / NR, out = []; for (let i = 0; i <= NS; i++) { const th = (i / NS) * TAU - Math.PI, hy = L.ragged || L.tabs ? hem + hj(i) : hem, y = top - (top - hy) * Math.pow(u, 0.9), drop = top - y;
       let rr = hullR(th, top, y) + 0.008 + fl * Math.max(0, Math.min(top, 1.0) - y) + amp * fold(th, y) * Math.min(1, drop / 0.12); if (inner) rr -= 0.006; const x = Math.sin(th) * rr, f = drop / Math.max(0.05, top - hem);
       out.push({ p: [x, y, SZ + Math.cos(th) * rr], uv: AT.uv(part, th, y), w: rigid ? wTorso(y, x) : f < 0.08 ? { spine: 0.5, hips: 0.5 } : f < 0.2 ? { hips: 0.7, coat: 0.3 } : f < 0.35 ? { hips: 0.3, coat: 0.7 } : { coat: 1 } }); } return out; });
     const tag = { mat: 'body', part: rigid ? 'torso' : 'skirt', lay: L, fold, dist: (c) => c.y - hemAt(Math.atan2(c.x, c.z - SZ)), tex: (part.y1 - part.y0) / part.h }; const so = mk(false), si = mk(true);

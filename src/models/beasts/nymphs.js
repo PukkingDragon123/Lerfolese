@@ -166,14 +166,6 @@ export const createEmpusa = (seed = 1) => limboBeast({
 
 // ================================================================== PENDULUM SENTINEL (automaton)
 const STEEL = hex('#5e646c'), BRASS = hex('#b08a44');
-const autoHook = (paint, P, spec) => {
-  const H = P.H, sk = spec.skin;
-  return wrapAll(paint, (c, o) => {
-    const ref = near(o, sk, 0.14) ? sk : [lumOf(o), lumOf(o), lumOf(o)]; const band = Math.abs((((c.y / H) * 9) % 1) - 0.5) < 0.03; const plate = Math.abs(c.x) < 0.07 * H && c.nz > 0.2 && c.y > P.waistY;
-    const rivet = Math.abs((((c.y / H) * 9) % 1) - 0.5) < 0.075 && Math.abs(((Math.atan2(c.x, c.z) * 2.5) % 1)) < 0.07;
-    recolor(o, plate || c.y > P.shoulderY ? BRASS : STEEL, ref, (band ? -0.25 : 0) + (rivet ? 0.25 : 0), c, 'metal', 0.6);
-  });
-};
 const CLOCK_PAL = { brass: { s: 'metal', c: hex('#b08a44'), me: 0.8, ro: 0.3, patina: 0.3 }, steel: { s: 'metal', c: hex('#6a7078'), me: 0.75, ro: 0.35, patina: false }, blade: { s: 'metal', c: hex('#c8ccd4'), me: 0.9, ro: 0.15, patina: false }, glow: { s: 'dark', c: hex('#8ae0ff'), e: [80, 200, 255] }, default: { s: 'metal', c: hex('#b08a44') } };
 function yoke(S) { // the clock-tower frame on its back: two posts, an arched crossbar with a dial boss (origin = upper back)
   for (const s of [-1, 1]) S.limb([0.16 * s, -0.05, -0.08], [0.14 * s, 0.75, -0.1], 0.03, 0.025, 'p', { k: 0.01, tag: 'steel' });
@@ -194,7 +186,9 @@ function mask(S) { // a smooth steel face-plate with a single glowing slit and b
 export const warmAutomaton = () => { prop('auto-yoke', yoke, CLOCK_PAL, { cell: 0.012, target: 1400, atlas: 128 }); prop('auto-pend', pend, CLOCK_PAL, { cell: 0.01, target: 1400, atlas: 128 }); prop('auto-gear', gear, CLOCK_PAL, { cell: 0.006, target: 700, atlas: 64 }); prop('auto-mask', mask, CLOCK_PAL, { cell: 0.012, target: 1200, atlas: 128 }); };
 export const createAutomaton = (seed = 1) => limboBeast({
   id: 'automaton', height: 2.5, chest: [1.15, 1.04, 1.12], blood: [0.18, 0.16, 0.14], speed: 0.7, sway: 0.25, impact: 0.45, attack: 'attack', wounds: false,
-  app: { skin: 0x7a6a50, hair: 0x222222, hairStyle: 'bald', build: 'broad', age: 0.2, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: autoHook,
+  app: { skin: 0x7a6a50, hair: 0x222222, hairStyle: 'bald', build: 'broad', age: 0.2, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 },
+  body: { traps: 0.5, metal: { col: STEEL, col2: BRASS, patina: 0.2, zone2: (c, P) => (c.part === 'torso' && c.nz > 0.2 && Math.abs(c.x) < 0.11 && c.y > P.waistY + 0.014 && c.y < P.neckBase - 0.03) || c.y > P.shoulderY - 0.075 || c.part === 'hand' || (c.part === 'calf' && c.y > P.kneeY - 0.045) }, // riveted steel plates, a brass breastplate, pauldrons, gauntlets and kneecaps
+    belt: { kind: 'metal', col: 0x8a6a34, y: 1.09, w: 0.034, buckle: null } },
   build(ctx) {
     const { sc } = ctx; const m = ctx.L.mesh.material; m.metalness = 0.7; m.roughness = 0.4;
     const Y = prop('auto-yoke', yoke, CLOCK_PAL, { cell: 0.012, target: 1400, atlas: 128 }); const yg = new THREE.Group(); yg.add(K.mesh(Y.geo, Y.mat)); mount(ctx, 'chest', yg, { at: [0, 0.1 * sc, -0.12 * sc] });
@@ -228,7 +222,7 @@ function shardRock(S) { S.box([0, 0, 0], [0.025, 0.07, 0.018], 0.004, 'p', { k: 
 export const warmGolem = () => { prop('golem-boulder', boulder, ROCK_PAL, { cell: 0.014, target: 1200, atlas: 128 }); prop('golem-head', rockHead, ROCK_PAL, { cell: 0.012, target: 1200, atlas: 128 }); prop('golem-shard', shardRock, ROCK_PAL, { cell: 0.008, target: 300, atlas: 64 }); };
 export const createGolem = (seed = 1) => limboBeast({
   id: 'magnet_golem', height: 2.85, chest: [1.24, 1.06, 1.2], blood: [0.28, 0.12, 0.08], speed: 0.65, sway: 0.4, impact: 0.45, attack: 'attack', wounds: false,
-  app: { skin: 0x4a4a52, hair: 0x222222, hairStyle: 'bald', build: 'heavy', age: 0.9, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: golemHook,
+  app: { skin: 0x4a4a52, hair: 0x222222, hairStyle: 'bald', build: 'heavy', age: 0.9, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: golemHook, body: { traps: 1.3, hand: 1.25, potBelly: 0.02, girth: 1.2, arm: 1.35, leg: 1.25 },
   build(ctx) {
     const { sc } = ctx; const Bd = prop('golem-boulder', boulder, ROCK_PAL, { cell: 0.014, target: 1200, atlas: 128 });
     for (const [b, at, s] of [['uarmL', [0.05, 0.02, 0], 1.25], ['uarmR', [-0.05, 0.02, 0], 1.25], ['handL', [0, -0.08, 0.02], 1.0], ['handR', [0, -0.08, 0.02], 1.0], ['chest', [0, 0.12, -0.14], 1.1]]) { const m = K.mesh(Bd.geo, Bd.mat); m.scale.setScalar(s); m.rotation.set(at[0] * 9, at[1] * 9, 0); mount(ctx, b, m, { at: at.map((x) => x * sc) }); }

@@ -4,7 +4,7 @@
 import { THREE, K, hex, limboBeast, mount, recolor, furTexel, near } from './humanoid.js';
 import { prop } from './kit.js';
 
-const SKIN = hex('#9a7a62');
+const SKIN = hex('#8e6e58');
 const FACE_PAL = {
   eye: { s: 'eye', c: hex('#5a4024'), white: hex('#d8ccb4'), iris: 0.98, irisR: 0.5, pupil: 'round', pupilR: 0.2, rim: hex('#3a2418') },
   lid: { s: 'skin', c: hex('#8e6c56'), age: 0.95 }, brow: { s: 'skin', c: hex('#7a5a46'), age: 1 }, tusk: { s: 'keratin', c: hex('#d2c4a4'), rings: 220 }, gum: { s: 'dark', c: hex('#4a1a1c') },
@@ -30,7 +30,7 @@ function club(S) { // gnarled log, knotted head studded with iron, leather grip 
 const cycHook = (paint, P, spec) => {
   const H = P.H, sk = spec.skin, PELT = [110, 74, 44];
   const wrap = (fn) => (c, o) => {
-    fn(c, o);
+    fn(c, o); if (c.lay) return; // (the continuous body paints its own hide loincloth, belt and baldric)
     if (near(o, PELT, 0.14)) return furTexel(c, o, hex('#5a3e26'), PELT, H, 0.018, (K.vnoise(c.x * 30, c.y * 30, c.z * 30) > 0.62 ? 0.18 : 0)); // spotted hide loincloth
     if (!near(o, sk, 0.12)) return;
     if (c.nz > 0.2 && c.y > P.pelvisY && c.y < P.bustY && Math.abs(c.x) < 0.04 * H && K.vnoise(c.x * 200, c.y * 120, c.z * 200) > 0.5) return recolor(o, hex('#3a2a20'), sk); // belly hair
@@ -42,7 +42,10 @@ export const warmCyclops = () => { prop('cyc-eye', eyeBrow, FACE_PAL); prop('cyc
 export const createCyclops = (seed = 1) => limboBeast({
   id: 'cyclops', height: 3.1, chest: [1.18, 1.04, 1.15], blood: [0.12, 0.004, 0.006], speed: 0.8, sway: 0.8, impact: 0.45,
   app: { skin: 0xa07e66, hair: 0x2a2018, hairStyle: 'bald', facialHair: 'stubble', build: 'heavy', age: 0.85, nose: 2, ears: 2, mouth: 1, height: 1 },
-  outfit: { legs: { tex: 'c_skirt', color: 0x6e4a2c }, legsKind: 'skirt' }, overrides: { eyeW: 0.02, eyeH: 0.02, hairVolume: 0.7 }, hook: cycHook,
+  outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02, hairVolume: 0.7 }, hook: cycHook,
+  body: { head: 'brute', potBelly: 0.07, traps: 0.6, girth: 1.12, arm: 1.2, leg: 1.18, hand: 1.12, fingerK: 1.1, // a hide loincloth on a rawhide belt, a baldric of hide for the club
+    dress: { top: 'none', kind: 'leather', col: 0x6a4a30, len: 'thigh', ragged: 1, flare: 0.07, belt: 0x3a2416, beltKind: 'leather', buckle: 0xb8a888 },
+    straps: [{ from: 'R', col: 0x4e3420, w: 0.055, studs: 0x8a8070 }] },
   build(ctx) {
     const { L, sc } = ctx; const hr = L.restOf('head'); const P = ctx.P;
     const E = prop('cyc-eye', eyeBrow, FACE_PAL, { cell: 0.01, target: 1600, atlas: 160 }); mount(ctx, 'head', K.mesh(E.geo, E.mat), { at: [0, (P.browY - 0.01 - hr.y) * sc, (P.zf - 0.012 - hr.z) * sc] });
