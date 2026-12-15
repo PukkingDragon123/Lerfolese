@@ -100,3 +100,9 @@
 - MODELS: made in BLENDER from now on (exported .glb), realistic low-poly + hand-made pixel-art textures + thin ink outlines. Old models get remade in Blender over time too.
 - Top-left battle UI must look better. Whole game: beautiful like a painting, fully polished.
 - ANIMATION (user, 2026-12-15): EVERY model gets cool, detailed, physics-based, realistic animation: enemies approach/lunge/bite/claw with weight and anticipation, hit reactions, procedural RAGDOLL deaths. ISAAC cooler: FLOATING APPLES orbit him and are his weapons (he still walks), and his attacks have absolutely beautiful VFX (overrides the old 'minimal VFX' line; still no big low-res sprite FX, no round-blob shapes).
+
+## Map, water, cel-paint pass (user, 2026-12-15, NEWEST - wins over everything above)
+- MAP: the big map feels EMPTY. Make it 100x better: densely detailed and beautiful everywhere, no bare flat fields.
+- WATER: absolutely beautiful and realistic in every scene (rivers, lakes, ponds, the map).
+- STYLE: the whole game is a CEL-SHADED PAINTING: clean cel shadow bands with painterly, harmonious colour.
+- UI: a LOT better. A little ink and outline, SUPER INTERACTIVE (everything reacts), so beautiful.
