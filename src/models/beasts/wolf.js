@@ -8,12 +8,15 @@
 import { K, hex, cageAsset, createGeneric, curved, rigidSkinned, add, fallSide, THREE } from './kit.js';
 
 // ---------------------------------------------------------------- skeleton (same bones and roles as the quadruped template)
-const BONES = [['root', null, [0, 0, 0]], ['pelvis', 'root', [0, 0.74, -0.368]], ['spine1', 'pelvis', [0, 0.75, -0.147]], ['spine2', 'spine1', [0, 0.765, 0.1]], ['spine3', 'spine2', [0, 0.775, 0.33]],
-  ['neck1', 'spine3', [0, 0.79, 0.45]], ['neck2', 'neck1', [0, 0.87, 0.55]], ['head', 'neck2', [0, 0.955, 0.645]], ['jaw', 'head', [0, 0.922, 0.7]],
-  ['ear_L', 'head', [0.055, 1.01, 0.674]], ['ear_R', 'head', [-0.055, 1.01, 0.674]],
-  ['tail1', 'pelvis', [0, 0.77, -0.478]], ['tail2', 'tail1', [0, 0.73, -0.552]], ['tail3', 'tail2', [0, 0.6, -0.603]], ['tail4', 'tail3', [0, 0.45, -0.63]]];
-for (const [s, L] of [[1, '_L'], [-1, '_R']]) BONES.push(['farm' + L, 'spine3', [0.092 * s, 0.6, 0.43]], ['fore' + L, 'farm' + L, [0.08 * s, 0.43, 0.345]], ['fpaw' + L, 'fore' + L, [0.065 * s, 0.135, 0.375]],
-  ['thigh' + L, 'pelvis', [0.09 * s, 0.665, -0.368]], ['shin' + L, 'thigh' + L, [0.1 * s, 0.445, -0.276]], ['hock' + L, 'shin' + L, [0.08 * s, 0.205, -0.46]]);
+const HK = 1.08, HJ = [0, 0.955, 0.645]; // the skull is authored at life size, then carried 8 % larger about the head joint
+const hx = (p) => [p[0] * HK, HJ[1] + (p[1] - HJ[1]) * HK, HJ[2] + (p[2] - HJ[2]) * HK];
+const hxi = (c) => ({ ...c, x: c.x / HK, y: HJ[1] + (c.y - HJ[1]) / HK, z: HJ[2] + (c.z - HJ[2]) / HK });
+const BONES = [['root', null, [0, 0, 0]], ['pelvis', 'root', [0, 0.74, -0.346]], ['spine1', 'pelvis', [0, 0.75, -0.138]], ['spine2', 'spine1', [0, 0.765, 0.1]], ['spine3', 'spine2', [0, 0.775, 0.33]],
+  ['neck1', 'spine3', [0, 0.79, 0.45]], ['neck2', 'neck1', [0, 0.87, 0.55]], ['head', 'neck2', [0, 0.955, 0.645]], ['jaw', 'head', hx([0, 0.922, 0.7])],
+  ['ear_L', 'head', hx([0.055, 1.01, 0.674])], ['ear_R', 'head', hx([-0.055, 1.01, 0.674])],
+  ['tail1', 'pelvis', [0, 0.77, -0.449]], ['tail2', 'tail1', [0, 0.73, -0.519]], ['tail3', 'tail2', [0, 0.6, -0.567]], ['tail4', 'tail3', [0, 0.45, -0.592]]];
+for (const [s, L] of [[1, '_L'], [-1, '_R']]) BONES.push(['farm' + L, 'spine3', [0.08 * s, 0.6, 0.43]], ['fore' + L, 'farm' + L, [0.074 * s, 0.43, 0.345]], ['fpaw' + L, 'fore' + L, [0.065 * s, 0.135, 0.375]],
+  ['thigh' + L, 'pelvis', [0.085 * s, 0.665, -0.346]], ['shin' + L, 'thigh' + L, [0.094 * s, 0.445, -0.26]], ['hock' + L, 'shin' + L, [0.08 * s, 0.205, -0.432]]);
 const J = Object.fromEntries(BONES.map(([n, , p]) => [n, p]));
 
 // ---------------------------------------------------------------- small vector helpers
@@ -35,32 +38,32 @@ function loop(A, B, cx, F, W, Wi = W) {
 
 // ---------------------------------------------------------------- the trunk -> neck -> head -> muzzle loop chain
 // [A top [z, y], B bottom [z, y], half-widths at F8 (top to bottom)]. One continuous tube: no seams between body, neck and head.
-const F8 = [0.05, 0.15, 0.28, 0.42, 0.56, 0.7, 0.83, 0.94];
+const F8 = [0.05, 0.15, 0.28, 0.42, 0.56, 0.7, 0.83, 0.94], F8H = [0.05, 0.15, 0.28, 0.42, 0.56, 0.7, 0.86, 0.985]; // head loops: the side wall runs down to the lip line
 const TRUNK = [
-  [[-0.5042, 0.765], [-0.5078, 0.665], [0.0242, 0.0462, 0.0638, 0.0748, 0.077, 0.0704, 0.055, 0.0286]], // rump, around the tail root
-  [[-0.4508, 0.79], [-0.46, 0.6], [0.0336, 0.0672, 0.0952, 0.112, 0.1176, 0.112, 0.0896, 0.0448]], // croup
-  [[-0.368, 0.802], [-0.3588, 0.58], [0.0358, 0.0728, 0.103, 0.1187, 0.121, 0.112, 0.084, 0.0392]], // hips
-  [[-0.2668, 0.805], [-0.2484, 0.588], [0.033, 0.0682, 0.0935, 0.1034, 0.1012, 0.0902, 0.066, 0.0308]], // flank fold
-  [[-0.1472, 0.805], [-0.138, 0.575], [0.0324, 0.0648, 0.0896, 0.0983, 0.0961, 0.0853, 0.0616, 0.0292]], // loin (the waist)
-  [[-0.0368, 0.808], [-0.0276, 0.52], [0.0358, 0.0717, 0.103, 0.1165, 0.1187, 0.1075, 0.0784, 0.0358]], // last ribs
+  [[-0.4739, 0.765], [-0.4773, 0.665], [0.0242, 0.0462, 0.0638, 0.0748, 0.077, 0.0704, 0.055, 0.0286]], // rump, around the tail root
+  [[-0.4238, 0.79], [-0.4324, 0.6], [0.0336, 0.0672, 0.0952, 0.112, 0.1176, 0.112, 0.0896, 0.0448]], // croup
+  [[-0.3459, 0.802], [-0.3373, 0.58], [0.0358, 0.0728, 0.103, 0.1187, 0.121, 0.112, 0.084, 0.0392]], // hips
+  [[-0.2508, 0.805], [-0.2335, 0.588], [0.033, 0.0682, 0.0935, 0.1034, 0.1012, 0.0902, 0.066, 0.0308]], // flank fold
+  [[-0.1384, 0.805], [-0.1297, 0.575], [0.0324, 0.0648, 0.0896, 0.0983, 0.0961, 0.0853, 0.0616, 0.0292]], // loin (the waist)
+  [[-0.0346, 0.808], [-0.0259, 0.52], [0.0358, 0.0717, 0.103, 0.1165, 0.1187, 0.1075, 0.0784, 0.0358]], // last ribs
   [[0.07, 0.815], [0.08, 0.465], [0.0388, 0.0775, 0.1117, 0.1288, 0.1311, 0.1186, 0.0844, 0.0365]], // mid ribs
   [[0.18, 0.828], [0.19, 0.435], [0.0403, 0.0805, 0.115, 0.1288, 0.1265, 0.1104, 0.0759, 0.0322]], // brisket, the deep keel
-  [[0.275, 0.848], [0.29, 0.432], [0.0418, 0.0812, 0.1114, 0.1206, 0.116, 0.0998, 0.0696, 0.0302]], // withers
-  [[0.36, 0.858], [0.38, 0.45], [0.0425, 0.0826, 0.1086, 0.1156, 0.1109, 0.0968, 0.0708, 0.033]], // shoulders
-  [[0.43, 0.878], [0.462, 0.505], [0.0456, 0.084, 0.108, 0.114, 0.1104, 0.0984, 0.0768, 0.0408]], // point of chest
-  [[0.485, 0.912], [0.53, 0.58], [0.0475, 0.0875, 0.1125, 0.1225, 0.125, 0.1175, 0.0938, 0.05], 0.1], // neck base, ruff
-  [[0.53, 0.943], [0.6, 0.645], [0.047, 0.0864, 0.1118, 0.1245, 0.127, 0.1219, 0.1016, 0.0571], 0.14],
-  [[0.575, 0.972], [0.66, 0.735], [0.0441, 0.0806, 0.1071, 0.1222, 0.126, 0.121, 0.1008, 0.0567], 0.16],
+  [[0.275, 0.848], [0.29, 0.432], [0.0418, 0.0812, 0.1114, 0.1206, 0.1218, 0.1148, 0.087, 0.0393]], // withers
+  [[0.36, 0.858], [0.38, 0.45], [0.0425, 0.0826, 0.1086, 0.1156, 0.1164, 0.1113, 0.0885, 0.0429]], // shoulders
+  [[0.43, 0.878], [0.462, 0.505], [0.0456, 0.084, 0.108, 0.1174, 0.1192, 0.1132, 0.0922, 0.051]], // point of chest
+  [[0.485, 0.912], [0.53, 0.58], [0.0475, 0.0875, 0.1125, 0.1225, 0.1313, 0.1293, 0.1079, 0.0575], 0.1], // neck base, ruff
+  [[0.53, 0.943], [0.6, 0.645], [0.047, 0.0864, 0.1118, 0.1245, 0.1333, 0.1341, 0.1168, 0.0657], 0.14],
+  [[0.575, 0.972], [0.66, 0.735], [0.0441, 0.0806, 0.1071, 0.1222, 0.131, 0.1307, 0.1109, 0.0624], 0.16],
   [[0.62, 0.998], [0.7, 0.83], [0.0384, 0.0696, 0.0936, 0.1104, 0.1164, 0.1104, 0.09, 0.048], 0.18], // cheek ruff
-  [[0.665, 1.034], [0.715, 0.885], [0.031, 0.055, 0.073, 0.088, 0.097, 0.094, 0.077, 0.042]], // cranium, between the ears
-  [[0.712, 1.043], [0.745, 0.892], [0.026, 0.048, 0.066, 0.081, 0.088, 0.082, 0.064, 0.035]], // zygomatic arches
-  [[0.75, 1.037], [0.77, 0.893], [0.022, 0.0418, 0.0539, 0.0594, 0.0594, 0.055, 0.0462, 0.0264]], // brow over the eyes
-  [[0.787, 0.999], [0.792, 0.893], [0.0196, 0.0322, 0.0391, 0.0437, 0.046, 0.0448, 0.0391, 0.0253]], // the stop
-  [[0.822, 0.986], [0.822, 0.894], [0.018, 0.03, 0.0372, 0.0408, 0.042, 0.0408, 0.036, 0.024]], // muzzle
-  [[0.858, 0.975], [0.858, 0.896], [0.0171, 0.0281, 0.0342, 0.0378, 0.039, 0.0378, 0.0342, 0.0232]],
-  [[0.89, 0.967], [0.89, 0.896], [0.0159, 0.0256, 0.0317, 0.0342, 0.0354, 0.0342, 0.0305, 0.0207]], // whisker pad
-  [[0.908, 0.964], [0.909, 0.897], [0.0144, 0.0228, 0.0276, 0.0288, 0.0288, 0.0276, 0.0252, 0.0168]], // nose leather
-  [[0.923, 0.954], [0.92, 0.902], [0.0094, 0.0153, 0.0189, 0.0201, 0.0201, 0.0189, 0.0165, 0.0106]],
+  [[0.665, 1.034], [0.715, 0.885], [0.031, 0.055, 0.073, 0.0906, 0.1038, 0.1015, 0.0832, 0.042]], // cranium, between the ears
+  [[0.712, 1.043], [0.745, 0.892], [0.026, 0.048, 0.066, 0.0834, 0.0933, 0.0877, 0.0672, 0.0563]], // zygomatic arches
+  [[0.75, 1.037], [0.77, 0.893], [0.022, 0.0418, 0.0539, 0.0594, 0.0594, 0.055, 0.0462, 0.0407]], // brow over the eyes
+  [[0.787, 0.999], [0.792, 0.893], [0.0196, 0.0322, 0.0391, 0.0437, 0.046, 0.0448, 0.0391, 0.0344]], // the stop
+  [[0.822, 0.986], [0.822, 0.894], [0.018, 0.03, 0.0372, 0.0408, 0.042, 0.0408, 0.036, 0.0317]], // muzzle
+  [[0.858, 0.975], [0.858, 0.896], [0.0171, 0.0281, 0.0342, 0.0378, 0.039, 0.0378, 0.0342, 0.0301]],
+  [[0.89, 0.967], [0.89, 0.896], [0.0159, 0.0256, 0.0317, 0.0342, 0.0354, 0.0342, 0.0305, 0.0268]], // whisker pad
+  [[0.908, 0.964], [0.909, 0.897], [0.0144, 0.0228, 0.0276, 0.0288, 0.0288, 0.0276, 0.0252, 0.0222]], // nose leather
+  [[0.923, 0.954], [0.92, 0.902], [0.0094, 0.0153, 0.0189, 0.0201, 0.0201, 0.0189, 0.0165, 0.0145]],
 ];
 const NOSE_TIP = [0, 0.93, 0.928];
 const LIP = TRUNK.slice(15).map(([, B]) => B); // the upper lip line [z, y] (bottom of the head loops)
@@ -93,39 +96,39 @@ function legMix(base) {
 const F4 = [0.12, 0.36, 0.64, 0.88];
 const FORE = [
   [[0.33, 0.8], [0.24, 0.79], 0.055, [0.012, 0.016, 0.016, 0.012], 'spine3'], // top of the shoulder blade (under the withers)
-  [[0.4, 0.72], [0.25, 0.7], 0.08, [0.022, 0.0308, 0.0308, 0.0198], [['spine3', 0.65], ['farm', 0.35]]], // scapula plane
-  [[0.47, 0.6], [0.28, 0.6], 0.092, [0.0322, 0.046, 0.0483, 0.0345], [['farm', 0.75], ['spine3', 0.25]]], // point of shoulder / triceps
-  [[0.435, 0.515], [0.3, 0.5], 0.09, [0.0354, 0.0472, 0.0484, 0.0389], 'farm'], // upper arm
-  [[0.405, 0.43], [0.288, 0.418], 0.08, [0.0312, 0.0384, 0.036, 0.0192], [['farm', 0.5], ['fore', 0.5]]], // elbow, the olecranon point behind
-  [[0.402, 0.36], [0.338, 0.37], 0.074, [0.0268, 0.0354, 0.0317, 0.0195], 'fore'], // forearm muscle
-  [[0.4, 0.22], [0.348, 0.22], 0.068, [0.0205, 0.0269, 0.0243, 0.0154], 'fore'],
+  [[0.4, 0.72], [0.25, 0.7], 0.072, [0.0187, 0.0262, 0.0262, 0.0168], [['spine3', 0.65], ['farm', 0.35]]], // scapula plane
+  [[0.448, 0.6], [0.28, 0.6], 0.08, [0.0264, 0.0377, 0.0396, 0.0283], [['farm', 0.75], ['spine3', 0.25]]], // point of shoulder / triceps
+  [[0.422, 0.515], [0.3, 0.5], 0.079, [0.029, 0.0387, 0.0397, 0.0319], 'farm'], // upper arm
+  [[0.405, 0.43], [0.288, 0.418], 0.075, [0.0281, 0.0346, 0.0324, 0.0173], [['farm', 0.5], ['fore', 0.5]]], // elbow, the olecranon point behind
+  [[0.402, 0.36], [0.338, 0.37], 0.071, [0.0268, 0.0354, 0.0317, 0.0195], 'fore'], // forearm muscle
+  [[0.4, 0.22], [0.348, 0.22], 0.067, [0.0205, 0.0269, 0.0243, 0.0154], 'fore'],
   [[0.4, 0.145], [0.35, 0.14], 0.065, [0.0213, 0.0275, 0.0263, 0.0187], [['fore', 0.5], ['fpaw', 0.5]]], // wrist, the carpal pad behind
   [[0.414, 0.098], [0.364, 0.102], 0.064, [0.0187, 0.0238, 0.0225, 0.0163], 'fpaw'], // pastern, sloping forward
-  [[0.43, 0.062], [0.37, 0.066], 0.064, [0.0216, 0.0288, 0.0288, 0.0204], 'fpaw'], // foot
-  [[0.476, 0.036], [0.362, 0.042], 0.064, [0.0287, 0.0356, 0.0333, 0.023], 'fpaw'], // toes
-  [[0.478, 0.012], [0.366, 0.012], 0.064, [0.0276, 0.0345, 0.0322, 0.0218], 'fpaw'], // sole edge
+  [[0.432, 0.062], [0.368, 0.066], 0.064, [0.0216, 0.0288, 0.0288, 0.0204], 'fpaw'], // foot
+  [[0.482, 0.036], [0.36, 0.042], 0.064, [0.032, 0.04, 0.037, 0.026], 'fpaw'], // toes
+  [[0.484, 0.012], [0.364, 0.012], 0.064, [0.031, 0.039, 0.036, 0.024], 'fpaw'], // sole edge
 ];
 const HIND = [
-  [[-0.276, 0.78], [-0.4232, 0.78], 0.06, [0.016, 0.02, 0.02, 0.016], 'pelvis'], // ilium (inside the croup)
-  [[-0.2484, 0.69], [-0.4876, 0.7], 0.088, [0.0345, 0.0517, 0.0517, 0.0391], [['pelvis', 0.45], ['thigh', 0.55]]], // hip, the haunch
-  [[-0.23, 0.58], [-0.4784, 0.6], 0.1, [0.042, 0.06, 0.06, 0.042], 'thigh'], // thigh
-  [[-0.2484, 0.46], [-0.4508, 0.49], 0.1, [0.036, 0.0504, 0.048, 0.0312], [['thigh', 0.6], ['shin', 0.4]]], // stifle in front, hamstring behind
-  [[-0.2852, 0.38], [-0.4416, 0.39], 0.094, [0.0288, 0.0384, 0.0336, 0.0192], 'shin'], // gaskin
-  [[-0.3496, 0.29], [-0.46, 0.3], 0.086, [0.02, 0.0275, 0.0238, 0.0137], 'shin'],
-  [[-0.4048, 0.21], [-0.495, 0.215], 0.08, [0.0187, 0.025, 0.0225, 0.0125], [['shin', 0.5], ['hock', 0.5]]], // hock, the calcaneus point
-  [[-0.4186, 0.15], [-0.4646, 0.15], 0.077, [0.0163, 0.0213, 0.02, 0.0137], 'hock'], // metatarsus
-  [[-0.414, 0.088], [-0.4554, 0.092], 0.075, [0.0163, 0.0213, 0.02, 0.0137], 'hock'],
-  [[-0.3956, 0.058], [-0.4526, 0.064], 0.075, [0.0192, 0.0264, 0.0264, 0.018], 'hock'], // foot
-  [[-0.357, 0.035], [-0.46, 0.04], 0.075, [0.0253, 0.0322, 0.031, 0.0207], 'hock'], // toes
-  [[-0.3533, 0.012], [-0.4563, 0.012], 0.075, [0.0242, 0.031, 0.0299, 0.0196], 'hock'],
+  [[-0.2594, 0.78], [-0.3978, 0.78], 0.06, [0.016, 0.02, 0.02, 0.016], 'pelvis'], // ilium (inside the croup)
+  [[-0.2335, 0.69], [-0.4583, 0.7], 0.083, [0.0293, 0.0439, 0.0439, 0.0332], [['pelvis', 0.45], ['thigh', 0.55]]], // hip, the haunch
+  [[-0.2162, 0.58], [-0.4497, 0.6], 0.092, [0.0378, 0.054, 0.054, 0.0378], 'thigh'], // thigh
+  [[-0.2335, 0.46], [-0.4238, 0.49], 0.094, [0.0331, 0.0464, 0.0442, 0.0287], [['thigh', 0.6], ['shin', 0.4]]], // stifle in front, hamstring behind
+  [[-0.2681, 0.38], [-0.4151, 0.39], 0.09, [0.0288, 0.0384, 0.0336, 0.0192], 'shin'], // gaskin
+  [[-0.3286, 0.29], [-0.4324, 0.3], 0.086, [0.02, 0.0275, 0.0238, 0.0137], 'shin'],
+  [[-0.3805, 0.21], [-0.4653, 0.215], 0.08, [0.0187, 0.025, 0.0225, 0.0125], [['shin', 0.5], ['hock', 0.5]]], // hock, the calcaneus point
+  [[-0.3935, 0.15], [-0.4367, 0.15], 0.077, [0.0163, 0.0213, 0.02, 0.0137], 'hock'], // metatarsus
+  [[-0.3892, 0.088], [-0.4281, 0.092], 0.075, [0.0163, 0.0213, 0.02, 0.0137], 'hock'],
+  [[-0.3719, 0.058], [-0.4254, 0.064], 0.075, [0.0192, 0.0264, 0.0264, 0.018], 'hock'], // foot
+  [[-0.3356, 0.035], [-0.4324, 0.04], 0.075, [0.0253, 0.0322, 0.031, 0.0207], 'hock'], // toes
+  [[-0.3321, 0.012], [-0.4289, 0.012], 0.075, [0.0242, 0.031, 0.0299, 0.0196], 'hock'],
 ];
 // ---------------------------------------------------------------- tail: centre line [z, y] and radius; a fluted bushy loop
-const TAIL = [[-0.46, 0.775, 0.03], [-0.5152, 0.766, 0.04], [-0.5612, 0.722, 0.05], [-0.5934, 0.652, 0.058], [-0.6146, 0.572, 0.064], [-0.6284, 0.49, 0.064], [-0.6366, 0.41, 0.058], [-0.6394, 0.342, 0.046], [-0.6376, 0.288, 0.028]];
-const TAIL_TIP = [0, 0.248, -0.635];
+const TAIL = [[-0.4324, 0.775, 0.03], [-0.4843, 0.766, 0.04], [-0.5275, 0.722, 0.05], [-0.5578, 0.652, 0.058], [-0.5777, 0.572, 0.064], [-0.5907, 0.49, 0.064], [-0.5984, 0.41, 0.058], [-0.601, 0.342, 0.046], [-0.5993, 0.288, 0.028]];
+const TAIL_TIP = [0, 0.248, -0.597];
 const TB = ['tail1', 'tail2', 'tail3', 'tail4'];
 // ---------------------------------------------------------------- lower jaw loops [top [z, y], bottom [z, y], half-widths at F3]
-const F3 = [0.25, 0.55, 0.82];
-const JAW = [[[0.68, 0.9], [0.69, 0.862], [0.034, 0.043, 0.033]], [[0.74, 0.893], [0.745, 0.856], [0.03, 0.037, 0.029]], [[0.8, 0.892], [0.8, 0.861], [0.024, 0.03, 0.023]], [[0.855, 0.893], [0.855, 0.869], [0.019, 0.024, 0.018]], [[0.9, 0.894], [0.898, 0.88], [0.013, 0.016, 0.012]]];
+const F3 = [0.1, 0.5, 0.82];
+const JAW = [[[0.68, 0.9], [0.69, 0.862], [0.04, 0.045, 0.034]], [[0.74, 0.896], [0.745, 0.856], [0.036, 0.038, 0.029]], [[0.8, 0.897], [0.8, 0.861], [0.029, 0.03, 0.023]], [[0.855, 0.899], [0.855, 0.869], [0.025, 0.025, 0.019]], [[0.9, 0.9], [0.898, 0.88], [0.019, 0.018, 0.013]]];
 const CHIN = [0, 0.89, 0.91];
 const jawTop = (z) => { for (let i = 0; i + 1 < JAW.length; i++) { const [z0, y0] = JAW[i][0], [z1, y1] = JAW[i + 1][0]; if (z <= z1 || i + 2 === JAW.length) return y0 + (y1 - y0) * Math.max(0, Math.min(1, (z - z0) / (z1 - z0))); } return 0.9; };
 
@@ -134,10 +137,14 @@ const EARS = []; // ear frames (base, up, forward) for the painter
 
 function build(C) {
   // trunk + neck + head + muzzle: one tube
-  const rings = TRUNK.map(([A, B, W, jag = 0]) => ({ pts: loop(A, B, 0, F8, W.map((w, i) => (i % 2 && i < 7 ? w * (1 + jag) : w))).map((p, k) => (jag && k % 2 === 0 && k !== 0 && k !== 9 ? [p[0], p[1] - jag * 0.06, p[2] - jag * 0.12] : p)), w: legMix(chainW((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) }));
-  C.loft(rings, { start: [0, 0.715, -0.521], end: NOSE_TIP });
+    let rings = TRUNK.map(([A, B, W, jag = 0], ri) => ({ pts: loop(A, B, 0, ri >= 16 ? F8H : F8, W.map((w, i) => (i % 2 && i < 7 ? w * (1 + jag) : w))).map((p, k) => (jag && k % 2 === 0 && k !== 0 && k !== 9 ? [p[0], p[1] - jag * 0.06, p[2] - jag * 0.12] : p)).map((p) => (ri >= 15 ? hx(p) : p)), w: legMix(chainW((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) }));
+  // the trunk gets an extra loop between each authored pair (Catmull-Rom through the loops), for a cleaner back and belly line
+  const cr = (a, b, c, d, t) => a.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t));
+  const dense = []; for (let i = 0; i < rings.length; i++) { dense.push(rings[i]); if (i < 10) { const a = rings[Math.max(0, i - 1)], b = rings[i], c = rings[i + 1], d = rings[Math.min(rings.length - 1, i + 2)]; const pts = b.pts.map((_, k) => cr(a.pts[k], b.pts[k], c.pts[k], d.pts[k], 0.5)); const m = pts.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0]).map((v) => v / pts.length); dense.push({ pts, w: legMix(chainW(m[2], m[1])) }); } }
+  rings = dense;
+  C.loft(rings, { start: [0, 0.715, -0.49], end: hx(NOSE_TIP) });
   // lower jaw
-  C.loft(JAW.map(([A, B, W]) => ({ pts: loop(A, B, 0, F3, W), w: 'jaw' })), { start: 'flat', end: CHIN });
+  C.loft(JAW.map(([A, B, W]) => ({ pts: loop(A, B, 0, F3, W).map(hx), w: 'jaw' })), { start: 'flat', end: hx(CHIN) });
   // legs (built on the left, mirrored to the right)
   for (const [s, L] of [[1, '_L'], [-1, '_R']]) {
     for (const T of [FORE, HIND]) {
@@ -159,22 +166,22 @@ function build(C) {
   for (const s of [1, -1]) {
     const L = s > 0 ? '_L' : '_R'; const o = [0.052 * s, 0.996, 0.674]; const up = v3.norm([0.42 * s, 1, -0.16]); let fw = v3.norm([0.34 * s, 0, 1]); fw = v3.norm(v3.sub(fw, v3.mul(up, v3.dot(fw, up)))); const lat = v3.mul(v3.cross(up, fw), s);
     const base = [[0.034, 0.008], [0.003, -0.002], [-0.029, 0.008], [-0.026, -0.01], [0, -0.018], [0.03, -0.011]];
-    const H = [[0, 1.05, 1], [0.028, 0.98, 0.92], [0.052, 0.68, 0.66], [0.07, 0.34, 0.36]];
-    const R = H.map(([h, sl, sd]) => ({ pts: base.map(([a, f]) => v3.add(o, v3.mul(up, h), v3.mul(lat, a * sl), v3.mul(fw, f * sd))), w: h ? 'ear' + L : [['ear' + L, 0.7], ['head', 0.3]], c: v3.add(o, v3.mul(up, h), v3.mul(fw, -0.013 * sd)) }));
-    C.loft(R, { end: v3.add(o, v3.mul(up, 0.086), v3.mul(fw, -0.004)) });
+    const H = [[0, 1.05, 1], [0.031, 0.98, 0.92], [0.057, 0.68, 0.66], [0.077, 0.34, 0.36]];
+    const R = H.map(([h, sl, sd]) => ({ pts: base.map(([a, f]) => hx(v3.add(o, v3.mul(up, h), v3.mul(lat, a * sl), v3.mul(fw, f * sd)))), w: h ? 'ear' + L : [['ear' + L, 0.7], ['head', 0.3]], c: hx(v3.add(o, v3.mul(up, h), v3.mul(fw, -0.013 * sd))) }));
+    C.loft(R, { end: hx(v3.add(o, v3.mul(up, 0.095), v3.mul(fw, -0.004))) });
     EARS.push({ o, up, fw, s });
   }
   // eyes: found on the skull by casting from inside the head out through the orbit
   for (const s of [1, -1]) {
-    const o = [0, 0.99, 0.765], d = v3.norm([s, 0.02, 0.32]); const t = C.ray(o, d); const c = v3.add(o, v3.mul(d, t)); const n = v3.norm([0.86 * s, 0.14, 0.5]);
-    const a = v3.norm(v3.sub([0, 0.36, -1], v3.mul(n, v3.dot([0, 0.36, -1], n)))); const b = v3.mul(v3.cross(n, a), s); EYES.push({ c, n, a, b, s });
+    const o = hx([0, 0.99, 0.765]), d = v3.norm([s, 0.02, 0.32]); const t = C.ray(o, d); const c = v3.add(o, v3.mul(d, t)); const n = v3.norm([0.86 * s, 0.14, 0.5]);
+    const a = v3.norm(v3.sub([0, 0.36, -1], v3.mul(n, v3.dot([0, 0.36, -1], n)))); const b = v3.mul(v3.cross(n, a), s); const ci = hxi({ x: c[0], y: c[1], z: c[2] }); EYES.push({ c, n, a, b, s, ca: [ci.x, ci.y, ci.z] });
   }
 }
 
 // ---------------------------------------------------------------- the pixel painter: fur clusters along the hair flow
 const C_ = {
-  grey: hex('#9a958d'), side: hex('#a69a88'), buff: hex('#bba78a'), cream: hex('#e4ddcf'), dark: hex('#2c2c31'), mid: hex('#6c6a68'), silver: hex('#b9c2ce'), tawny: hex('#9c8a72'),
-  black: hex('#18171b'), saddle: hex('#4b4a4c'), nose: hex('#151518'), mouth: hex('#4c1a20'), tongue: hex('#9a4a52'), pad: hex('#28252a'), earIn: hex('#dcd3c4'), earDeep: hex('#3a3032'), stripe: hex('#3b3633'),
+  grey: hex('#9b978f'), side: hex('#a69c8e'), buff: hex('#b89d7a'), cream: hex('#e4ddcf'), dark: hex('#2c2c31'), mid: hex('#6c6a68'), silver: hex('#b9c2ce'), tawny: hex('#a88a66'),
+  black: hex('#18171b'), saddle: hex('#45464d'), nose: hex('#151518'), mouth: hex('#4c1a20'), tongue: hex('#9a4a52'), pad: hex('#28252a'), earIn: hex('#dcd3c4'), legIn: hex('#cdbfa6'), earDeep: hex('#3a3032'), stripe: hex('#3b3633'),
 };
 const SHD = [24, 27, 40], LIT = [246, 248, 252];
 function ramp(col, L, out) { L = Math.round(Math.max(0, Math.min(1, L)) * 8) / 8; if (L < 0.5) { const t = (0.5 - L) * 1.25; for (let k = 0; k < 3; k++) out[k] = col[k] + (SHD[k] - col[k]) * t; } else { const t = (L - 0.5) * 0.75; for (let k = 0; k < 3; k++) out[k] = col[k] + (LIT[k] - col[k]) * t; } return out; }
@@ -191,18 +198,17 @@ function tuft(c, F, size, stretch) {
   TF.e = C[1] - C[0]; TF.h = C[5]; TF.h2 = (C[5] * 7.31) % 1; return TF;
 }
 /** grizzled guard hair: a coherent dark saddle; black-tipped and silver-tipped locks only as accents (sd = how dark it runs) */
-function grizzle(T, sd) { if (T.u > 0.5 && T.h2 > 0.9 && T.r < 0.35) return C_.silver; if (T.u > 0.35 && T.h < sd * 0.55) return C_.dark; return sd > 0.7 ? C_.saddle : C_.mid; }
+function grizzle(T, sd, sheen = true) { if (sheen && sd < 0.75 && T.u > 0.3 && T.h2 > 0.86 && T.r < 0.35) return C_.silver; if (sd > 0.8 && T.u > 0.1 && T.r < 0.45 && T.h < (sd - 0.6) * 0.9) return C_.dark; return sd > 0.7 ? C_.saddle : C_.mid; }
 const near = (c, p, r) => Math.hypot(c.x - p[0], c.y - p[1], c.z - p[2]) < r;
 function paint(c, o) {
-  const g = GROUP[c.b] || 'body'; const small = g === 'head' || g === 'jaw' || g === 'ear' || g === 'paw'; const T = tuft(c, FLOW[g], small ? 0.0095 : 0.016, g === 'head' ? 2.0 : 2.4); const side = c.x >= 0 ? 1 : -1; const inner = -c.nx * side;
-  let col = C_.grey, L = 0.5 + (T.h - 0.5) * 0.04 + c.ny * 0.04; const jit = (T.h - 0.5) * 0.3;
-  if (T.r < 0.2 && T.u > -0.1 && T.u < 0.9 && T.h > 0.35) L += 0.09; // a lit stroke down the lock
-  else if (T.e < 0.075 && T.u < -0.15) L -= 0.11; // a dark parting where it overlaps the next
+  const g0 = GROUP[c.b] || 'body'; if (g0 === 'head' || g0 === 'jaw' || g0 === 'ear') c = hxi(c); const g = g0; const small = g === 'head' || g === 'jaw' || g === 'ear' || g === 'paw'; const T = tuft(c, FLOW[g], small ? 0.0095 : 0.016, g === 'head' ? 2.0 : 2.4); const side = c.x >= 0 ? 1 : -1; const inner = -c.nx * side;
+  let col = C_.grey, L = 0.5 + (T.h - 0.5) * 0.04 + c.ny * 0.04; const jit = (T.h - 0.5) * 0.18;
+  const stroke = T.r < 0.2 && T.u > -0.1 && T.u < 0.9 && T.h > 0.35 ? 1 : T.e < 0.075 && T.u < -0.15 ? -1 : 0; // a lit stroke down each lock, a dark parting where it overlaps the next
   o.ro = 0.92;
   if (g === 'body' || (g === 'leg' && c.y > 0.62 && inner < 0.3)) {
     const belly = -c.ny + jit, sd = c.ny + jit + (c.z > 0.12 && c.z < 0.42 ? 0.22 : 0) + (c.z < -0.42 ? 0.12 : 0);
     if (belly > 0.62) col = C_.cream; else if (belly > 0.28 || (c.y < 0.58 && belly > 0)) col = C_.buff;
-    else if (sd > 0.32) col = grizzle(T, Math.min(1, (sd - 0.32) * 2 + 0.45)); else if (sd > 0.12) col = T.u > 0.5 && T.h2 > 0.88 && T.r < 0.35 ? C_.silver : C_.grey; else col = c.y < 0.62 ? C_.side : C_.grey;
+    else if (sd > 0.32) col = grizzle(T, Math.min(1, (sd - 0.32) * 2 + 0.45)); else if (sd > 0.12) col = T.u > 0.3 && T.h2 > 0.72 && T.r < 0.4 ? C_.silver : C_.grey; else col = c.y < 0.62 ? C_.side : C_.grey;
     if (c.z < -0.45 && c.nz < -0.4 && c.y < 0.72 && col !== C_.dark) col = C_.cream; // pale breeches
   } else if (g === 'neck') {
     const sd = c.ny + jit - 0.05;
@@ -212,38 +218,39 @@ function paint(c, o) {
     if (c.z > 0.904 && c.y > 0.909) { col = C_.nose; L = 0.42 + c.ny * 0.16; if (c.nz > 0.55 && Math.abs(Math.abs(c.x) - 0.008) < 0.0045 && Math.abs(c.y - 0.931) < 0.005) L = 0.12; o.ro = 0.35; ramp(col, L, o.col); return; }
     if (c.z > 0.7 && c.ny < -0.55 && Math.abs(c.x) < 0.014) { col = C_.mouth; L = 0.4 + ((c.z * 90) % 1 < 0.3 ? -0.08 : 0); ramp(col, L, o.col); return; } // palate
     if (c.z > 0.735 && (c.y < ly + 0.0065 || c.ny < -0.55)) { ramp(C_.black, 0.45, o.col); return; } // black lips
-    let eyeD = 9; for (const e of EYES) eyeD = Math.min(eyeD, Math.hypot(c.x - e.c[0], (c.y - e.c[1]) * 1.25, c.z - e.c[2]));
+    let eyeD = 9; for (const e of EYES) eyeD = Math.min(eyeD, Math.hypot(c.x - e.ca[0], (c.y - e.ca[1]) * 1.25, c.z - e.ca[2]));
     if (eyeD < 0.0135) { ramp(C_.black, 0.4, o.col); return; } // the dark rim the eye is set in
-    let brow = 9; for (const e of EYES) brow = Math.min(brow, Math.hypot((c.x - e.c[0]) * 1.1, (c.y - e.c[1] - 0.0135) * 1.7, c.z - e.c[2] + 0.003));
-    const tear = EYES.some((e) => e.s === side && c.z > e.c[2] + 0.006 && c.z < e.c[2] + 0.034 && Math.abs(c.y - (e.c[1] - 0.004 - (c.z - e.c[2] - 0.006) * 0.5)) < 0.003);
+    let brow = 9; for (const e of EYES) brow = Math.min(brow, Math.hypot((c.x - e.ca[0]) * 1.1, (c.y - e.ca[1] - 0.0135) * 1.7, c.z - e.ca[2] + 0.003));
+    const tear = EYES.some((e) => e.s === side && c.z > e.ca[2] + 0.006 && c.z < e.ca[2] + 0.034 && Math.abs(c.y - (e.ca[1] - 0.004 - (c.z - e.ca[2] - 0.006) * 0.5)) < 0.003);
     if (c.y > 1.02 && Math.abs(c.z - 0.712) < 0.03) { const d1 = Math.hypot(c.x, c.z - 0.712), d2 = Math.hypot(c.x, c.z - 0.718); if (d1 < 0.017 && d2 > 0.0135) { col = C_.silver; o.em = [70, 82, 100]; ramp(col, 0.62, o.col); return; } } // Artemis' crescent
     if (brow < 0.0095) col = C_.cream;
     else if (tear) col = C_.stripe;
     else if ((c.z < 0.79 && c.y < 0.958 && Math.abs(c.nx) > 0.25) || (c.z >= 0.79 && c.y < ly + 0.03 && c.ny < 0.45) || c.ny < -0.3) col = T.h > 0.82 ? C_.grey : C_.cream; // pale cheeks and lips
     else if (c.z > 0.79 && c.ny > 0.3) col = T.h < 0.45 ? C_.mid : C_.tawny; // darker muzzle bridge
-    else if (c.ny > 0.25) col = grizzle(T, 0.55);
+    else if (c.ny > 0.25) col = grizzle(T, 0.6, false);
   } else if (g === 'jaw') {
     const ty = jawTop(c.z);
-    if (c.ny > 0.5 && Math.abs(c.x) < 0.017) { col = Math.abs(c.x) < 0.009 ? C_.tongue : C_.mouth; L = 0.45; } else if (c.y > ty - 0.006 || c.ny > 0.5) { col = C_.black; L = 0.45; } else col = C_.cream;
+    if (c.ny > 0.5 && Math.abs(c.x) < 0.012 && c.z < 0.888) { col = Math.abs(c.x) < 0.007 ? C_.tongue : C_.mouth; L = 0.45; } else if (c.y > ty - 0.006 || c.ny > 0.5) { col = C_.black; L = 0.45; } else col = C_.cream;
   } else if (g === 'ear') {
     const E = EARS.find((e) => e.s === side); const rel = v3.sub([c.x, c.y, c.z], E.o); const h = v3.dot(rel, E.up); const fwd = c.nx * E.fw[0] + c.ny * E.fw[1] + c.nz * E.fw[2];
     if (fwd > 0.3) { const lat = Math.abs(v3.dot(rel, v3.cross(E.up, E.fw))); col = h < 0.022 && lat < 0.012 ? C_.mid : C_.earIn; if (h > 0.075) col = C_.dark; }
     else col = h > 0.066 || fwd > 0.12 ? C_.dark : T.h > 0.6 ? C_.tawny : C_.grey;
   } else if (g === 'leg') {
-    if (inner > 0.35) col = C_.cream;
+    if (inner > 0.35) col = C_.legIn;
     else if (c.b.startsWith('fore') && c.nz > 0.6 && Math.abs(c.nx) < 0.3 && c.y > 0.17 && c.y < 0.33 - Math.abs(c.nx) * 0.2) col = C_.mid; // dark line down the front of the foreleg
     else if ((c.b.startsWith('thigh') || c.b.startsWith('shin')) && c.nz < -0.55) col = C_.cream; // pale hamstrings
-    else col = c.y > 0.5 ? (T.h > 0.6 ? C_.side : C_.grey) : C_.buff;
+    else col = c.y + jit * 0.25 > 0.5 ? C_.side : c.y + jit * 0.25 > 0.36 ? C_.tawny : C_.buff;
   } else if (g === 'paw') {
-    col = c.y < 0.16 ? C_.buff : (inner > 0.35 ? C_.cream : C_.buff);
+    col = inner > 0.35 ? C_.legIn : C_.buff;
     if (c.y < 0.075) {
-      const cx = side * (c.b.startsWith('fpaw') ? 0.064 : 0.075); const lx = (c.x - cx) * side; col = inner > 0.3 || c.nz < -0.4 ? C_.cream : C_.buff;
+      const cx = side * (c.b.startsWith('fpaw') ? 0.064 : 0.075); const lx = (c.x - cx) * side; col = inner > 0.3 || c.nz < -0.4 ? C_.legIn : C_.buff;
       if (c.ny < -0.6) { col = C_.pad; L = 0.4; }
       else if (c.nz > 0.25 && c.y < 0.05) { if ([-0.0125, 0, 0.0125].some((t) => Math.abs(lx - t) < 0.0022)) { col = C_.stripe; L = 0.45; } if (c.y < 0.02 && [-0.019, -0.0065, 0.0065, 0.019].some((t) => Math.abs(lx - t) < 0.004)) { col = C_.black; L = 0.55; } } // toes and claws
     }
   } else if (g === 'tail') {
     if (c.y < 0.33 + jit * 0.06) col = C_.black; else if (c.nz > 0.25 + jit) col = C_.buff; else col = grizzle(T, c.y > 0.66 && c.nz < -0.3 ? 0.95 : 0.6);
   }
+  if (L > 0.3 && L < 0.7) L += stroke > 0 ? (col === C_.saddle || col === C_.dark || col === C_.black ? 0.04 : 0.08) : stroke * 0.11;
   ramp(col, L, o.col);
 }
 
@@ -266,7 +273,7 @@ function eyeMat() {
   return EYE_MAT;
 }
 function eyeGeo(e) {
-  const R = [[-1, -0.05], [-0.5, 0.72], [0.3, 0.92], [1, 0.24], [0.42, -0.7], [-0.42, -0.74]]; const hl = 0.0158, hh = 0.0088;
+  const R = [[-1, -0.05], [-0.5, 0.72], [0.3, 0.92], [1, 0.24], [0.42, -0.7], [-0.42, -0.74]]; const hl = 0.0158 * HK, hh = 0.0088 * HK;
   const P = (u, v, lift) => v3.add(e.c, v3.mul(e.a, u * hl), v3.mul(e.b, v * hh), v3.mul(e.n, lift)); const pos = [], uv = [];
   for (let i = 0; i < 6; i++) {
     const [u0, v0] = R[i], [u1, v1] = R[(i + 1) % 6]; let tri = [[0, 0, 0.0034], [u0, v0, 0.0012], [u1, v1, 0.0012]]; const p = tri.map(([u, v, l]) => P(u, v, l));
@@ -281,8 +288,8 @@ const A = () => cageAsset('wolf', { bones: BONES, build, paint, atlas: 512, maxC
 // ---------------------------------------------------------------- motion
 const CLIPS = {
   attack: [[0, {}],
-    [0.24, { _pos: [0, -0.085, -0.13], pelvis: [0.1, 0, 0], spine1: [0.05, 0, 0], spine3: [-0.04, 0, 0], neck1: [0.3, 0, 0], neck2: [0.08, 0, 0], head: [-0.2, 0, 0], jaw: [0.14, 0, 0], ear_L: [-0.7, 0, 0.25], ear_R: [-0.7, 0, -0.25],
-      farm_L: [0.38, 0, 0], farm_R: [0.32, 0, 0], fore_L: [-0.55, 0, 0], fore_R: [-0.5, 0, 0], thigh_L: [-0.42, 0, 0], thigh_R: [-0.46, 0, 0], shin_L: [0.55, 0, 0], shin_R: [0.58, 0, 0], hock_L: [-0.35, 0, 0], hock_R: [-0.38, 0, 0], tail1: [0.35, 0, 0], tail2: [0.15, 0, 0] }],
+    [0.24, { _pos: [0, -0.055, -0.13], pelvis: [-0.06, 0, 0], spine1: [0.05, 0, 0], spine3: [0.03, 0, 0], neck1: [0.3, 0, 0], neck2: [0.08, 0, 0], head: [-0.2, 0, 0], jaw: [0.14, 0, 0], ear_L: [-0.7, 0, 0.25], ear_R: [-0.7, 0, -0.25],
+      farm_L: [0.26, 0, 0], farm_R: [0.22, 0, 0], fore_L: [-0.5, 0, 0], fore_R: [-0.46, 0, 0], fpaw_L: [0.24, 0, 0], fpaw_R: [0.24, 0, 0], thigh_L: [-0.62, 0, 0], thigh_R: [-0.66, 0, 0], shin_L: [0.92, 0, 0], shin_R: [0.96, 0, 0], hock_L: [-0.5, 0, 0], hock_R: [-0.52, 0, 0], tail1: [0.35, 0, 0], tail2: [0.15, 0, 0] }],
     [0.36, { _pos: [0, 0.13, 0.3], pelvis: [-0.1, 0, 0], spine1: [-0.05, 0, 0], neck1: [-0.1, 0, 0], head: [-0.12, 0, 0], jaw: [0.85, 0, 0], ear_L: [-0.8, 0, 0.3], ear_R: [-0.8, 0, -0.3],
       farm_L: [-1.05, 0, 0], farm_R: [-0.95, 0, 0], fore_L: [-0.25, 0, 0], fore_R: [-0.3, 0, 0], thigh_L: [0.65, 0, 0], thigh_R: [0.6, 0, 0], shin_L: [-0.2, 0, 0], shin_R: [-0.2, 0, 0], hock_L: [0.35, 0, 0], hock_R: [0.3, 0, 0], tail1: [-0.1, 0, 0] }],
     [0.44, { _pos: [0, 0.04, 0.5], pelvis: [-0.03, 0, 0], neck1: [0.16, 0, 0], head: [0.2, 0.1, 0.12], jaw: [0.0, 0, 0], ear_L: [-0.6, 0, 0], ear_R: [-0.6, 0, 0], farm_L: [-0.55, 0, 0], farm_R: [-0.45, 0, 0], fore_L: [-0.1, 0, 0], thigh_L: [0.3, 0, 0], thigh_R: [0.3, 0, 0] }],
@@ -297,14 +304,14 @@ const CLIPS = {
     [0.8, { farm_L: [-0.3, 0, 0.3], farm_R: [0.3, 0, -0.3], fore_L: [-0.4, 0, 0], thigh_L: [-0.3, 0, 0.3], thigh_R: [0.3, 0, -0.3], neck1: [-0.2, 0.4, 0], head: [0.1, 0.3, 0.3], jaw: [0.4, 0, 0], tail1: [0.4, 0, 0], tail2: [0.3, 0, 0] }]],
 };
 const SPEC = {
-  id: 'wolf', bones: BONES, height: 1.2, asset: A, clips: CLIPS, impact: 0.44, lungeK: 0.06,
+  id: 'wolf', bones: BONES, height: 1.2, scale: 1.12, asset: A, clips: CLIPS, impact: 0.44, lungeK: 0.06,
   follow: { neck2: [24, 0.5], head: [20, 0.42], ear_L: [11, 0.28], ear_R: [11, 0.28], jaw: [20, 0.32], tail1: [7, 0.32], tail2: [6.5, 0.3], tail3: [6, 0.28], tail4: [5.5, 0.26] },
   props(ctx) {
     const fang = K.uvMat('wolf-fang', 16, 32, (u, v, o) => K.tone(hex('#efe6d2'), K.band(0.64 + Math.cos(u * 6.28) * 0.16 - v * 0.2, 3), o.col));
     const parts = [];
     for (const s of [-1, 1]) {
-      parts.push([curved([0.0205 * s, 0.905, 0.893], [0.08 * s, -1, 0.06], 0.024, 0.0055, [0, 0, -0.003], 3, 4), 'head'], [curved([0.0165 * s, 0.894, 0.898], [0.05 * s, 1, 0.05], 0.019, 0.005, [0, 0, 0.002], 3, 4), 'jaw']); // canines
-      for (const z of [0.85, 0.815]) parts.push([curved([0.023 * s, 0.904, z], [0, -1, 0], 0.008, 0.0045, [0, 0, 0], 3, 4), 'head'], [curved([0.02 * s, 0.894, z + 0.012], [0, 1, 0], 0.006, 0.0035, [0, 0, 0], 3, 4), 'jaw']); // carnassial row
+      parts.push([curved(hx([0.0205 * s, 0.905, 0.893]), [0.08 * s, -1, 0.06], 0.024 * HK, 0.0055 * HK, [0, 0, -0.003], 3, 4), 'head'], [curved(hx([0.0165 * s, 0.894, 0.898]), [0.05 * s, 1, 0.05], 0.019 * HK, 0.005 * HK, [0, 0, 0.002], 3, 4), 'jaw']); // canines
+      for (const z of [0.85, 0.815]) parts.push([curved(hx([0.023 * s, 0.904, z]), [0, -1, 0], 0.008 * HK, 0.0045 * HK, [0, 0, 0], 3, 4), 'head'], [curved(hx([0.02 * s, 0.894, z + 0.012]), [0, 1, 0], 0.006 * HK, 0.0035 * HK, [0, 0, 0], 3, 4), 'jaw']); // carnassial row
     }
     rigidSkinned(ctx.B, parts, ctx.own(fang), ctx.model);
     rigidSkinned(ctx.B, EYES.map((e) => [eyeGeo(e), 'head']), ctx.own(eyeMat()), ctx.model);

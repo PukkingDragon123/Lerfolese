@@ -84,7 +84,7 @@ export class BattleHUD {
     this.area = area; this.floor = floor; this.kind = kind; this.sub = sub ? plain(sub) : null; this.turn = 1; this.objective = foes.length ? `Defeat ${foes.join(' & ')}` : '';
     this.gauge = new Hourglass(); this.gauge.lab.group.parent?.remove(this.gauge.lab.group); // the sand-glass (its count moves to the cartouche beside it)
     this.pouch = new CoinJar(); this.pouch.tag.parent?.remove(this.pouch.tag); // the coin jar (its count: the small cartouche beside it)
-    this.hpT = CART(3.5, 1.12, 5); this.goldT = CART(1.9, 0.82, 8); this.turnT = CART(3.6, 1.2, 9);
+    this.hpT = CART(3.5, 1.12, 5); this.goldT = CART(1.9, 0.82, 8); this.turnT = CART(3.9, 1.36, 9);
     this.root.add(this.gauge.group, this.pouch.group, this.hpT.group, this.goldT.group, this.turnT.group);
     for (const T of [this.hpT, this.goldT, this.turnT]) T._in = true; // (furniture: no swing-in)
     const self = this; this.note = { get group() { return self.turnT.group; }, get w() { return self.turnT.w * self.k; }, get h() { return self.turnT.h * self.k; } }; // (the boss's rule plaque hangs under it)
@@ -104,9 +104,9 @@ export class BattleHUD {
     for (const C of this.corners) at(C.group, C.sx * (W - 0.1 * k), C.sy * (H - 0.1 * k), 0.6, k);
     at(this.gauge.group, -W + 1.55 * k, H - 2.12 * k, 1, 0.7 * k);
     at(this.hpT.group, -W + 4.95 * k, H - 1.4 * k, 1.2, k);
-    at(this.pouch.group, -W + 3.7 * k, H - 3.1 * k, 1.1, 0.46 * k);
-    at(this.goldT.group, -W + 5.25 * k, H - 3.0 * k, 1.2, k);
-    at(this.pack.group, -W + 7.0 * k, H - 2.98 * k, 1.3, 0.46 * k);
+    at(this.pouch.group, -W + 3.75 * k, H - 3.15 * k, 1.1, 0.56 * k);
+    at(this.goldT.group, -W + 5.4 * k, H - 3.05 * k, 1.2, k);
+    at(this.pack.group, -W + 7.25 * k, H - 3.0 * k, 1.3, 0.56 * k);
     at(this.turnT.group, W - 0.4 * k - (this.turnT.w * k) / 2, H - 0.4 * k - (this.turnT.h * k) / 2, 1.2, k);
     if (this.mode === 'map') return;
     at(this.bell.group, W - 2.75 * k, -H + 3.0 * k, 1.2, 0.85 * k); this.layoutForecast?.();
@@ -116,7 +116,7 @@ export class BattleHUD {
   writeNote() {
     const elite = this.kind === 'elite' || this.kind === 'guardian'; const T = this.turnT;
     if (this.sub) { const [a, ...b] = this.sub.split(' · '); T.paint((S) => giltFrame(S, { deep: 1 }), (t) => { t.letter(a.toUpperCase(), 0, b.length ? 0.17 : 0, 0.36, { style: 'gilded', color: '#ffe6a0', maxW: t.w - 0.5 }); if (b.length) t.letter(b.join(' · ').toUpperCase(), 0, -0.3, 0.17, { style: 'gilded', color: '#d8c08a', maxW: t.w - 0.5 }); }); }
-    else T.paint((S) => giltFrame(S, { deep: 1 }), (t) => { t.letter(`TURN ${roman(this.turn)}`, 0, 0.13, 0.4, { style: 'gilded', color: '#ffe6a0', maxW: t.w - 0.5 }); t.letter(`FLOOR ${roman(this.floor)}${elite ? (this.kind === 'guardian' ? ' · GUARDIAN' : ' · ELITE') : ''}`, 0, -0.33, 0.2, { style: 'gilded', color: elite ? '#ffb8a0' : '#d8c08a', maxW: t.w - 0.5 }); });
+    else T.paint((S) => giltFrame(S, { deep: 1 }), (t) => { t.letter(`TURN ${roman(this.turn)}`, 0, 0.16, 0.44, { style: 'gilded', color: '#ffe6a0', maxW: t.w - 0.5 }); t.letter(`FLOOR ${roman(this.floor)}${elite ? (this.kind === 'guardian' ? ' · GUARDIAN' : ' · ELITE') : ''}`, 0, -0.37, 0.22, { style: 'gilded', color: elite ? '#ffb8a0' : '#d8c08a', maxW: t.w - 0.5 }); });
     T.hit(0.6); if (this._W != null) this.layout();
   }
   _set(k, v, fn) { if (this.v[k] !== v) { this.v[k] = v; fn(v); } }
