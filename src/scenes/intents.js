@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { FloatText } from '../ui3d/floatlabel.js';
 import { createCreature } from '../models/creatures.js';
 import { Spring } from '../core/tween.js';
+import { deckText } from '../game/data/cards.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 // the echo's material: the apple's gold, a cool fresnel rim, a slow band of "time" rolling down it, crisp (no blur)
@@ -95,7 +96,8 @@ class Echo {
 export class IntentLayer {
   constructor(S) { this.S = S; this.echoes = new Map(); this.t = 0; S.engine.add(this); }
   /** what a foe will do, readable: { num, col, sub, kind, label } from its intent and the battle's exact forecast */
-  scene(e) {
+  scene(e) { const sc = this.sceneBase(e); const d = sc && e.intent?.deck ? deckText(e.intent.deck) : ''; if (d) { sc.sub = sc.sub ? `${sc.sub} · ${d}` : d; sc.subCol = sc.subCol || COL.curse; } return sc; } // a foe that fouls your deck says so
+  sceneBase(e) {
     const B = this.S.battle; const it = e.intent; if (!e.alive || !it || B?.over) return null;
     const fc = this.S.fc?.foes?.[e.uid]; const act = fc?.acts?.[0]; const atk = it.kind === 'attack' || (it.dmg && it.kind !== 'block');
     const hits = it.dmg ? it.hits || 1 : 1; const per = atk ? Math.max(0, B.attackValue(e, it.dmg || 0) - (e.st.shoved || 0)) : 0; const label = it.label || '';
@@ -106,10 +108,10 @@ export class IntentLayer {
       if (act && this.S.fc && !this.S.fc.won) { const raw = per * hits; if (act.dmg === 0 && raw > 0) { sub = act.blocked ? `all ${act.blocked} blocked` : e.st.dizzy ? 'Dizzy: hits its friend' : sub || 'misses you'; subCol = COL.ok; } else if (act.dmg < raw) { sub = `you take ${act.dmg}`; subCol = COL.youSoft; } }
       if (it.status) { const s = Object.entries(it.status).map(([k, n]) => `${k.toUpperCase()} ${n}`).join(' · '); sub = sub ? `${sub} · ${s}` : s; }
       if (it.venom) sub = sub ? `${sub} · VENOM ${it.venom}` : `VENOM ${it.venom}`;
-      if (it.kind === 'attack') for (const x of [it.str ? `Strength +${it.str}` : '', it.block ? `Block ${it.block}` : '']) if (x) sub = sub ? `${sub} · ${x}` : x;
+      if (it.kind === 'attack') for (const x of [it.str ? `Strength +${it.str}` : '', it.block ? `Block ${B.ward?.(e, it.block) ?? it.block}` : '']) if (x) sub = sub ? `${sub} · ${x}` : x;
       return { num, col: COL.you, sub, subCol, kind: 'attack', label };
     }
-    if (it.kind === 'block') return { num: `+${it.block}`, col: COL.guard, sub: it.str ? `Block · Strength +${it.str}` : e.def.keepBlock ? 'Block (kept!)' : 'Block', kind: 'guard', label };
+    if (it.kind === 'block') return { num: `+${B.ward?.(e, it.block) ?? it.block}`, col: COL.guard, sub: it.str ? `Block · Strength +${it.str}` : e.def.keepBlock ? 'Block (kept!)' : 'Block', kind: 'guard', label };
     if (it.kind === 'buff') { const n = it.id === 'bask' ? Math.max(1, Math.floor((B.heatOn() ? B.heat : 0) / 3)) : it.str || it.evade || it.heal || ''; return { num: n ? `+${n}` : '+', col: COL.buff, sub: SHORT[it.id] || (it.evade ? 'Dodges 1 hit' : 'Strength'), kind: 'buff', label }; }
     if (it.kind === 'special') return { num: '!', col: COL.curse, sub: SHORT[it.id] || label, kind: 'special', label };
     if (it.kind === 'debuff') return { num: '!', col: COL.curse, sub: SHORT[it.id] || 'A curse on you', kind: 'curse', label };

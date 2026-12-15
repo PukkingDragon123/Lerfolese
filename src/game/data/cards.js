@@ -1,10 +1,12 @@
 // The card set. A battle is "prepare, then resolve": Matter is PLACED on the field (its 3D model appears), Laws are
-// MERGED into it, and End Turn releases everything. Damage per hit is  m (mass, kg) × v (velocity, m/s): matter is at
-// rest (v 0) until a LAUNCHER (Force, Motion, Gravity, Spring, Spark...) sends it flying. Newton starts with only the
+// MERGED into it, and End Turn releases everything. Damage per hit is CHIPS × MULT (scoring.js), Newton's p = m·v
+// made into a score: every m/s a card adds is 2 CHIPS, every kg is +1 MULT, and the shape of the merge (its HAND:
+// Pair, Triple, Reaction...) adds a levelled base. Matter is at rest (v 0) until a LAUNCHER (Force, Motion, Gravity,
+// Spring, Spark...) sends it flying. Newton starts with only the
 // four core cards (Apple, Force, Mass, Motion); every new merge discovered offers a pick of three new science cards.
 // Each card has a unique skill and a full description (desc: use / merge / skill) shown on hover and in the card view.
 
-export const KIND_LABEL = { matter: 'Matter', law: 'Law', energy: 'Energy', tool: 'Instrument' };
+export const KIND_LABEL = { matter: 'Matter', law: 'Law', energy: 'Energy', tool: 'Instrument', status: 'Status', curse: 'Curse' };
 
 const card = (o) => o;
 export const BASICS = {
@@ -218,6 +220,45 @@ Object.assign(BASICS, {
     text: ['SELF: quench all Heat:', 'Heat x2 to ALL foes', 'MERGE: -4 Heat'], desc: { use: 'On Newton: plunge the apple into water. ALL its Heat bursts out as steam: every foe takes twice the Heat, then the apple is cold.', merge: 'It cools the apple: -4 Heat, and leaves the foe Wet.', skill: 'Steam burst: the safest way down from scorching.' }, flavor: 'Hiss. The blacksmith\'s favourite word.' }),
 });
 
+// ------------------------------------------------------------------ STATUS and CURSE cards (foes put them in your deck)
+// Unplayable: they cannot be merged, placed or thrown, only DISCARDED (the free discard, Recycle, Scratchpad, Hestia's
+// Lamp). A STATUS lasts this fight only; a CURSE joins your deck for the rest of the run (Diogenes removes it, for a
+// price). Each one costs you something real, written on its face. Foes telegraph them in their intents (deckText).
+Object.assign(BASICS, {
+  doubt: card({ name: 'Doubt', kind: 'status', unplayable: true, ethereal: true, art: 'inertia', noun: 'Doubt',
+    rules: ['UNPLAYABLE', 'Takes a place in hand', 'Fades at turn end'], text: ['UNPLAYABLE', 'Clogs your hand', 'Fades at turn end'],
+    desc: { use: 'It cannot be played. It takes a place in your hand (and a draw) until the end of your turn, then fades away.', merge: 'Nothing merges with doubt.', skill: 'Ethereal: still in your hand at the end of the turn, it is gone for this fight.' }, flavor: '"What if the apple simply... did not fall?"' }),
+  rot: card({ name: 'Rot', kind: 'status', unplayable: true, rot: 2, art: 'rotten_apple', noun: 'Rot',
+    rules: ['UNPLAYABLE', 'Held at turn end:', 'you lose 2 HP'], text: ['UNPLAYABLE', 'Held at turn end:', 'you lose 2 HP'],
+    desc: { use: 'It cannot be played. If it is still in your hand when your turn ends, you lose 2 HP (Block does not help).', merge: 'Nothing merges with rot.', skill: 'Discard it before the turn ends, or it festers. It comes back when the pile is shuffled.' }, flavor: 'The worms got here first.' }),
+  paradox: card({ name: 'Paradox', kind: 'status', unplayable: true, paradox: 2, art: 'superposition', noun: 'Paradox',
+    rules: ['UNPLAYABLE', 'While in hand:', 'strikes -2 MULT'], text: ['UNPLAYABLE', 'While in hand:', 'strikes -2 MULT'],
+    desc: { use: 'It cannot be played. While it sits in your hand, every strike you make scores 2 less mult.', merge: 'Nothing merges with a contradiction.', skill: 'Discard it to think straight again.' }, flavor: 'This statement is false. So is this card.' }),
+  hubris: card({ name: 'Hubris', kind: 'curse', unplayable: true, curse: true, art: 'golden_apple', noun: 'Hubris',
+    rules: ['CURSE  UNPLAYABLE', 'While in hand: your', 'first strike x0.75 MULT'], text: ['CURSE: UNPLAYABLE', 'While in hand: first', 'strike x0.75 MULT'],
+    desc: { use: 'A curse: it stays in your deck for the rest of the run. While it is in your hand, your first strike each turn scores ×0.75 mult.', merge: 'Nothing merges with pride.', skill: 'Diogenes will take it off your hands. For a fee.' }, flavor: 'The gods were watching. The gods are always watching.' }),
+  entropy: card({ name: 'Entropy', kind: 'curse', unplayable: true, curse: true, entropy: 3, art: 'heat', noun: 'Entropy',
+    rules: ['CURSE  UNPLAYABLE', 'When drawn:', '+3 apple HEAT'], text: ['CURSE: UNPLAYABLE', 'When drawn:', '+3 apple HEAT'],
+    desc: { use: 'A curse for the rest of the run. Whenever you draw it, the apple gains 3 Heat (it may overheat).', merge: 'Nothing merges with disorder.', skill: 'It only ever goes one way.' }, flavor: 'Everything runs down. Especially your luck.' }),
+  discord: card({ name: 'Discord', kind: 'curse', unplayable: true, curse: true, art: 'golden_apple', noun: 'Discord',
+    rules: ['CURSE  UNPLAYABLE', 'While in hand: hands', 'score 1 level lower'], text: ['CURSE: UNPLAYABLE', 'While in hand: hands', 'score 1 level lower'],
+    desc: { use: 'A curse for the rest of the run. While it is in your hand, every hand you strike with scores one level lower.', merge: 'Nothing merges with strife.', skill: 'Eris sends her regards.' }, flavor: '"For the fairest." Signed, nobody.' }),
+});
+/** an unplayable Status or Curse card */
+export const isStatus = (c) => !!(c && c.type !== 'power' && c.type !== 'move' && BASICS[c.id]?.unplayable);
+export const isCurse = (c) => !!(c && BASICS[c.id]?.curse);
+/** an intent's deck effect, as a short line ("+2 Doubt into your hand", "Curse: Hubris"...) */
+export function deckText(d) {
+  if (!d) return ''; const out = []; const where = { draw: 'your draw pile', discard: 'your used pile', hand: 'your hand' };
+  if (d.add) out.push(`+${d.n || 1} ${BASICS[d.add]?.name || d.add}${(d.n || 1) > 1 ? 's' : ''} into ${where[d.to || 'draw']}`);
+  if (d.curse) out.push(`Curse: ${BASICS[d.curse]?.name || d.curse} (for the run)`);
+  if (d.debuff) out.push(`${KIND_LABEL[d.debuff.kind]} cards score nothing${d.debuff.turns > 1 ? ` for ${d.debuff.turns} turns` : ' next turn'}`);
+  if (d.hand) out.push(`You draw ${d.hand} fewer next turn`);
+  if (d.discards) out.push(`No free discard next turn`);
+  if (d.lock) out.push('Locks your rightmost charm next turn');
+  return out.join('. ');
+}
+
 export const MUTATIONS = {
   apple: ['golden_apple', 'rotten_apple'], stone: ['pumice', 'lodestone'], gravity: ['antigravity'], mass: ['dark_matter'],
   force: ['brute_force'], rotation: ['torque'], inertia: ['momentum'], heat: ['plasma'], water: ['ice'], lens: ['prism'], spring: ['slinky'], spark: ['plasma'], motion: ['momentum'],
@@ -241,6 +282,29 @@ const POWER_DESC = {
   orbit: 'Enact it on Newton: a little moon circles you, granting Block 4 each turn; whenever you use Gravity it strikes a foe for 8.',
 };
 for (const [id, d] of Object.entries(POWER_DESC)) POWERS[id].desc = d;
+// chips × mult wording (scoring.js): the sentences that used to do kg × m/s arithmetic
+BASICS.force.desc.merge = '+3 m/s (+6 chips) and the object is launched when you End Turn. Apple + Force is your first attack: a Toss, (4 + 6 chips) × (1 + 1 mult) = 20.';
+BASICS.mass.desc.merge = '+2 kg (+2 mult) but -1 m/s (-2 chips). Mult multiplies everything else, so heavy and slow still hits harder.';
+BASICS.stone.desc.merge = 'Three kilos: +3 mult, three times an apple.';
+BASICS.lens.desc.merge = '×1.5 mult, but a wave becomes a single jet.'; BASICS.lens.text[0] = 'x1.5 MULT'; BASICS.lens.upText[0] = 'x2 MULT';
+BASICS.lever.desc.merge = 'If the object holds a Force, the Fulcrum reaction adds +4 mult.'; BASICS.lever.text[0] = '+4 MULT with Force';
+BASICS.resonance.desc.merge = 'Each extra copy of a card in the object adds +3 mult (Echoes count).'; BASICS.resonance.text = ['+3 MULT for every', 'card that appears twice', 'in the same object', 'SELF: Block 2'];
+BASICS.domino.desc.merge = 'Walk the merge left to right: every neighbour of a different kind adds +2 mult.'; BASICS.domino.text = ['+2 MULT for every time', 'the card kind changes', 'along the merge', 'SELF: Block 2'];
+BASICS.catalyst.desc.merge = 'While Water waits in your hand, every Heat in the object doubles: ×2 mult and double Burn.';
+BASICS.crucible.desc.merge = 'The object scores ×(1 + 8% per point of apple Heat) mult (×1.8 at 10).'; BASICS.crucible.rules = ['x1 +8% MULT per {heat}', '+1 {heat}', 'SELF: {blk} BLOCK 3']; BASICS.crucible.upRules = ['x1 +12% MULT per {heat}', '+1 {heat}', 'SELF: {blk} BLOCK 5'];
+BASICS.pressure.desc.merge = '+1 kg (+1 mult) for every other card in the object.'; BASICS.pendulum.desc.merge = 'Launches the object with +1 m/s (+2 chips) for every other card already in it.';
+BASICS.keystone.desc.merge = '+2 kg (+2 mult) for each Stone, Earth, Pumice or Lodestone in the same object.';
+BASICS.spin.desc.merge = '+1 hit and +1 m/s (+2 chips), and it launches the object: Apple + Spin is an attack on its own. Every hit scores the full chips × mult.';
+const CHIPS_RULES = { spin: [['+1 {hit} +2 CHIPS +2 {heat}', '{launch} LAUNCHES', 'SELF: {thorn} Thorns 2'], ['+1 {hit} +4 CHIPS +2 {heat}', '{launch} LAUNCHES', 'SELF: {thorn} Thorns 3']],
+  paper_plane: [['+4 CHIPS +1 {heat}', '{launch} LAUNCHES', 'DISCARDED: {hit} 6'], ['+6 CHIPS +1 {heat}', '{launch} LAUNCHES', 'DISCARDED: {hit} 9']],
+  impulse: [['+2 CHIPS per 4 {blk}', '{launch} LAUNCH +1 {heat}', 'SELF: {blk} BLOCK 4'], ['+4 CHIPS per 4 {blk}', '{launch} LAUNCH +1 {heat}', 'SELF: {blk} BLOCK 6']],
+  notebook: [['SELF: {draw} DRAW 2', 'MERGE: +2 CHIPS'], ['SELF: {draw} DRAW 3', 'MERGE: +2 CHIPS']],
+  hypothesis: [['SELF: {draw} DRAW 1', 'If Matter: +1 {kg} MULT', 'MERGE: {draw} draw 1'], ['SELF: {draw} DRAW 1', 'If Matter: +2 {kg} MULT', 'MERGE: {draw} draw 1']],
+  equilibrium: [['SELF: {blk} BLOCK 7', 'Block is KEPT', 'MERGE: +2 MULT'], ['SELF: {blk} BLOCK 10', 'Block is KEPT', 'MERGE: +2 MULT']],
+  third_reaction: [['SELF: {blk} BLOCK 5', '+ {thorn} THORNS 3', 'MERGE: +1 MULT'], ['SELF: {blk} BLOCK 7', '+ {thorn} THORNS 5', 'MERGE: +1 MULT']],
+  bulwark: [['{kg} 3 kg: +3 MULT', 'SELF: {blk} BLOCK 9'], ['{kg} 3 kg: +3 MULT', 'SELF: {blk} BLOCK 13']],
+  bellows: [['+4 CHIPS +2 {heat}', 'SELF: VENT all {heat}', '{blk} BLOCK = Heat'], ['+6 CHIPS +3 {heat}', 'SELF: VENT all {heat}', '{blk} BLOCK = Heat']] };
+for (const [id, [r, u]] of Object.entries(CHIPS_RULES)) Object.assign(BASICS[id], { rules: r, upRules: u });
 
 // the full description of a card: [label, text] paragraphs (plain text) + flavour
 export function describeCard(card) {
@@ -293,9 +357,11 @@ export function cardRarity(card) {
 export const KEYWORDS = {
   LAUNCH: ['LAUNCH', 'At End Turn the object flies at its target.'], MERGE: ['MERGE', 'Drop it on a placed object: mix it into the spell.'], PLACE: ['PLACE', 'Drag Matter into the air. It waits there.'],
   SELF: ['SELF', 'Drop it on Isaac to use it on yourself.'], EAT: ['EAT', 'Drop it on Isaac: he eats it and heals.'], BLOCK: ['BLOCK', 'Soaks blows until your next turn.'], '{blk}': ['BLOCK', 'Soaks blows until your next turn.'],
-  HEAT: ['HEAT', 'Friction warms the apple: 3+ Burns, 6+ ×1.3, 9+ ×1.6. Over 10 it overheats.'], '{heat}': ['HEAT', 'Friction warms the apple: 3+ Burns, 6+ ×1.3, 9+ ×1.6.'],
+  HEAT: ['HEAT', 'Friction warms the apple: 3+ Burns, 6+ +3 mult, 9+ ×1.6 mult. Over 10 it overheats.'], '{heat}': ['HEAT', 'Friction warms the apple: 3+ Burns, 6+ +3 mult, 9+ ×1.6 mult.'],
   BURN: ['BURN', 'Loses that much each turn, 1 less every time.'], ZAP: ['ZAP', 'Electric: ignores Block. ×2 on Wet foes.'], WET: ['WET', 'Zaps hit it twice as hard; Heat steams it.'],
   WEAK: ['WEAK', 'Its blows deal 25% less.'], VENOM: ['VENOM', 'Loses that much each turn, 1 less every time.'], THORNS: ['THORNS', 'Whoever hits you takes that much.'],
   FALLS: ['FALLS', 'A strike from above: never dodged.'], ALL: ['ALL', 'Hits every foe.'], DRAW: ['DRAW', 'Take cards from your draw pile.'], DISCARD: ['DISCARD', 'Put cards from your hand into the used pile.'],
-  SHOVE: ['SHOVE', 'The foe\'s next blow deals less.'], CARRY: ['CARRY', 'Overkill flies on into the next foe.'], '{hit}': ['HIT', 'One more strike of the full damage.'], '{kg}': ['KG × M/S', 'Damage is mass × velocity.'],
+  SHOVE: ['SHOVE', 'The foe\'s next blow deals less.'], CARRY: ['CARRY', 'Overkill flies on into the next foe.'], '{hit}': ['HIT', 'One more strike of the full damage.'], '{kg}': ['KG = MULT', 'Every kg of the object is +1 mult.'], '{v}': ['M/S = CHIPS', 'Every m/s of the object is 2 chips.'],
+  CHIPS: ['CHIPS', 'Speed: every m/s is 2 chips. Damage = chips × mult.'], MULT: ['MULT', 'Mass: every kg is +1 mult. Damage = chips × mult.'],
+  UNPLAYABLE: ['UNPLAYABLE', 'A Status or Curse: it can only be discarded (drag it onto the used pile).'], CURSE: ['CURSE', 'Stays in your deck for the rest of the run.'],
 };

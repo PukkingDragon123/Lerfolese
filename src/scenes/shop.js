@@ -7,8 +7,10 @@ import { prop } from '../models/lowprops.js';
 import { UIScreen, tabletopWorld } from '../ui3d/widgets.js';
 import { CloudButton as Button3D } from '../ui3d/instruments.js'; // buttons are soft clouds
 import { textPlane, Pouch } from '../ui3d/kit.js';
-import { itemChoices, upgradeCard, canUpgrade } from '../game/run.js';
+import { itemChoices, upgradeCard, canUpgrade, charmChoices, acquire, sellCharm, charmSlots, levelHand, favouriteHand } from '../game/run.js';
 import { ITEMS } from '../game/data/items.js';
+import { CHARMS, sellValue } from '../game/data/charms.js';
+import { HANDS } from '../game/scoring.js';
 import { DeckView } from './deckview.js';
 import { ItemToken, wrap } from './reward.js';
 import { audio } from '../core/audio.js';
@@ -30,25 +32,49 @@ export default class ShopScene extends UIScreen {
     this.pouch = new Pouch(); this.pouch.group.position.set(-W + 2.6, H - 2.2, 2); this.root.add(this.pouch.group);
     this.bubble = new Paper({ font: 'hand', maxW: 11, tail: true, pin: false, kind: 'scrap', tone: 3 }); this.root.add(this.bubble.group); this.quip(vpick(QUIPS));
     this.tags = []; this.wares = []; this.removeCost = 60 + (run.flags.removals || 0) * 25; this.upCost = 80;
-    // curios fished out of the barrel (the event pool), each on its pedestal with a price tag; click one to buy it
-    const ids = itemChoices(run, 'event', 3);
-    ids.forEach((id, i) => { const price = 115 + run.rng.int(0, 45); const x = (i - (ids.length - 1) / 2) * 5.2; const t = new ItemToken(id, { size: 2.5 }); t.group.position.set(x, 0.9, 3); this.root.add(t.group);
-      const tag = new Tag(String(price), { icon: 'coin' }); uiPos(tag.group, x, -1.85, 3.2); this.root.add(tag.group); this.tags.push(tag); this.wares.push({ t, id, price, tag, x }); });
+    // CHARMS (3, priced by rarity), one curio (the event pool) and a STAR CHART (levels up the hand you strike with most),
+    // each on its pedestal with a price tag; click one to buy it
+    this.chartHand = favouriteHand(run);
+    const wares = [...charmChoices(run, 3).map((id) => ({ id, price: CHARMS[id].price + run.rng.int(-5, 10) })), ...itemChoices(run, 'event', 1).map((id) => ({ id, price: 115 + run.rng.int(0, 45) })), { id: 'antikythera', chart: true, price: 50 + 10 * ((run.hands?.[this.chartHand] || 1) - 1) }];
+    const sp = Math.min(4.6, (2 * W - 2.4) / wares.length), sz = Math.min(2.4, sp * 0.52);
+    wares.forEach((w, i) => { const x = (i - (wares.length - 1) / 2) * sp; const t = new ItemToken(w.id, { size: sz }); t.group.position.set(x, 0.9, 3); this.root.add(t.group);
+      const tag = new Tag(String(w.price), { icon: 'coin' }); uiPos(tag.group, x, -1.85, 3.2); this.root.add(tag.group); this.tags.push(tag); this.wares.push({ ...w, t, tag, x }); });
+    this.ownRow();
     this.rem = this.addButton(new Button3D(`Remove a card · ${this.removeCost}g`, () => this.serviceRemove(), { w: 8, h: 1.2, size: 46, color: 'red' }), -5.6, -H + 3.2, 2);
     this.up = this.addButton(new Button3D(`Upgrade a card · ${this.upCost}g`, () => this.serviceUpgrade(), { w: 8, h: 1.2, size: 46, color: 'teal' }), 4.8, -H + 3.2, 2);
     this.addButton(new Button3D('Leave', () => this.leave(), { w: 4, h: 1.2, size: 56 }), W - 3.2, -H + 1.5, 2);
   }
   quip(t) { const W = this.W, H = this.H; this.bubble.show([[[t, '#2a160c']]], -W + 1.2, H - 6.6, 4); const k = 36 / 40; this.bubble.baseScale = k; this.bubble.group.position.set((-W + 0.8 + this.bubble.w / 2) * k, (H - 4.0) * k, 4); this.bubble.kick(0.8); audio.play('paper_rustle', { vol: 0.35 }); }
-  wareAt() { const hit = this.ray(this.wares.filter((w) => !w.sold).map((w) => w.t.hit))[0]?.object.userData.item; return this.wares.find((w) => w.t === hit) || null; }
-  onMove() {
-    const w = this.wareAt(); if (w !== this.hoverW) { if (this.hoverW) this.hoverW.t.hover = false; this.hoverW = w; if (w) { w.t.hover = true; audio.play('chime_soft', { vol: 0.45 }); const d = ITEMS[w.id];
-      this.tip.show([[[d.name, '#3a2410']], ...wrap(d.text, 40).map((l) => [[l, '#2a160c']]), [[d.flavor, '#8a6a44']], [[`Price: ${w.price} gold`, '#7a4a14']]], Math.max(-this.W + 4, w.x - 4.5), 4.6, 8); } else this.tip.hide(); }
+  // your charms, small, in slot order (they fire left to right); click one twice to sell it for half its price
+  ownRow() {
+    for (const o of this.owned || []) this.root.remove(o.t.group); this.owned = []; const L = this.run.charms || [], n = charmSlots(this.run);
+    const sp = Math.min(2.2, (2 * this.W - 2) / Math.max(n, 1)), y = -this.H + 5.3;
+    L.forEach((c, i) => { const t = new ItemToken(c.id, { size: 1.3 }); const x = (i - (n - 1) / 2) * sp; t.group.position.set(x, y, 3); this.root.add(t.group); this.owned.push({ t, c, i, x, y }); });
+    if (!this.ownLbl) { this.ownLbl = new Paper({ font: 'hand', maxW: 14, pin: false, kind: 'scrap', tone: 2 }); this.root.add(this.ownLbl.group); }
+    this.ownLbl.show([[[L.length ? `Your charms ${L.length}/${n} · click twice to sell` : `Charm slots: 0/${n}`, '#2a160c']]], 0, y + 1.5, 3.4);
   }
-  onClick() { const w = this.wareAt(); if (!w) return; this.buy(w); return true; }
+  ownAt() { const hit = this.ray((this.owned || []).map((o) => o.t.hit))[0]?.object.userData.item; return (this.owned || []).find((o) => o.t === hit) || null; }
+  wareAt() { const hit = this.ray(this.wares.filter((w) => !w.sold).map((w) => w.t.hit))[0]?.object.userData.item; return this.wares.find((w) => w.t === hit) || null; }
+  wareTip(w) {
+    if (w.chart) { const h = HANDS[this.chartHand]; const lv = this.run.hands?.[this.chartHand] || 1; return [[['Star Chart', '#3a2410']], ...wrap(`Your ${h.name} (${h.rule}) rises from level ${lv} to ${lv + 1}: +${h.up[0]} chips, +${h.up[1]} mult.`, 40).map((l) => [[l, '#2a160c']]), [[`Price: ${w.price} gold`, '#7a4a14']]]; }
+    const ch = CHARMS[w.id], d = ch || ITEMS[w.id];
+    return [[[d.name, '#3a2410']], ...(ch ? [[[`${ch.rarity} charm`, '#7a4a14']]] : []), ...wrap(d.text, 40).map((l) => [[l, '#2a160c']]), [[d.flavor || '', '#8a6a44']], [[`Price: ${w.price} gold`, '#7a4a14']]];
+  }
+  onMove() {
+    const o = this.ownAt(); if (o) { if (this.hoverO !== o) { this.hoverO = o; const d = CHARMS[o.c.id]; this.tip.show([[[`${o.i + 1}. ${d.name}`, '#3a2410']], ...wrap(d.text, 40).map((l) => [[l, '#2a160c']]), [[`Sell: ${sellValue(o.c.id)} gold`, '#7a4a14']]], Math.max(-this.W + 4, o.x - 4.5), o.y + 4.4, 8); } return; } this.hoverO = null;
+    const w = this.wareAt(); if (w !== this.hoverW) { if (this.hoverW) this.hoverW.t.hover = false; this.hoverW = w; if (w) { w.t.hover = true; audio.play('chime_soft', { vol: 0.45 });
+      this.tip.show(this.wareTip(w), Math.max(-this.W + 4, w.x - 4.5), 4.6, 8); } else this.tip.hide(); }
+  }
+  onClick() { const o = this.ownAt(); if (o) { this.sell(o); return true; } const w = this.wareAt(); if (!w) return; this.buy(w); return true; }
+  sell(o) {
+    if (this.sellArm !== o.c.uid) { this.sellArm = o.c.uid; o.t.spin = 12; audio.play('coin_single'); this.quip(`${CHARMS[o.c.id].name}? I give ${sellValue(o.c.id)} gold. Click again. Or do not.`); return; }
+    this.sellArm = null; const g = sellCharm(this.run, o.i); audio.play('coins_handful'); this.tip.hide(); this.hoverO = null; this.ownRow(); this.quip(`${g} gold. A charm is only a stone you are attached to.`);
+  }
   buy(w) {
     if (w.sold) return; if (this.run.gold < w.price) { audio.play('ui_error'); w.t.disp.pop?.(); this.quip('No money? A true philosopher. Still no.'); return; }
-    this.run.gold -= w.price; this.run.items.push(w.id); w.sold = true; w.t.spin = 12; audio.play('coins_handful'); audio.play('magic_shimmer'); this.tip.hide();
-    const j = this.game.journal; j.items[w.id] = (j.items[w.id] || 0) + 1; this.game.saveJournal();
+    if (CHARMS[w.id] && !w.chart && (this.run.charms || []).length >= charmSlots(this.run)) { audio.play('ui_error'); this.quip('Your charm slots are full. Sell one first. Possessions: a trap.'); return; }
+    this.run.gold -= w.price; if (w.chart) levelHand(this.run, this.chartHand); else acquire(this.run, w.id); w.sold = true; this.ownRow(); w.t.spin = 12; audio.play('coins_handful'); audio.play('magic_shimmer'); this.tip.hide();
+    if (!w.chart) { const j = this.game.journal; j.items[w.id] = (j.items[w.id] || 0) + 1; this.game.saveJournal(); }
     tweens.to(w.t.group.position, { x: -this.W + 3, y: this.H - 2.5 }, 0.8, { ease: 'inOutCubic' }).then(() => tweens.to(w.t.group.scale, { x: 0.01, y: 0.01, z: 0.01 }, 0.3)); this.root.remove(w.tag.group);
     this.quip(vpick(['Sold. Do not thank me. Thanks are for the weak.', 'Excellent. Now go away.', 'Money: the only honest object.']));
   }
@@ -61,5 +87,5 @@ export default class ShopScene extends UIScreen {
     this.dv = new DeckView(this.game, this.root, this.run.deck, { title: 'Choose a card to improve', filter: canUpgrade, onDone: ([c]) => { if (!c) return; this.run.gold -= this.upCost; upgradeCard(c); audio.play('magic_sparkle'); this.up.setDisabled(true); this.quip(`There. Your ${c.name || BASICS[c.id]?.name || 'card'} is slightly less embarrassing.`); } }); this.dv.open();
   }
   leave() { if (this.leaving) return; this.leaving = true; this.game.afterNode(); }
-  update(dt, t) { this.world.update(dt, t); this.updateUI(dt); const pp = this.ptr(3); this.title.update(dt, null, t); this.bubble.update(dt, null); for (const g of this.tags) g.update(dt, pp, t); for (const w of this.wares) w.t.update(dt, t); this.pouch.set(this.run.gold); this.pouch.update(dt, pp); this.dv?.update(dt, t); }
+  update(dt, t) { this.world.update(dt, t); this.updateUI(dt); const pp = this.ptr(3); this.title.update(dt, null, t); this.bubble.update(dt, null); for (const g of this.tags) g.update(dt, pp, t); for (const w of this.wares) w.t.update(dt, t); for (const o of this.owned || []) o.t.update(dt, t); this.ownLbl?.update(dt, null); this.pouch.set(this.run.gold); this.pouch.update(dt, pp); this.dv?.update(dt, t); }
 }

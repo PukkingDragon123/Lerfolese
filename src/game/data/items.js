@@ -17,32 +17,33 @@ export const ITEMS = {
   horn: { name: "Minotaur's Horn", icon: 'horn', text: 'Force gives +2 extra v. Below half health: +4 instead.', flavor: 'Still angry. Separately.', resonates: ['lever'] },
   fang: { name: 'Hydra Fang', icon: 'fang', text: 'Multi-hit Moves apply 1 Venom per hit.', flavor: 'It grew back. The fang did not care.' },
   mirror: { name: "Medusa's Mirror", icon: 'mirror', text: 'Lens alone also reflects: the target is Stunned if it was going to debuff you.', flavor: 'Perseus left a 1-star review.', resonates: ['leyden'] },
-  prism: { name: "Newton's Prism", icon: 'prism', math: true, text: 'Light (Lens, Spark) splits: 3 hits at 40% each (×1.2 in all, triple the on-hit effects).', flavor: 'I split light. Light had it coming.' },
+  prism: { charm: true, name: "Newton's Prism", icon: 'prism', math: true, text: 'CHARM. Light objects (Lens, Spark) split: 3 hits at 40% each.', flavor: 'I split light. Light had it coming.' },
   sack: { name: "Kobalos's Sack", icon: 'sack', text: '+25% gold. Stolen cards come back with interest (+10 gold).', flavor: 'Smells of pockets.' },
   thread: { name: "Ariadne's Thread", icon: 'thread', text: 'A seventh string: draw 1 extra card each turn.', flavor: 'For when the maze is metaphorical.' },
   wineskin: { name: 'Bottomless Wineskin', icon: 'wineskin', text: 'Heal 2 at the start of each turn. Your first Move each battle veers into the healthiest foe.', flavor: 'Bottomless. Like your excuses.' },
   wine_flask: { name: "Satyr's Wine Flask", icon: 'wineskin', text: 'Heal 3 at the start of each battle.', flavor: 'Still sloshing. Still singing.' },
   horn_shard: { name: 'Minotaur Horn Shard', icon: 'horn', text: 'Every Force gives +1 extra v.', flavor: 'A splinter of very old anger.' },
   gorgon_scale: { name: 'Gorgon Scale', icon: 'mirror', text: 'Start each battle with 4 Block.', flavor: 'Hard as stone. Obviously.' },
-  // ---- artifacts that bend the arithmetic (data/synergy.js ARTIFACT_MATH holds their rules). Some must first be
-  // unlocked by the wizard frog (save.js STAR_UNLOCKS 'artifact:<id>'); run.js unlocked(id) filters every pool.
-  statues: { name: 'The Statues', icon: 'statues', math: true, text: 'ALL damage ×3. But your hand holds only 3 cards.', flavor: "Medusa's admirers, petrified mid-applause. They still clap, slowly, for you." },
-  tyche: { name: 'Dice of Tyche', icon: 'tyche', math: true, text: 'Throws alternate: 1st ×2, 2nd ×0.5, 3rd ×2...', flavor: 'Fortune is a goddess. Newton weighted her dice.' },
-  horseshoe: { name: "Hermes' Horseshoe", icon: 'horseshoe', math: true, text: 'Every 3rd throw of a battle ×2.', flavor: 'Shod on the swiftest foot in Olympus. Lucky on a schedule.' },
-  pandora: { name: "Pandora's Jar", icon: 'pandora', math: true, text: 'Throws cycle: ×3, then ×1, then it fizzles.', flavor: 'Hope was at the bottom. So was a timetable.' },
-  golden_ratio: { name: 'The Golden Ratio', icon: 'golden_ratio', math: true, text: 'Every 5th merge of the run is golden: ×1.618.', flavor: 'φ = 1.618... Even snails know it.' },
-  lead_boots: { name: 'Lead Boots', icon: 'lead_boots', math: true, text: 'Mass cards give double the kg. Rooted: draw 1 fewer card each turn.', flavor: 'Excellent posture. Terrible footwork.' },
-  lyre: { name: "Pythagoras' Lyre", icon: 'lyre', math: true, text: 'Objects of exactly 3 cards ×1.5. Objects of 5 or more ×0.75.', flavor: 'All is number. Three is a chord.' },
-  nemesis: { name: 'Coin of Nemesis', icon: 'nemesis', math: true, text: '×2 against the foe with the most HP. ×0.75 against all the others.', flavor: 'Retribution, for the proud and the healthy.' },
-  achilles: { name: 'Heel of Achilles', icon: 'achilles', math: true, text: 'Every 3rd strike on the same foe ×3.', flavor: 'Everyone has one. Keep counting.' },
-  anvil: { name: 'Anvil of Hephaestus', icon: 'anvil', math: true, text: 'Stone and Mass objects ×1.5. Spark objects ×0.5.', flavor: 'The smith god hates loose sparks.' },
-  amphora: { name: 'The Leaky Amphora', icon: 'amphora', math: true, text: 'Water objects ×2. Heat objects ×0.5.', flavor: 'It leaks on purpose. Probably.' },
-  icarus_feather: { name: "Icarus' Feather", icon: 'icarus_feather', math: true, text: 'Falling objects ×2. Each one costs you 2 HP (the wax drips).', flavor: 'The last one he lost.' },
+  // ---- the math curios are CHARMS now (data/charms.js holds their rules; same ids, same models): picked up, they take
+  // a charm slot (run.js acquire). Some must first be unlocked by the wizard frog (save.js STAR_UNLOCKS 'artifact:<id>').
+  statues: { charm: true, name: 'The Statues', icon: 'statues', math: true, text: 'CHARM. ×3 mult. But your hand holds only 3 cards.', flavor: "Medusa's admirers, petrified mid-applause. They still clap, slowly, for you." },
+  tyche: { charm: true, name: 'Dice of Tyche', icon: 'tyche', math: true, text: 'CHARM. Strikes alternate: the 1st ×2 mult, the 2nd ×0.5, the 3rd ×2…', flavor: 'Fortune is a goddess. Newton weighted her dice.' },
+  horseshoe: { charm: true, name: "Hermes' Horseshoe", icon: 'horseshoe', math: true, text: 'CHARM. Every 3rd strike of a fight ×2 mult.', flavor: 'Shod on the swiftest foot in Olympus. Lucky on a schedule.' },
+  pandora: { charm: true, name: "Pandora's Jar", icon: 'pandora', math: true, text: 'CHARM. Strikes cycle: ×3 mult, then ×1, then it fizzles.', flavor: 'Hope was at the bottom. So was a timetable.' },
+  golden_ratio: { charm: true, name: 'The Golden Ratio', icon: 'golden_ratio', math: true, text: 'CHARM. Every 5th merge of the run is golden: ×1.618 mult.', flavor: 'φ = 1.618... Even snails know it.' },
+  lead_boots: { charm: true, name: 'Lead Boots', icon: 'lead_boots', math: true, text: 'CHARM. Mass cards give double the mult (double kg). You draw 1 card fewer.', flavor: 'Excellent posture. Terrible footwork.' },
+  lyre: { charm: true, name: "Pythagoras' Lyre", icon: 'lyre', math: true, text: 'CHARM. Objects of exactly 3 cards ×1.5 mult; of 5 or more ×0.75.', flavor: 'All is number. Three is a chord.' },
+  nemesis: { charm: true, name: 'Coin of Nemesis', icon: 'nemesis', math: true, text: 'CHARM. ×2 mult against the foe with the most HP, ×0.75 against the others.', flavor: 'Retribution, for the proud and the healthy.' },
+  achilles: { charm: true, name: 'Heel of Achilles', icon: 'achilles', math: true, text: 'CHARM. Every 3rd strike on the same foe ×3 mult.', flavor: 'Everyone has one. Keep counting.' },
+  anvil: { charm: true, name: 'Anvil of Hephaestus', icon: 'anvil', math: true, text: 'CHARM. Stone and Mass objects ×1.5 mult; Spark objects ×0.5.', flavor: 'The smith god hates loose sparks.' },
+  amphora: { charm: true, name: 'The Leaky Amphora', icon: 'amphora', math: true, text: 'CHARM. Water objects ×2 mult; Heat objects ×0.5.', flavor: 'It leaks on purpose. Probably.' },
+  icarus_feather: { charm: true, name: "Icarus' Feather", icon: 'icarus_feather', math: true, text: 'CHARM. Falling objects ×2 mult; each one costs you 2 HP (the wax drips).', flavor: 'The last one he lost.' },
   talaria: { name: 'Talaria', icon: 'talaria', text: 'Winged sandals: the first blow each enemy turn is sidestepped for half damage.', flavor: 'Hermes lent them. Hermes wants them back.' },
   // ---- apple Heat (friction) curios (combos.js HEAT)
   ember: { name: "Prometheus' Ember Jar", icon: 'jar', text: 'Your apple starts each battle Warm (3 Heat). It cools only 1 a turn.', flavor: 'Stolen fire, kept in a jar. The eagle is still looking.' },
   salamander: { name: 'Salamander Scale', icon: 'mirror', text: 'Overheating no longer scorches you or burns a card.', flavor: 'Salamanders bathe in fire. This one shed in it.' },
   phoenix: { name: 'Phoenix Feather', icon: 'icarus_feather', text: 'When your apple Overheats, every foe Burns 4 and you heal 4.', flavor: 'It burns, it falls, it grows back. Show-off.' },
+  charm_case: { name: "Daedalus' Charm Case", icon: 'box', text: 'A sixth charm slot.', flavor: 'Hinged, velvet-lined, suspiciously labyrinthine.' },
   plumb_bob: { name: 'Plumb Bob', icon: 'plumb', text: 'Gravity gives +1 v for every Mass in the same Move.', flavor: 'The truest vertical. My namesake. Ish.' },
 };
 
@@ -64,7 +65,7 @@ export const EXTRA_LOOT = { satyr: ['ember'], harpy: ['icarus_feather', 'talaria
   automaton: ['pendulum', 'antikythera'], magnet_golem: ['leyden', 'lever'], bronze_bull: ['salamander', 'phoenix', 'anvil'], ladon: ['golden_apple', 'aegis'] };
 
 export const ITEM_POOLS = {
-  elite: ['ember', 'phoenix', 'aegis', 'ram', 'lever', 'pendulum', 'leyden', 'antikythera', 'horn', 'fang', 'prism', 'plumb_bob', 'thread', 'tyche', 'horseshoe', 'lyre', 'nemesis', 'anvil', 'amphora', 'pandora', 'golden_ratio', 'lead_boots', 'achilles'],
+  elite: ['charm_case', 'ember', 'phoenix', 'aegis', 'ram', 'lever', 'pendulum', 'leyden', 'antikythera', 'horn', 'fang', 'prism', 'plumb_bob', 'thread', 'tyche', 'horseshoe', 'lyre', 'nemesis', 'anvil', 'amphora', 'pandora', 'golden_ratio', 'lead_boots', 'achilles'],
   event: ['salamander', 'ember', 'greaves', 'golden_apple', 'wings', 'schrodinger', 'owl', 'pan_flute', 'mirror', 'sack', 'wineskin', 'lever', 'thread', 'tyche', 'horseshoe', 'talaria', 'icarus_feather'],
-  guardian: ['aegis', 'golden_apple', 'thread', 'pendulum', 'leyden', 'antikythera', 'prism', 'statues', 'nemesis', 'pandora', 'golden_ratio'],
+  guardian: ['charm_case', 'aegis', 'golden_apple', 'thread', 'pendulum', 'leyden', 'antikythera', 'prism', 'statues', 'nemesis', 'pandora', 'golden_ratio'],
 };

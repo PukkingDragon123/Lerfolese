@@ -1,10 +1,12 @@
 // Battle rules. Presentation is injected via `fx` (all hooks async & optional), so this runs headless too.
 import { ENEMIES } from './data/enemies.js';
-import { BASICS } from './data/cards.js';
-import { computeMove, flatten, baseOf, HEAT, heatGain, hasApple, stackLine } from './combos.js';
+import { BASICS, isStatus } from './data/cards.js';
+import { computeMove, flatten, baseOf, HEAT, heatGain, hasApple } from './combos.js';
+import { scoreStrike, CHIP_V } from './scoring.js';
+import { CHARMS } from './data/charms.js';
 import { uid, RNG } from '../core/util.js';
-import { mkCard, discoveryChoices } from './run.js';
-import { foeLines, artifactLines, immuneTo } from './data/synergy.js';
+import { mkCard, discoveryChoices, syncCharms } from './run.js';
+import { foeLines, immuneTo } from './data/synergy.js';
 import { dilemmaFor } from './data/dilemmas.js';
 
 const NOOP = new Proxy({}, { get: () => async () => {} });
@@ -14,23 +16,39 @@ const NOOP = new Proxy({}, { get: () => async () => {} });
 // run the coming turn in a sandbox and the result it shows is exactly what the golden apple then plays out.
 export const HAND_MAX = 10;
 export const HELD_MAX = 3; // things manifested in mid-air at once
-// VERY HARD difficulty, tuned with tools/sim.mjs against a synergy-hunting player that blocks the telegraphed blows
-// (no dodging any more): normals ~55-65% won, elites ~12-20%, bosses ~5-10%. Foes' HP and blows scale by tier and grow
+export const DISCARDS = 1; // free discards a turn: drag a card (or a stack) onto the used pile, draw 1
+const BISHOP_CYCLE = ['matter', 'law', 'energy', 'tool']; // the Bishop's diagonal: one kind scores nothing each turn
+/** the chess pieces' rules for the whole fight (boss blinds): ENEMIES[id].rule, read at battle start */
+export const BOSS_RULES = {
+  phalanx: { name: 'The Phalanx', text: 'Objects of fewer than 3 cards score ×0.5 mult.' },
+  knight: { name: "The Knight's Leap", text: 'Every 3rd card you play is face-down: it scores nothing.' },
+  bishop: { name: "The Bishop's Diagonal", text: 'Each turn one kind scores nothing: Matter, Law, Energy, Instrument, in turn.' },
+  rook: { name: 'The Battlements', text: 'Your first strike each turn scores ×0.5 mult.' },
+  queen: { name: "The Queen's Gaze", text: 'Each turn one of your charms is locked, moving left to right.' },
+  king: { name: 'Checkmate', text: 'Every hand scores at level 1.' },
+};
+// VERY HARD difficulty, tuned with tools/sim.mjs against a synergy-hunting player that blocks the telegraphed blows,
+// buys and orders charms and levels a few hands: normals ~45-55% won, elites ~8-15%, bosses ~4-8%. Foes' HP is on the
+// chips × mult scale (hundreds to thousands). Foes' HP and blows scale by tier and grow
 // every floor; several foes also ramp (Strength each round) or swing harder every cycle (enemies.js).
 // PACING (no one-shots either way): normals last ~4-6 turns, elites ~6-9, bosses ~9-14.
 //   blowCap: no single enemy blow takes more than this share of Newton's max HP (after Strength and Vulnerable)
 //   turnCap: one whole enemy turn (every foe, every blow, after Block) takes at most this share of his max HP, so
 //            no enemy turn ever takes Newton from full health to dead
-//   hitCap:  a single hit of Newton's strikes carries at most base + turn × per turn (the time-rift widens each turn)
 //   pack:    normal fights only: a lone foe has more HP and hits harder, a pack of 2 or 3 splits it ([1, 2, 3 foes])
-export const DIFF = { hp: { normal: 3.8, elite: 3.5, guardian: 4.7 }, dmg: { normal: 2.0, elite: 2.0, guardian: 1.0 }, hpFloor: 0.03, dmgFloor: 0.025,
-  per: { medusa: 0.75, teumessian_fox: 0.8, kobalos: 1.2, harpy: 1.2, stymphalian: 1.3, hydra: 0.9, hydra_elder: 0.8, hydra_head: 0.8, bookworm: 0.4, bookworm_queen: 1, black_pawn: 0.9, black_knight: 1, oracle_bishop: 0.5, minotaur_king: 1, talos: 1.1, ladon: 1, rook_titan: 0.7, pessokrator: 0.55, board_knight: 0.5, board_bishop: 0.5, board_pawn: 0.6, black_queen: 0.7 },
+//   ward:    foes' Block intents scale with the tier (chips × mult hits hard: a guarded foe must be cracked)
+//   rift:    the time-rift wards every foe as the fight opens: Block = this share of its max HP for your first turn
+//            (no turn-1 wipe-outs: a fight is won over turns, by setting up)
+// There is NO clamp on Newton's strikes (chips × mult, scoring.js): the number shown is the number dealt. The pacing
+// comes from the foes' HP (growing every floor), their Block, their rules and what they do to your deck.
+export const DIFF = { hp: { normal: 40, elite: 40, guardian: 120 }, dmg: { normal: 2.0, elite: 2.3, guardian: 0.95 }, hpFloor: 0.06, dmgFloor: 0.025,
+  per: { medusa: 0.75, teumessian_fox: 0.8, kobalos: 1.8, harpy: 1.2, stymphalian: 1.3, hydra: 0.9, hydra_elder: 0.8, hydra_head: 0.8, bookworm: 0.4, bookworm_queen: 1, black_pawn: 1.05, black_knight: 1, oracle_bishop: 0.5, minotaur_king: 1.4, talos: 1.1, ladon: 1, rook_titan: 0.7, pessokrator: 0.7, board_knight: 0.5, board_bishop: 0.5, board_pawn: 0.6, black_queen: 0.7 },
   dmgPer: { kobalos: 1.3, harpy: 1.15, stymphalian: 1.15, ice_nymph: 1.15, karkinos: 1.15, centaur: 1.1, hydra_head: 0.55, bookworm: 0.3, bookworm_queen: 0.65, talos: 0.7, ladon: 0.75, oracle_bishop: 1.7, black_queen: 1.45, minotaur_king: 0.85, rook_titan: 1.3, black_pawn: 0.8 },
-  blowCap: 0.3, turnCap: 0.8, hitCap: { base: 10, turn: 8 }, pack: { hp: [1.6, 1, 0.85], dmg: [1.3, 0.9, 0.75] } };
+  blowCap: 0.3, turnCap: 0.8, rift: { normal: 0.35, elite: 0.25, guardian: 0.2 }, ward: { normal: 2, elite: 2.5, guardian: 3 }, pack: { hp: [1.6, 1, 0.85], dmg: [1.3, 0.9, 0.75] } };
 
 export class Battle {
   constructor({ run, enemies, rng, fx, kind = 'normal', deck = null, ordered = false }) {
-    this.run = run; this.rng = rng; this.fx = fx || NOOP; this.kind = kind;
+    this.run = run; this.rng = rng; this.fx = fx || NOOP; this.kind = kind; syncCharms(run); run.hands ||= {}; // (old saves: the math curios become charms)
     const p = run.player;
     this.player = { hp: p.hp, maxHp: p.maxHp, block: 0, st: {}, keepBlock: false, retain: false };
     this.enemies = []; this.field = []; this.powers = {}; this.turn = 0; this.phase = 'start';
@@ -38,19 +56,48 @@ export class Battle {
     const src = deck ? deck.map((c) => (typeof c === 'string' ? mkCard(c) : c)) : run.deck;
     const cards = src.map((c) => ({ ...c, petrified: false })); this.draw = ordered ? cards.reverse() : this.rng.shuffle(cards);
     this.hand = []; this.discard = []; this.exhaust = []; this.lost = []; this.held = [];
-    this.flags = { wingsUsed: false, heatCount: 0, sparkCharge: 0, firstMoveDone: false, movesThisTurn: [], wineskinUsed: false, lensOn: new Set() };
+    this.flags = { wingsUsed: false, heatCount: 0, sparkCharge: 0, firstMoveDone: false, movesThisTurn: [], wineskinUsed: false, lensOn: new Set(), strikes: 0, turnStrikes: 0, turnDiscards: 0, discardsLeft: 0, cardsPlayed: 0, usedCharms: [] };
+    // what the foes do to your deck and your charms (deckEffect), and the boss's rule for the whole fight (a "boss blind")
+    this.rules = { boss: null, flat: false, debuff: null, lock: {}, handDown: 0, discDown: 0 };
     this.pack = Math.max(1, Math.min(3, enemies.filter((id) => !ENEMIES[id]?.minion && !ENEMIES[id]?.isHead).length)); // a lone foe is fiercer, a pack splits its fury (DIFF.pack)
     for (const id of enemies) this.spawnEnemy(id);
     this.log = []; this.stats = { blocked: 0, taken: 0 };
     this.heat = 0; // APPLE HEAT (friction): 0..HEAT.max, see combos.js HEAT
   }
   has(item) { return this.run.items.includes(item); }
+  // ------------------------------------------------------------------ CHARMS (data/charms.js): 5 slots, fired left to right
+  /** the run's charms, each tagged with its slot (the live objects: their growth `n` is kept) */
+  charmList() { const L = this.run.charms || []; L.forEach((c, i) => { c.slot = i; }); return L; }
+  hasCharm(id) { return this.charmList().some((c) => c.id === id && !this.charmLocked(c.slot)); }
+  /** a charm is locked this turn: a foe's intent, or the Queen's rule (one charm a turn, moving left to right) */
+  charmLocked(slot) { const R = this.rules; if ((R.lock[slot] || 0) > 0) return true; const n = (this.run.charms || []).length; return R.boss === 'queen' && n > 0 && this.phase !== 'start' && slot === (Math.max(1, this.turn) - 1) % n; }
+  /** the kinds of card that score nothing right now: a foe's debuff, the Bishop's diagonal (Matter, Law, Energy, Instrument in turn) */
+  debuffedKind() { const out = []; if (this.rules.debuff?.turns > 0) out.push(this.rules.debuff.kind); if (this.rules.boss === 'bishop') out.push(BISHOP_CYCLE[(Math.max(1, this.turn) - 1) % BISHOP_CYCLE.length]); return out; }
+  /** a charm's event hook (on.fightStart / strike / kill / discard / overheat / win), left to right */
+  async charmEvent(name, ...args) {
+    for (const ch of [...this.charmList()]) { if (this.charmLocked(ch.slot)) continue; const f = CHARMS[ch.id]?.on?.[name]; if (!f) continue; const what = await f(this, ch, ...args); if (what) await this.fx.charmFired?.(ch.slot, ch, what); if (this.phase === 'lost') return; }
+  }
+  /** a charm's ACTIVE ability, if it can be used now (once per fight, on your turn) */
+  charmActive(slot) { const ch = (this.run.charms || [])[slot]; const A = ch && CHARMS[ch.id]?.active; if (!A || this.phase !== 'player' || this.over || this.charmLocked(slot) || this.flags.usedCharms.includes(ch.uid)) return null; if (A.can && !A.can(this, ch)) return null; return A; }
+  async useCharm(slot) { const A = this.charmActive(slot); if (!A) return false; const ch = this.run.charms[slot]; this.flags.usedCharms.push(ch.uid); await A.use(this, ch); await this.fx.charmUsed?.(slot, ch); this.checkEnd(); return true; }
+  charmSum(k) { return this.charmList().reduce((s, c) => s + (this.charmLocked(c.slot) ? 0 : CHARMS[c.id]?.[k] || 0), 0); }
+  /** the n-th strike of this fight an object will be (held objects go in release order): the Abacus reads it */
+  strikeN(obj) { const i = obj ? this.held.findIndex((x) => x.uid === obj.uid) : -1; return (this.flags.strikes || 0) + Math.max(0, i); }
+  /** the boss's rule on a strike (scoring.js): [{ id, text, xmult }] */
+  ruleLines(mv, x) {
+    const R = this.rules.boss; if (!R) return [];
+    if (R === 'phalanx' && mv.n < 3) return [{ id: R, text: 'The Phalanx: fewer than 3 cards ×0.5', xmult: 0.5 }];
+    if (R === 'rook' && x.turnStrike === 0) return [{ id: R, text: 'The Rook\'s battlements: first strike of the turn ×0.5', xmult: 0.5 }];
+    return [];
+  }
+  /** the target's own lines (scoring.js 'foe' steps) */
+  targetLines(mv, e) { const L = e ? foeLines(e, mv, this) : []; if (this.player.st.weak) L.push({ text: 'You are Weak', mul: 0.75, kind: 'anti' }); return L; }
+  immune(e, tag) { return immuneTo(e, tag); }
+  /** the Knight: every 3rd card you play is face-down (scores nothing). comps -> comps with `fd` marks, if it were played now */
+  markFD(comps) { if (this.rules.boss !== 'knight') return comps; const k0 = this.flags.cardsPlayed || 0; return comps.map((c, i) => ((k0 + i + 1) % 3 === 0 ? { ...c, fd: true } : c)); }
 
   // HARD difficulty: foes are tougher than their base sheet, and grow a little every floor of the run
   tier(def) { return def.guardian ? 'guardian' : def.elite ? 'elite' : 'normal'; }
-  /** the most one hit of Newton's can carry this turn (the time-rift widens every turn: no turn-1 one-shots) */
-  hitCap() { if (this.tutorial) return Infinity; const C = DIFF.hitCap; return Math.round(C.base + C.turn * Math.max(1, this.turn)); } // (the prologue's lessons are not capped)
-  capHit(n) { return Math.min(Math.max(0, Math.round(n)), this.hitCap()); }
   /** the most a single enemy blow can take from Newton (a share of his max HP) */
   blowCap() { return Math.max(1, Math.round(this.player.maxHp * DIFF.blowCap)); }
   /** the most one whole enemy turn can still take from Newton (after Block): no full-health-to-dead turns */
@@ -79,8 +126,12 @@ export class Battle {
     for (const e of this.alive()) if (e.def.minion && !e.minionOf) e.minionOf = this.enemies.find((x) => (x.def.brood || x.def.throne) && x.alive)?.uid || null;
     if (this.has('schrodinger')) this.hand.push(this.slotOf([{ uid: uid('c'), id: 'superposition', up: 0, temp: true }]));
     for (const e of this.alive()) this.pickIntent(e);
+    if (!this.tutorial) for (const e of this.alive()) if (!e.def.keepBlock && !e.def.isHead) e.block += Math.round(e.maxHp * (DIFF.rift[this.tier(e.def)] || 0)); // the rift's ward (DIFF.rift)
     if (this.heatOn() && this.has('ember')) this.heat = 3; // Prometheus' Ember Jar: the apple starts warm
     await this.fx.battleStart?.(this);
+    const boss = this.alive().find((e) => e.def.rule && BOSS_RULES[e.def.rule]); // a chess piece's rule holds for the whole fight
+    if (boss && !this.tutorial) { this.rules.boss = boss.def.rule; this.rules.flat = boss.def.rule === 'king'; await this.fx.bossRule?.({ id: boss.def.rule, ...BOSS_RULES[boss.def.rule] }, boss); }
+    if (!this.tutorial) await this.charmEvent('fightStart');
     await this.startPlayerTurn();
   }
 
@@ -88,6 +139,7 @@ export class Battle {
   async startPlayerTurn() {
     if (this.over) return;
     this.turn++; this.phase = 'player'; this.flags.movesThisTurn = []; this.flags.lensOn = new Set(); this.flags.pickedThisTurn = false; this.flags.vented = false;
+    this.flags.turnStrikes = 0; this.flags.turnDiscards = 0; this.flags.kronos = false; this.flags.discardsLeft = Math.max(0, DISCARDS + this.charmSum('discards') - this.rules.discDown); this.rules.discDown = 0;
     const P = this.player;
     if (!P.keepBlock) P.block = this.has('aegis') ? Math.floor(P.block / 2) : 0; P.keepBlock = false; // Block fades at the start of your turn (the Aegis keeps half)
     this.flags.talaria = false; this.flags.ramUsed = false;
@@ -103,8 +155,8 @@ export class Battle {
     }
     for (const f of [...this.field]) await this.fieldTurnStart(f);
     if (this.checkEnd() || this.sandbox) return; // a forecast ends at dawn: the start-of-turn effects are known, the next hand is not
-    let n = 6 + (this.has('thread') ? 1 : 0) + (this.turn === 1 && this.has('antikythera') ? 1 : 0) + (this.turn === 1 && this.has('owl') ? 1 : 0) - (this.has('lead_boots') ? 1 : 0);
-    if (this.has('statues')) { n = Math.min(n, 3); this.fx.artifact?.('statues'); } // the admirers crowd your table: a hand of three
+    let n = 6 + (this.has('thread') ? 1 : 0) + (this.turn === 1 && this.has('antikythera') ? 1 : 0) + (this.turn === 1 && this.has('owl') ? 1 : 0) + this.charmSum('draw') - this.rules.handDown; this.rules.handDown = 0;
+    n = Math.max(1, n); if (this.hasCharm('statues')) { n = Math.min(n, 3); this.fx.artifact?.('statues'); } // the admirers crowd your table: a hand of three
     if (!P.retain) { /* normal */ } else n = Math.max(0, n - this.handCount());
     P.retain = false;
     await this.drawCards(n);
@@ -117,7 +169,7 @@ export class Battle {
     await this.fx.playerTurn?.(this);
   }
   handCount() { return this.hand.reduce((s, sl) => s + sl.cards.length, 0); }
-  handMax() { return this.has('statues') ? 3 : HAND_MAX; }
+  handMax() { let m = HAND_MAX; for (const c of this.charmList()) { const h = CHARMS[c.id]?.hand; if (h && !this.charmLocked(c.slot)) m = Math.min(m, h); } return m; } // the Statues: a hand of three
   slotOf(cards) { return { uid: uid('s'), cards }; }
 
   async drawCards(n) {
@@ -128,6 +180,7 @@ export class Battle {
       const c = this.draw.pop(); const s = this.slotOf([c]); this.hand.push(s); drawn.push(s);
     }
     if (drawn.length) await this.fx.drew?.(drawn);
+    for (const s of drawn) for (const c of s.cards) { const en = BASICS[c.id]?.entropy; if (en && !this.over) { await this.fx.deckEffect?.({ by: null, label: 'Entropy', heat: en }); await this.addHeat(en, 'entropy'); } } // a curse: drawn, it heats the apple
     return drawn;
   }
   async hexHand(n) {
@@ -141,8 +194,10 @@ export class Battle {
       if (!this.hand.includes(s)) continue; this.hand = this.hand.filter((x) => x !== s);
       for (const c of s.cards) if (!c.temp) this.discard.push(c);
       await this.fx.discarded?.(s, why);
-      for (const c of s.cards) { const pl = c.type !== 'power' && BASICS[c.id]?.plane; if (pl && this.alive().length) { const t = this.front(); await this.fx.paperPlane?.(t); await this.damageEnemy(t, c.up ? BASICS[c.id].up.plane : pl, { kind: 'kinetic', single: true }); } }
-      this.flags.discards = (this.flags.discards || 0) + 1;
+      for (const c of s.cards) { const pl = c.type !== 'power' && BASICS[c.id]?.plane; if (pl && this.alive().length) { const t = this.front(); await this.fx.paperPlane?.(t); await this.damageEnemy(t, (c.up ? BASICS[c.id].up.plane : pl) * CHIP_V, { kind: 'kinetic', single: true }); } }
+      this.flags.discards = (this.flags.discards || 0) + 1; this.flags.turnDiscards = (this.flags.turnDiscards || 0) + s.cards.length;
+      if (!this.sandbox) this.run.stats.discards = (this.run.stats.discards || 0) + s.cards.length;
+      if (why !== 'nibble') await this.charmEvent('discard', s.cards.length); // (a foe's nibble is not yours)
     }
     this.checkEnd();
   }
@@ -150,7 +205,7 @@ export class Battle {
   async chooseSlots(opts) {
     const pool = this.hand.filter((s) => !s.cards.some((c) => c.type === 'power')); if (!pool.length) return [];
     let ids = await this.fx.chooseCards?.(pool, opts);
-    if (!Array.isArray(ids)) { const val = (s) => { const mv = this.moveOf(s); return (mv?.attack.perHit || 0) + (mv?.self.block || 0) + (BASICS[s.cards[0].id]?.kind === 'matter' ? 6 : 0); }; ids = [...pool].sort((a, b) => val(a) - val(b)).slice(0, opts.min || 0).map((s) => s.uid); }
+    if (!Array.isArray(ids)) { const val = (s) => { if (s.cards.some(isStatus)) return -100; const mv = this.moveOf(s); return (mv?.attack.perHit || 0) + (mv?.self.block || 0) + (BASICS[s.cards[0].id]?.kind === 'matter' ? 6 : 0); }; ids = [...pool].sort((a, b) => val(a) - val(b)).slice(0, opts.min || 0).map((s) => s.uid); }
     return ids.map((id) => this.hand.find((s) => s.uid === id)).filter(Boolean).slice(0, opts.max ?? 99);
   }
   async diagonalHand() {
@@ -204,7 +259,7 @@ export class Battle {
 
   // ------------------------------------------------------------------ combining
   findSlot(id) { return this.hand.find((s) => s.uid === id); }
-  canCombine(a, b) { const A = this.findSlot(a), B = this.findSlot(b); if (!A || !B || A === B) return false; return ![...A.cards, ...B.cards].some((c) => c.type === 'power'); }
+  canCombine(a, b) { const A = this.findSlot(a), B = this.findSlot(b); if (!A || !B || A === B) return false; return ![...A.cards, ...B.cards].some((c) => c.type === 'power' || isStatus(c)); }
   combine(a, b) {
     if (!this.canCombine(a, b)) return null;
     const A = this.findSlot(a), B = this.findSlot(b);
@@ -227,23 +282,26 @@ export class Battle {
     if (this.has('horn')) m.hornForce = this.player.hp < this.player.maxHp / 2 ? 4 : 2;
     if (this.has('horn_shard')) m.hornForce = (m.hornForce || 0) + 1;
     if (this.has('plumb_bob')) m.plumb = true;
-    if (this.has('lead_boots')) m.massMul = 2;
+    if (this.hasCharm('lead_boots')) m.massMul = 2;
     if (this.hand.some((sl) => flatten(sl.cards).some((c) => baseOf(c.id) === 'water'))) m.waterInHand = true; // Catalyst
     m.heat = this.heatOn() ? this.heat : 0;
     const P = this.player; m.block = P.block; if (P.st.momentum) m.momentum = P.st.momentum; if (P.st.charged) m.charged = P.st.charged; if (P.st.kindle) m.kindle = P.st.kindle;
     return m;
   }
-  moveOf(slot) { const comps = flatten(slot.cards); return comps.length ? computeMove(comps, this.mods()) : null; }
+  moveOf(slot) { const comps = this.markFD(flatten(slot.cards)); return comps.length ? computeMove(comps, this.mods()) : null; }
 
   // what happens if `slot` is dropped on `target` ({type:'enemy',uid}|{type:'self'}|{type:'field'}|{type:'object',uid}|{type:'bin'})
+  // {type:'bin'}: the FREE DISCARD (DISCARDS a turn): the slot goes to the used pile and you draw 1
   preview(slotId, target) {
     const s = this.findSlot(slotId); if (!s || this.phase !== 'player') return { ok: false };
+    if (target.type === 'bin') { const n = this.flags.discardsLeft || 0; return { ok: n > 0, kind: 'discard', text: n > 0 ? `Discard ${s.cards.length > 1 ? 'the stack' : 'it'}, draw 1 (${n} free discard${n > 1 ? 's' : ''} left)` : 'No free discard left this turn' }; }
+    if (s.cards.some(isStatus)) return { ok: false, kind: 'status', text: 'Unplayable: discard it (drag it onto the used pile)' };
     const power = s.cards.find((c) => c.type === 'power');
     if (power) return { ok: s.cards.length === 1, kind: 'power', text: s.cards.length === 1 ? 'Enact this Law' : 'Laws cannot be mixed' };
     const mv = this.moveOf(s); if (!mv) return { ok: false };
     if (target.type === 'air') { const why = this.manifestBlock(s); return { ok: !why, move: mv, kind: 'manifest', text: why || `Manifest: ${mv.name}`, heat: this.heatPreview(heatGain(flatten(s.cards))) }; }
     if (target.type === 'held' && s.cards.length === 1 && BASICS[s.cards[0].id]?.twin) { const o = this.held.find((x) => x.uid === target.uid); if (!o) return { ok: false }; const room = this.held.length < HELD_MAX; const hp = this.heldPreview(o); return { ok: room, kind: 'mirror', held: o, move: hp.mv, target: hp.target, est: hp.est, text: room ? `Looking-Glass: a twin ${hp.mv.name}` : `No room for a twin (${HELD_MAX} things already hang in the air)` }; }
-    if (target.type === 'held') { const o = this.held.find((x) => x.uid === target.uid); if (!o) return { ok: false }; const nm = this.heldMove(o, flatten(s.cards)); const t = this.heldTarget(o, target.aim, nm); const obj = { ...o, golden: this.nextMergeGolden() }; return { ok: true, move: nm, kind: 'manipulate', held: o, target: t, est: t && nm.attack.valid ? this.calc(nm, t, { obj }) : null, text: nm.name, heat: this.heatPreview(heatGain(flatten(s.cards), o.comps)) }; }
+    if (target.type === 'held') { const o = this.held.find((x) => x.uid === target.uid); if (!o) return { ok: false }; const nm = this.heldMove(o, this.markFD(flatten(s.cards))); const t = this.heldTarget(o, target.aim, nm); const obj = { ...o, golden: this.nextMergeGolden() }; return { ok: true, move: nm, kind: 'manipulate', held: o, target: t, est: t && nm.attack.valid ? this.calc(nm, t, { obj }) : null, text: nm.name, heat: this.heatPreview(heatGain(flatten(s.cards), o.comps)) }; }
     if (target.type === 'enemy') { const e = this.enemies.find((x) => x.uid === target.uid && x.alive); if (!e || !mv.attack.valid) return { ok: false, move: mv, kind: 'attack', text: 'Nothing to throw' }; return { ok: true, move: mv, kind: 'attack', est: this.estimate(mv, e) }; }
     if (target.type === 'self') return { ok: mv.self.valid, move: mv, kind: 'self', heat: this.heatPreview(mv.self.vent || mv.self.quench ? -this.heat : mv.self.heat) };
     if (target.type === 'field') return { ok: mv.field.valid, move: mv, kind: 'field', text: mv.field.valid ? `Place: ${mv.field.name}` : 'Nothing to place' };
@@ -251,20 +309,12 @@ export class Battle {
     return { ok: false };
   }
   estimate(mv, e, opts = {}) { return this.calc(mv, e, opts); }
-  // ---- the whole arithmetic of one strike, line by line: base m×v, merge synergies, artifacts, the target. Every line
-  // is exact (the dice artifacts run on a shown cycle), so lo = hi = ev = total.
+  // ---- the whole arithmetic of one strike, step by step (scoring.js): the hand, every card's chips and mult, the
+  // merge's effects, the cards in your hand, the charms left to right, the boss's rule, the target. Pure and exact, so
+  // lo = hi = ev = total, and the forecast, the preview and the strike agree. No clamp: what it shows is what it deals.
   calc(mv, e, { obj = null } = {}) {
-    const a = mv.attack; const lines = a.lines.filter((l) => !l.stack).map((l) => ({ ...l })); const art = artifactLines(this, mv, e, obj); lines.push(...art.lines); if (e) lines.push(...foeLines(e, mv, this));
-    if (this.player.st.weak) lines.push({ text: 'You are Weak', mul: 0.75, kind: 'anti' });
-    { const st = stackLine(lines); if (st) lines.push(st); } // bonuses add up, penalties multiply (combos.js)
-    let mul = 1; for (const l of lines) if (l.kind !== 'base') mul *= l.mul ?? 1;
-    const hits = (a.hits || 1) * (art.split ? 3 : 1); const jar = lines.find((l) => l.pandora); const dud = a.fizzle || jar;
-    let per = dud ? 0 : Math.round(a.base * mul);
-    const cap = this.hitCap(); if (per > cap) { const k = cap / (a.base * mul); lines.push({ kind: 'cap', text: `Turn ${Math.max(1, this.turn)}: the rift lets ${cap} through per hit`, mul: k }); mul *= k; per = cap; }
-    const zap = !dud && a.charge && !(e && immuneTo(e, 'electric')) ? a.charge * (e && (e.st.wet || a.wet) ? 2 : 1) : 0;
-    const total = per * hits + zap;
-    lines.push({ kind: 'total', text: dud ? 'fizzles: 0' : `= ${per}${hits > 1 ? ` × ${hits} hits` : ''}${zap ? ` + zap ${zap}` : ''}` });
-    return { lines, perHit: per, hits, total, lo: total, hi: total, ev: total, zap, spread: a.spread, mul, odds: false, fizzle: a.fizzle || (jar ? jar.text : null) };
+    const sc = scoreStrike(this, mv, e, { obj });
+    return { ...sc, lo: sc.total, hi: sc.total, ev: sc.total, spread: mv.attack.spread, mul: sc.mult, odds: false };
   }
   rollOdds() { return []; } // (kept for callers: nothing is rolled any more)
   headsAlive(body) { return this.enemies.filter((x) => x.alive && x.parent === body.uid).length; }
@@ -274,13 +324,15 @@ export class Battle {
     if (pv.kind === 'manifest') return !!(await this.manifest(slotId, target.pos, target.aim));
     if (pv.kind === 'manipulate') return this.manipulate(target.uid, slotId, target.aim);
     if (pv.kind === 'mirror') return this.mirror(target.uid, slotId);
-    const s = this.findSlot(slotId); this.hand = this.hand.filter((x) => x !== s);
+    const s = this.findSlot(slotId);
+    if (pv.kind === 'discard') { this.flags.discardsLeft--; await this.discardSlots([s], 'bin'); if (!this.over) await this.drawCards(1); return true; }
+    this.hand = this.hand.filter((x) => x !== s);
     if (pv.kind === 'power') {
       const c = s.cards[0]; this.powers[c.id] = c.up || 0; this.exhaust.push(c);
       if (c.id === 'orbit') this.addField('moon', { turns: 0 });
       await this.fx.power?.(c); return true;
     }
-    const mv = pv.move; const n = mv.n;
+    const mv = pv.move; const n = mv.n; this.flags.cardsPlayed = (this.flags.cardsPlayed || 0) + s.cards.length; // (the Knight counts every card)
     await this.fx.played?.(s, mv, target, pv.kind);
     this.discover(mv);
     for (const c of s.cards) { if (c.temp) continue; this.discard.push(c); }
@@ -343,11 +395,11 @@ export class Battle {
   }
   heldPreview(o) { const mv = this.heldMove(o); const t = this.heldTarget(o); return { mv, target: t, est: t && mv.attack.valid ? this.calc(mv, t, { obj: o }) : null }; }
   // the Golden Ratio: every 5th merge of the run is a golden one
-  nextMergeGolden() { return this.has('golden_ratio') && ((this.run.flags.merges || 0) + 1) % 5 === 0; }
+  nextMergeGolden() { return this.hasCharm('golden_ratio') && ((this.run.flags.merges || 0) + 1) % 5 === 0; }
   async manifest(slotId, pos = null, aim = null) {
     const s = this.findSlot(slotId); if (!s || this.manifestBlock(s)) return null;
     this.hand = this.hand.filter((x) => x !== s);
-    const o = { uid: uid('h'), comps: flatten(s.cards), cards: s.cards.map((c) => c.id), wind: 0, pos: pos ? { ...pos } : null, target: aim || null, aimed: !!aim };
+    const o = { uid: uid('h'), comps: this.markFD(flatten(s.cards)), cards: s.cards.map((c) => c.id), wind: 0, pos: pos ? { ...pos } : null, target: aim || null, aimed: !!aim }; this.flags.cardsPlayed = (this.flags.cardsPlayed || 0) + s.cards.length;
     o.target = o.target || this.heldTarget(o)?.uid || null; o.aimed = !!o.target; // locked at once: merging never re-routes it (re-aim by dragging it onto a foe)
     this.held.push(o); for (const c of s.cards) if (!c.temp) this.discard.push(c);
     await this.fx.manifested?.(o, s);
@@ -359,7 +411,7 @@ export class Battle {
   async manipulate(objId, slotId, aim = null) {
     const o = this.held.find((x) => x.uid === objId), s = this.findSlot(slotId); if (!o || !s || this.phase !== 'player' || s.cards.some((c) => c.type === 'power')) return false;
     this.hand = this.hand.filter((x) => x !== s);
-    const add = flatten(s.cards); o.comps.push(...add); o.cards.push(...s.cards.map((c) => c.id)); o.wind += add.filter((c) => BASICS[c.id]?.kind !== 'matter').length;
+    const add = this.markFD(flatten(s.cards)); this.flags.cardsPlayed = (this.flags.cardsPlayed || 0) + s.cards.length; o.comps.push(...add); o.cards.push(...s.cards.map((c) => c.id)); o.wind += add.filter((c) => BASICS[c.id]?.kind !== 'matter').length;
     if (aim) { o.target = aim; o.aimed = true; }
     if (this.nextMergeGolden()) o.golden = true; this.run.flags.merges = (this.run.flags.merges || 0) + 1;
     for (const c of s.cards) if (!c.temp) this.discard.push(c);
@@ -397,13 +449,13 @@ export class Battle {
       if (this.over || !t) { this.fx.unheld?.(o); continue; }
       if (mv.attack.fizzle) { await this.fx.fizzle?.(o, mv.attack.fizzle, 'anti'); this.discover(mv); continue; }
       if (!mv.attack.valid || !mv.attack.launched) { await this.fx.fizzle?.(o, mv.attack.launched ? 'It has no punch.' : 'Nothing launched it: add Force or Motion.'); continue; }
-      const plan = this.calc(mv, t, { obj: o }); const jar = plan.lines.find((l) => l.pandora);
-      if (jar) { this.flags.throws = (this.flags.throws || 0) + 1; await this.fx.fizzle?.(o, `${jar.text}: nothing came out.`, 'odds'); continue; }
+      const plan = this.calc(mv, t, { obj: o }); const jar = plan.fizzle && !mv.attack.fizzle ? plan.fizzle : null; // a charm (Pandora's Jar) made it fizzle
+      if (jar) { this.flags.throws = (this.flags.throws || 0) + 1; await this.fx.score?.(plan, { mv, target: t, obj: o }); await this.fx.fizzle?.(o, `${jar}: nothing came out.`, 'odds'); continue; }
       await this.fx.release?.(o, mv, t, []);
       this.discover(mv); const P = this.player; delete P.st.momentum; delete P.st.charged;
       await this.attack(mv, t, null, { obj: o }); this.flags.throws = (this.flags.throws || 0) + 1;
       if (mv.attack.float && mv.attack.m) await this.gainBlock(mv.attack.m * (mv.attack.floatK || 1), 'float');
-      if (mv.attack.fall && this.has('icarus_feather')) await this.hurtPlayer(2, { pure: true, kind: 'wax' });
+      if (mv.attack.fall && this.hasCharm('icarus_feather')) await this.hurtPlayer(2, { pure: true, kind: 'wax' });
       await this.afterMove(mv, 'attack', { type: 'enemy', uid: t.uid });
       this.checkEnd();
     }
@@ -430,15 +482,18 @@ export class Battle {
     if (a.blind) for (const t of this.alive()) this.addSt(t, 'blind', a.blind);
     const targets = a.spread ? this.alive() : [target];
     const zap = a.charge || 0; const hp0 = target.hp + target.block; const plan = this.calc(mv, target, opts); const planned = plan.total;
-    for (const id of new Set(plan.lines.filter((l) => l.art && (l.mul ?? 1) !== 1).map((l) => l.art))) this.fx.artifact?.(id);
+    await this.fx.score?.(plan, { mv, target, obj: opts.obj || null }); // the presentation counts it up: chips, mult, charms one by one (scoring.js steps)
+    if (!this.sandbox && mv.hand) { const h = (this.run.stats.hands ||= {}); h[mv.hand] = (h[mv.hand] || 0) + 1; if (plan.total > (this.run.stats.bestScore || 0)) this.run.stats.bestScore = plan.total; }
     for (const t of targets) await this.strike(mv, t, 1, opts);
+    this.flags.strikes = (this.flags.strikes || 0) + 1; this.flags.turnStrikes = (this.flags.turnStrikes || 0) + 1; // (after the strike: the Abacus, the Rook, the Hourglass read them)
+    if (!this.over || this.phase === 'won') await this.charmEvent('strike', plan, target);
     if (a.chainWet) for (const t of this.alive()) if (!targets.includes(t) && t.st.wet) { await this.fx.chain?.(t); await this.strike(mv, t, 1, opts); } // Spark + Water
     if (a.shove) for (const t of targets) if (t.alive) this.addSt(t, 'shoved', a.shove);
     if (a.carry && !a.spread && !target.alive) { const over = planned - hp0; const next = this.alive().find((e) => !e.def.isHead) || this.alive()[0]; if (over > 0 && next) { await this.fx.ricochet?.(next); await this.damageEnemy(next, over, { kind: 'kinetic', move: mv }); } }
     if (a.bounce) { let pool = this.inLine().filter((e) => !targets.includes(e)); let mul = 1; for (let i = 0; i < a.bounce && pool.length; i++) { const t = pool[0]; /* bounces go down the line */ pool = pool.filter((x) => x !== t); mul *= 1 - (a.bounceFalloff || 0); await this.fx.bounce?.(t); await this.strike(mv, t, mul, opts); } }
     if (zap) { for (const e of this.alive()) if (!targets.includes(e) && e.st.wet) { await this.fx.chain?.(e); await this.damageEnemy(e, zap * 2, { kind: 'zap', pierce: true }); } }
     if (a.ignite) for (const t of this.alive()) if (!immuneTo(t, 'hot')) this.addSt(t, 'burn', a.ignite); // a scorching apple sets the whole field alight
-    if (a.persist && a.perHit > 0) this.addField('momentum', { turns: a.persist, target: target.uid, m: a.m, v: a.v, hits: a.hits, grow: a.grow, fall: a.fall, name: mv.name, art: mv.art });
+    if (a.persist && plan.perHit > 0) this.addField('momentum', { turns: a.persist, target: target.uid, m: a.m, v: a.v, v0: a.v, per: plan.perHit, hits: a.hits, grow: a.grow, fall: a.fall, name: mv.name, art: mv.art }); // it keeps rolling: the same score, scaled by its speed
     if (planned > (this.run.stats.bestHit || 0)) this.run.stats.bestHit = planned;
     if (mv.n >= 2 && planned > 0) this.run.onRecord?.(mv, planned);
   }
@@ -496,6 +551,7 @@ export class Battle {
     if (o.move?.attack?.goldOnKill) this.run.gold += o.move.attack.goldOnKill;
     this.run.stats.kills++;
     await this.fx.enemyDie?.(e);
+    await this.charmEvent('kill', e);
     this.checkEnd();
   }
 
@@ -553,16 +609,16 @@ export class Battle {
   objectReaction(f, mv, dry) {
     const has = (b) => mv.comps.some((c) => baseOf(c.id) === b); const R = (text, fn) => (dry ? { text } : fn());
     const al = this.alive();
-    if ((f.type === 'boulder' || f.type === 'rolling') && (has('force') || has('gravity')) && al.length) return R('Launch the boulder!', async () => { const t = this.front(); const v = 4 + mv.attack.v; this.removeField(f); await this.fx.launch?.(f, t); await this.damageEnemy(t, this.capHit((f.mass || 3) * v), { hard: true, fall: has('gravity'), kind: 'kinetic' }); });
+    if ((f.type === 'boulder' || f.type === 'rolling') && (has('force') || has('gravity')) && al.length) return R('Launch the boulder!', async () => { const t = this.front(); const v = 4 + mv.attack.v; this.removeField(f); await this.fx.launch?.(f, t); await this.damageEnemy(t, CHIP_V * (f.mass || 3) * v, { hard: true, fall: has('gravity'), kind: 'kinetic' }); });
     if (f.type === 'sapling' && f.grown && (has('force') || has('gravity')) && al.length) return R('Shake the tree: apples fall on everyone!', async () => { await this.fx.shakeTree?.(f); for (let i = 0; i < 3; i++) { const L = this.inLine(); const t = L[i % Math.max(1, L.length)]; if (t) await this.damageEnemy(t, (f.golden ? 3 : 1) * 6, { fall: true, kind: 'apple' }); } });
     if (f.type === 'sapling' && has('heat')) return R('Bake the apples (heal 8)', async () => { this.removeField(f); await this.healPlayer(8); });
     if ((f.type === 'puddle' || f.type === 'rain' || f.type === 'wine') && has('spark')) return R('Electrify! Zap everyone', async () => { const z = mv.attack.charge || 5; await this.fx.electrify?.(f); for (const e of this.alive()) { this.addSt(e, 'wet', 1); await this.damageEnemy(e, z * 2, { kind: 'zap', pierce: true }); } });
     if (f.type === 'puddle' && has('heat')) return R('Boil it into Steam (blind all)', async () => { this.removeField(f); this.addField('steam', { turns: 2, name: 'Steam Cloud' }); for (const e of this.alive()) this.addSt(e, 'blind', 1); });
     if (f.type === 'wine' && has('heat')) return R('Ignite the wine (Burn 4 all)', () => this.igniteWine(f));
     if (f.type === 'campfire' && has('water')) return R('Douse it: Steam (blind all)', async () => { this.removeField(f); this.addField('steam', { turns: 2, name: 'Steam Cloud' }); for (const e of this.alive()) this.addSt(e, 'blind', 1); });
-    if (f.type === 'catapult' && !f.loaded && mv.attack.perHit > 0) return R('Load the catapult (fires x2 next turn)', async () => { f.loaded = { m: mv.attack.m, v: mv.attack.v, hits: mv.attack.hits, art: mv.art, name: mv.name }; this.fx.fieldUpdate?.(f); });
+    if (f.type === 'catapult' && !f.loaded && mv.attack.perHit > 0) return R('Load the catapult (fires x2 next turn)', async () => { f.loaded = { m: mv.attack.m, v: mv.attack.v, per: mv.attack.perHit, hits: mv.attack.hits, art: mv.art, name: mv.name }; this.fx.fieldUpdate?.(f); });
     if (has('inertia') && f.turns > 0) return R('Keep it going (+2 turns)', async () => { f.turns += 2; this.fx.fieldUpdate?.(f); });
-    if (f.type === 'well' && has('mass')) return R('Collapse into a black hole!', async () => { this.removeField(f); await this.fx.blackHole?.(); for (const e of this.alive()) await this.damageEnemy(e, this.capHit(6 * (mv.attack.m || 2)), { fall: true, pierce: true, kind: 'kinetic' }); });
+    if (f.type === 'well' && has('mass')) return R('Collapse into a black hole!', async () => { this.removeField(f); await this.fx.blackHole?.(); for (const e of this.alive()) await this.damageEnemy(e, CHIP_V * 6 * (mv.attack.m || 2), { fall: true, pierce: true, kind: 'kinetic' }); });
     return null;
   }
 
@@ -574,10 +630,11 @@ export class Battle {
     if (f.type === 'momentum' || f.type === 'rolling') {
       const t = this.enemies.find((e) => e.uid === f.target && e.alive) || this.front();
       f.v = f.grow ? f.v + 2 : f.v - 2;
-      if (t && f.v > 0) { await this.fx.momentumHit?.(f, t); await this.damageEnemy(t, this.capHit((f.m || f.mass) * f.v) * (f.hits || 1), { fall: f.fall, kind: 'kinetic' }); }
+      const per = f.per ? Math.round(f.per * f.v / Math.max(1, f.v0 || f.v)) : CHIP_V * (f.m || f.mass) * f.v; // a rolling object: its score at the new speed (a boulder: its own m·v)
+      if (t && f.v > 0) { await this.fx.momentumHit?.(f, t); await this.damageEnemy(t, per * (f.hits || 1), { fall: f.fall, kind: 'kinetic' }); }
       if (f.type === 'momentum') { f.turns--; if (f.turns <= 0 || f.v <= 0) this.removeField(f); } else if (f.v <= 0) this.removeField(f);
     }
-    if (f.type === 'catapult' && f.loaded && al.length) { const t = this.front(); await this.fx.launch?.(f, t); await this.damageEnemy(t, this.capHit(f.loaded.m * f.loaded.v * 2) * f.loaded.hits, { kind: 'kinetic' }); f.loaded = null; this.fx.fieldUpdate?.(f); }
+    if (f.type === 'catapult' && f.loaded && al.length) { const t = this.front(); await this.fx.launch?.(f, t); await this.damageEnemy(t, (f.loaded.per || CHIP_V * f.loaded.m * f.loaded.v) * 2 * f.loaded.hits, { kind: 'kinetic' }); f.loaded = null; this.fx.fieldUpdate?.(f); }
   }
   async fieldTurnEnd() {
     for (const f of [...this.field]) {
@@ -613,6 +670,7 @@ export class Battle {
       if (pool.length) { const sl = pool[pool.length - 1]; /* the rightmost card in your hand */ this.hand = this.hand.filter((x) => x !== sl); for (const c of sl.cards) if (!c.temp) this.exhaust.push(c); await this.fx.burnt?.(sl); }
       else if (this.draw.length) { const c = this.draw.pop(); this.exhaust.push(c); await this.fx.burnt?.(this.slotOf([c])); }
     }
+    await this.charmEvent('overheat');
     if (this.has('phoenix')) { this.fx.artifact?.('phoenix'); for (const e of this.alive()) if (!immuneTo(e, 'hot')) this.addSt(e, 'burn', 4); await this.healPlayer(4); }
     await this.fx.heat?.(this.heat, 0, 'overheat');
   }
@@ -629,20 +687,28 @@ export class Battle {
   async endTurn() {
     if (this.phase !== 'player') return; if (this.tutorial) this.tutorial.did?.('end');
     if (this.held.length) { await this.release(); if (this.checkEnd()) return; } // the bell lets go of everything held in the air
+    // this turn's debuffs and charm locks run out once the objects have flown
+    if (this.rules.debuff && --this.rules.debuff.turns <= 0) this.rules.debuff = null;
+    for (const k of Object.keys(this.rules.lock)) if (--this.rules.lock[k] <= 0) delete this.rules.lock[k];
+    this.flags.kronos = false;
     if (this.heat > 0) await this.addHeat(-(this.has('ember') ? 1 : HEAT.cool), 'cool'); // time flows: the apple cools
     this.phase = 'enemy'; this.flags.foeTurnTaken = 0;
     const P = this.player;
+    // Status cards still in your hand: Rot festers (2 HP), Doubt fades (gone for the fight)
+    for (const s of [...this.hand]) for (const c of s.cards) { const d = BASICS[c.id]; if (!d?.unplayable) continue; if (d.rot) { await this.hurtPlayer(d.rot, { pure: true, kind: 'rot' }); if (this.over) return; } }
+    for (const s of [...this.hand]) if (s.cards.some((c) => BASICS[c.id]?.ethereal)) { this.hand = this.hand.filter((x) => x !== s); await this.fx.burnt?.(s); }
     if (!P.retain) { for (const s of this.hand) for (const c of s.cards) if (!c.temp) this.discard.push(c); this.hand = []; }
     await this.fx.endTurn?.(this);
     // pendulum
     if (this.has('pendulum') && this.turn % 3 === 0 && this.flags.movesThisTurn.length) {
       const big = this.flags.movesThisTurn.filter((x) => x.kind === 'attack').sort((a, b) => b.total - a.total)[0];
-      if (big && this.alive().length) { const t = this.front(); await this.fx.pendulum?.(t); await this.damageEnemy(t, this.capHit(big.total * 0.5), { kind: 'kinetic' }); }
+      if (big && this.alive().length) { const t = this.front(); await this.fx.pendulum?.(t); await this.damageEnemy(t, Math.round(big.total * 0.5), { kind: 'kinetic' }); }
     }
     await this.fieldTurnEnd(); if (this.checkEnd()) return;
     for (const e of [...this.enemies]) {
       if (!e.alive || this.over) continue;
-      await this.enemyAct(e);
+      this.flags.acted = false; await this.enemyAct(e);
+      if (this.flags.acted && e.intent?.deck && !this.over) await this.deckEffect(e, e.intent.deck); // telegraphed: it fouls your deck
       if (this.checkEnd()) return;
     }
     // end of enemy turn: burn / venom ticks, regrowth, new intents
@@ -662,6 +728,36 @@ export class Battle {
     if (this.sandbox && !this.over) await this.fx.dusk?.(this); // (a forecast notes the moment the foes are done)
     if (!this.over) await this.startPlayerTurn(); // (in a forecast it stops before the next hand is dealt)
   }
+  /** a foe's Block intent at this tier: chips × mult hits hard, so a guarded foe must be cracked (DIFF.ward, floors) */
+  ward(e, n) { const f = e.def.chess ? 12 : Math.max(0, this.run.floor || 0); return Math.round(n * (DIFF.ward[this.tier(e.def)] || 1) * (1 + f * DIFF.hpFloor)); }
+  // ------------------------------------------------------------------ ENEMIES AFFECT YOUR DECK (intent.deck, telegraphed)
+  // { add: card id, n, to: 'draw'|'discard'|'hand', curse: id (once per foe, for the run), debuff: { kind, turns },
+  //   hand: n (draw n fewer next turn), discards: n (fewer free discards), lock: n (your rightmost charm, n turns) }
+  async deckEffect(e, d) {
+    const ev = { by: e, label: e.intent?.label || '', added: [] };
+    const mk = (id) => ({ uid: uid('c'), id, type: 'basic', up: 0 });
+    const put = (c, to) => {
+      if (to === 'hand' && this.handCount() < this.handMax()) { const sl = this.slotOf([c]); this.hand.push(sl); }
+      else if (to === 'discard' || to === 'hand') this.discard.push(c);
+      else this.draw.splice(this.rng.int(0, this.draw.length), 0, c); // shuffled into the draw pile
+      ev.added.push({ card: c, to: to || 'draw' });
+    };
+    for (let i = 0; i < (d.add ? d.n || 1 : 0); i++) put(mk(d.add), d.to);
+    if (d.curse && !e.cursed) { e.cursed = true; const c = mk(d.curse); this.run.deck.push({ ...c }); put(c, 'discard'); ev.curse = d.curse; } // a curse joins the deck for the run
+    if (d.debuff) { const cur = this.rules.debuff; this.rules.debuff = { kind: d.debuff.kind, turns: Math.max(d.debuff.turns || 1, cur?.kind === d.debuff.kind ? cur.turns : 0) }; ev.debuff = { ...this.rules.debuff }; }
+    if (d.hand) { this.rules.handDown += d.hand; ev.hand = d.hand; }
+    if (d.discards) { this.rules.discDown += d.discards; ev.discards = d.discards; }
+    if (d.lock) { const L = this.run.charms || []; for (let i = L.length - 1; i >= 0; i--) if (!(this.rules.lock[i] > 0)) { this.rules.lock[i] = d.lock; ev.locked = { slot: i, id: L[i].id }; break; } }
+    if (this.handCount() > 0 && ev.added.some((x) => x.to === 'hand')) await this.fx.drew?.(this.hand.filter((sl) => ev.added.some((x) => sl.cards.includes(x.card))));
+    { const nm = (id) => BASICS[id]?.name || id, t = []; // a one-line summary for fallback toasts / logs (presentation hook)
+      const by = {}; for (const x of ev.added) if (!(ev.curse && x.card.id === ev.curse)) by[x.card.id + '|' + x.to] = (by[x.card.id + '|' + x.to] || 0) + 1;
+      for (const [k, n] of Object.entries(by)) { const [id, to] = k.split('|'); t.push(`+${n} ${nm(id)} ${to === 'hand' ? 'to your hand' : to === 'discard' ? 'to your used pile' : 'shuffled in'}`); }
+      if (ev.curse) t.push(`CURSE: ${nm(ev.curse)} joins your deck`); if (ev.debuff) t.push(`${ev.debuff.kind} cards score 0 for ${ev.debuff.turns} turn${ev.debuff.turns > 1 ? 's' : ''}`);
+      if (ev.hand) t.push(`hand -${ev.hand}`); if (ev.discards) t.push(`discards -${ev.discards}`); if (ev.locked) t.push(`${CHARMS[ev.locked.id]?.name || 'a charm'} is locked`);
+      ev.text = t.length ? `${e.def?.name || 'Foe'}: ${t.join(' · ')}` : ''; }
+    await this.fx.deckEffect?.(ev);
+    return ev;
+  }
   pickIntent(e) { e.intent = e.def.ai(e, this, this.rng); if (e.loot) e.lootTurns++; e.next = this.has('antikythera') ? e.def.ai({ ...e, turn: e.turn + 1, st: { ...e.st } }, this, this.rng) : null; }
 
   // a foe's blow: base × difficulty + Strength; Weak −25%; Blind halves it (no more coin-flip misses)
@@ -672,7 +768,7 @@ export class Battle {
     if (e.st.stun) { this.decSt(e, 'stun'); await this.fx.stunned?.(e, 'stun'); return; }
     if (e.def.stall && e.st.weak && it.kind === 'attack') { delete e.st.weak; await this.fx.stunned?.(e, 'stall'); await this.fx.bark?.(e, e.def.stall); this.learn(e, 'stall'); return; } // friction damps a pendulum: it skips the swing
     if (e.reflected && it.kind === 'debuff') { this.addSt(e, 'stun', 1); await this.fx.reflect?.(e); await this.damageEnemy(e, 10, { kind: 'reflect', pierce: true }); this.learn(e, 'reflect'); return; }
-    await this.fx.enemyAct?.(e, it);
+    await this.fx.enemyAct?.(e, it); this.flags.acted = true;
     if (it.custom && e.def.act) { await e.def.act(this, e, it); return; } // the newer foes run their own intents (data/enemies.js)
     const al = () => this.inLine().filter((x) => x !== e);
     if (it.kind === 'attack') {
@@ -691,8 +787,8 @@ export class Battle {
         if (it.venom) this.addSt(this.player, 'venom', it.venom);
       }
       for (const [k, n] of Object.entries(it.status || {})) if (!this.over) this.addSt(this.player, k, n);
-      if (e.alive && !this.over) { if (it.block) { e.block += it.block; await this.fx.enemyBlock?.(e, it.block); } if (it.str) this.addSt(e, 'strength', it.str); } // a blow that also braces or winds up
-    } else if (it.kind === 'block') { e.block += it.block; if (it.str) this.addSt(e, 'strength', it.str); await this.fx.enemyBlock?.(e, it.block); }
+      if (e.alive && !this.over) { if (it.block) { const b = this.ward(e, it.block); e.block += b; await this.fx.enemyBlock?.(e, b); } if (it.str) this.addSt(e, 'strength', it.str); } // a blow that also braces or winds up
+    } else if (it.kind === 'block') { const b = this.ward(e, it.block); e.block += b; if (it.str) this.addSt(e, 'strength', it.str); await this.fx.enemyBlock?.(e, b); }
     else if (it.kind === 'buff') {
       if (it.id === 'flute') { for (const x of this.alive()) this.addSt(x, 'strength', x === e ? 1 : it.str); await this.fx.flute?.(e); }
       if (it.id === 'snort') this.addSt(e, 'strength', it.str);
@@ -709,7 +805,7 @@ export class Battle {
     } else if (it.kind === 'special') {
       if (it.id === 'spill') { if (!this.field.some((f) => f.type === 'wine')) this.addField('wine', { turns: 3, name: 'Spilled Wine' }); e.hp = Math.min(e.maxHp, e.hp + it.heal); await this.fx.heal?.(e, it.heal); }
       if (it.id === 'flee') { if (this.field.some((f) => f.type === 'well')) { await this.fx.bark?.(e, 'Can\'t... escape... the pull!'); return; } e.alive = false; e.fled = true; if (e.loot) { this.lost.push(e.loot); if (this.has('sack')) this.run.gold += 10; } await this.fx.flee?.(e); }
-      if (it.id === 'brood') { if (it.block) e.block += it.block; for (let i = 0; i < (it.n || 1); i++) { const m = this.spawnEnemy(it.spawn, { minionOf: e.uid }); this.pickIntent(m); await this.fx.enemySpawn?.(m); } this.learn(e, 'brood'); }
+      if (it.id === 'brood') { if (it.block) e.block += this.ward(e, it.block); for (let i = 0; i < (it.n || 1); i++) { const m = this.spawnEnemy(it.spawn, { minionOf: e.uid }); this.pickIntent(m); await this.fx.enemySpawn?.(m); } this.learn(e, 'brood'); }
       if (!['spill', 'flee', 'sprout', 'brood'].includes(it.id)) await this.genericIntent(e, it);
       if (it.id === 'sprout') { const n = Math.min(2, e.def.maxHeads - this.headsAlive(e)); for (let i = 0; i < n; i++) { const h = this.spawnEnemy('hydra_head', { parent: e.uid }); this.pickIntent(h); await this.fx.enemySpawn?.(h); } }
     }
@@ -719,7 +815,7 @@ export class Battle {
   async genericIntent(e, it) {
     for (let h = 0; h < (it.dmg ? it.hits || 1 : 0); h++) { if (this.over) return; await this.blow(e, this.attackValue(e, it.dmg), h, it); }
     for (const [k, n] of Object.entries(it.status || {})) this.addSt(this.player, k, n);
-    if (it.block) e.block += it.block; if (it.str) this.addSt(e, 'strength', it.str); if (it.heal) { const h = Math.min(it.heal, e.maxHp - e.hp); e.hp += h; await this.fx.heal?.(e, h); }
+    if (it.block) e.block += this.ward(e, it.block); if (it.str) this.addSt(e, 'strength', it.str); if (it.heal) { const h = Math.min(it.heal, e.maxHp - e.hp); e.hp += h; await this.fx.heal?.(e, h); }
   }
   // an enemy blow lands on Newton (Block soaks it first). Talaria: the first blow of each foe turn is sidestepped for half.
   async blow(e, dmg, h = 0, it = null, o = {}) {
@@ -766,14 +862,15 @@ export class Battle {
   // The rules are deterministic, so what it reports is exactly what End Turn will do.
   sandboxCopy(fx) {
     const B = Object.create(Battle.prototype); const cp = (o) => (o ? { ...o, st: { ...(o.st || {}) } } : o);
-    const run = this.run; const R = { ...run, items: [...run.items], stats: { ...run.stats }, flags: { ...(run.flags || {}) }, deck: [...run.deck], player: { ...run.player }, discovered: [...(run.discovered || [])], laws: [...(run.laws || [])], onDiscover: null, onLearn: null, onRecord: null };
+    const run = this.run; const R = { ...run, items: [...run.items], charms: (run.charms || []).map((c) => ({ ...c })), hands: { ...(run.hands || {}) }, stats: { ...run.stats }, flags: { ...(run.flags || {}) }, deck: [...run.deck], player: { ...run.player }, discovered: [...(run.discovered || [])], laws: [...(run.laws || [])], onDiscover: null, onLearn: null, onRecord: null };
     Object.assign(B, { run: R, rng: new RNG(7), fx, kind: this.kind, pack: this.pack, sandbox: true, turn: this.turn, phase: this.phase, heat: this.heat, tutorial: this.tutorial ? { heat: this.tutorial.heat, safe: this.tutorial.safe } : null });
     B.player = cp(this.player); B.powers = { ...this.powers }; B.log = []; B.stats = { ...this.stats };
     B.enemies = this.enemies.map((e) => ({ ...e, st: { ...e.st }, vars: e.vars ? { ...e.vars } : e.vars }));
     B.field = this.field.map((f) => ({ ...f, loaded: f.loaded ? { ...f.loaded } : f.loaded }));
     B.held = this.held.map((o) => ({ ...o, comps: o.comps.map((c) => ({ ...c })), cards: [...o.cards], pos: o.pos ? { ...o.pos } : o.pos }));
     B.hand = this.hand.map((sl) => ({ uid: sl.uid, cards: sl.cards.map((c) => ({ ...c })) })); B.draw = [...this.draw]; B.discard = [...this.discard]; B.exhaust = [...this.exhaust]; B.lost = [...this.lost];
-    B.flags = { ...this.flags, movesThisTurn: [...(this.flags.movesThisTurn || [])], lensOn: new Set(this.flags.lensOn || []) };
+    B.flags = { ...this.flags, movesThisTurn: [...(this.flags.movesThisTurn || [])], lensOn: new Set(this.flags.lensOn || []), usedCharms: [...(this.flags.usedCharms || [])] };
+    B.rules = { ...this.rules, lock: { ...this.rules.lock }, debuff: this.rules.debuff ? { ...this.rules.debuff } : null };
     return B;
   }
   /** the coming turn, exactly: { shots:[{obj, target, dmg, kill, fizzle}], foes:{uid:{hp0,hp,block,dead,dmgTo:[...], acts:[{kind,dmg,blocked}]}}, you:{hp0,hp,block0,taken,blocked}, heat0, heat, won, lost } */
@@ -803,6 +900,8 @@ export class Battle {
   // write results back to the run
   finish() {
     const r = this.run; r.player.hp = Math.max(0, this.player.hp);
+    if (this.phase === 'won' && !this.tutorial && !this.finished) for (const ch of this.charmList()) { const f = CHARMS[ch.id]?.on?.win; const what = f && f(this, ch); if (what) this.fx.charmFired?.(ch.slot, ch, what); } // (sync: gold and growth)
+    this.finished = true;
     for (const c of r.deck) c.petrified = false;
     if (this.lost.length) r.deck = r.deck.filter((c) => !this.lost.some((l) => l.uid === c.uid));
   }

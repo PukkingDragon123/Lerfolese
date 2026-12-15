@@ -7,6 +7,7 @@
 //   rarityOf(id), RARITY, itemIcon(id) (forge-rendered canvas for 2D pages)
 import * as THREE from 'three';
 import { ITEMS, ITEM_POOLS } from '../game/data/items.js';
+import { CHARMS } from '../game/data/charms.js';
 import { getForge } from '../gfx/forge.js';
 import { PixelCanvas } from '../gfx/pixel.js';
 import { inkHull, drawPixelText } from '../ui3d/craft.js';
@@ -324,7 +325,7 @@ export function hasModel(id) { return !!(ITEM_MODELS[id] || PART_MODELS[id]); }
 export function itemModel(id) {
   let p = protos.get(id);
   if (!p) {
-    const make = ITEM_MODELS[id] || PART_MODELS[id] || ITEM_MODELS.golden_apple; const raw = make(); raw.updateMatrixWorld(true);
+    const make = ITEM_MODELS[id] || PART_MODELS[id] || ITEM_MODELS[CHARMS[id]?.model] || ITEM_MODELS.golden_apple; /* a charm borrows a curio model */ const raw = make(); raw.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(raw); const c = box.getCenter(new THREE.Vector3()); const sz = box.getSize(new THREE.Vector3()); const k = 1 / Math.max(sz.x, sz.y, sz.z, 1e-3);
     p = new THREE.Group(); p.name = 'curio:' + id; const inner = new THREE.Group(); inner.add(raw); raw.position.sub(c); inner.scale.setScalar(k); p.add(inner); p.userData.size = [sz.x * k, sz.y * k, sz.z * k]; protos.set(id, p);
   }
@@ -353,6 +354,7 @@ export const RARITY = {
   rare: { name: 'Rare', color: 0x9a7bff, css: '#9a7bff' }, legendary: { name: 'Legendary', color: 0xffc94a, css: '#ffc94a' },
 };
 export function rarityOf(id) {
+  if (CHARMS[id]) return CHARMS[id].rarity || 'common'; // charms carry their own rarity
   const d = ITEMS[id] || {}; if (d.starter) return 'common'; if (d.unlock || ITEM_POOLS.guardian?.includes(id)) return 'legendary';
   if (ITEM_POOLS.elite?.includes(id)) return 'rare'; return 'uncommon';
 }

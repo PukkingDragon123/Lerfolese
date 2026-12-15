@@ -225,7 +225,7 @@ export function heldFx(S) {
       S.camPunch = Math.max(S.camPunch || 0, 0.12); v.pop = 1;
       // MIXING THE EQUATION: the ingredients and the formula write themselves over the object, then settle into its spell card
       try { const pv = S.battle.heldPreview(o); const names = []; const seen = new Map(); for (const c of o.comps) seen.set(c.id, (seen.get(c.id) || 0) + 1); for (const [id, n] of seen) names.push((n > 1 ? n + '× ' : '') + (BASICS[id]?.name || id));
-        const a = pv.mv.attack, e = pv.est; const eq = a.fizzle ? 'fizzles' : `${a.m}kg × ${a.v}m/s${(e?.hits || a.hits) > 1 ? ` × ${e?.hits || a.hits}` : ''}${e && Math.abs(e.mul - 1) > 0.01 ? ` × ${fmtMul(e.mul)}` : ''} = ${e ? e.total : a.total}`;
+        const a = pv.mv.attack, e = pv.est; const eq = a.fizzle || e?.fizzle ? 'fizzles' : `${e?.chips ?? a.chips} × ${e?.mult ?? a.mult}${(e?.hits || a.hits) > 1 ? ` × ${e?.hits || a.hits}` : ''} = ${e ? e.total : a.total}`; // chips × mult (scoring.js)
         const T = new FloatText([[[names.join(' + '), '#cdb6ff']], [[eq, '#ffe6a0']]], { font: 'head', align: 'center', lighten: false, fonts: ['body', 'head'] }); S.ui.root.add(T.group); T.show(); const ui = L().uiOf(o); const st = { k: 0 };
         tweens.to(st, { k: 1 }, 1.6, { ease: 'linear', onUpdate: () => { T.place(ui.x, ui.y + 1.6 + st.k * 1.2, 4.5); if (st.k > 0.7) T.hide(); T.update(1 / 60); } }).then(() => T.dispose()); } catch (err) { console.warn('equation', err); }
       await tweens.wait(0.15);
@@ -288,7 +288,7 @@ export function discoveryPick(S, mv, opts, calc = null) {
 // ---- the arithmetic, as ink: base m×v, every multiplier on its own line (green synergy, red anti-synergy, gold
 // artifact, purple Law, blue odds), then the result. Shared by the card view, the hover note and the drop preview.
 export const fmtMul = (k) => { const r = Math.round(k * 100) / 100; return Number.isInteger(r) ? String(r) : String(r).replace(/^0\./, '.').replace(/(\.\d\d)\d+$/, '$1'); };
-const KCOL = { cap: '#9e2218', base: '#2a160c', syn: '#2e6a1e', anti: '#9e2218', art: '#7a4a14', law: '#6a1a6a', named: '#3e2a6a', heat: '#b8401a', foe: '#1e4a6a', odds: '#1e3a7a', note: '#5a3622', total: '#2a160c' };
+const KCOL = { hand: '#4e2e7e', card: '#2a160c', charm: '#7a4a14', cap: '#9e2218', base: '#2a160c', syn: '#2e6a1e', anti: '#9e2218', art: '#7a4a14', law: '#6a1a6a', named: '#3e2a6a', heat: '#b8401a', foe: '#1e4a6a', odds: '#1e3a7a', note: '#5a3622', total: '#2a160c' };
 export function mathLines(lines, maxW = 15, max = 9) {
   const out = []; const maxT = Math.round(maxW * PXP) - 30; let n = 0;
   for (const l of lines || []) {

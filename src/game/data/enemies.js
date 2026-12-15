@@ -12,7 +12,7 @@ export const ENEMIES = {
     ai(e, B) {
       const t = e.turn;
       if (t === 0) return A(4, 2, { label: 'Wild Swings' });
-      if (t % 4 === 1) return { kind: 'buff', id: 'flute', icon: 'note', label: 'Pan Flute Solo', str: 2 };
+      if (t % 4 === 1) return { kind: 'buff', id: 'flute', icon: 'note', label: 'Pan Flute Solo', deck: { add: 'doubt', n: 1, to: 'draw' }, str: 2 };
       if (t % 4 === 2 && !B.field.some((f) => f.type === 'wine')) return { kind: 'special', id: 'spill', icon: 'wine', label: 'Spill Wine', heal: 6 };
       if (t % 8 === 7) return { kind: 'none', id: 'hiccup', icon: 'question', label: '*hic*' }; // every eighth turn, like clockwork
       return A(5, 2, { label: 'Wild Swings' });
@@ -27,7 +27,7 @@ export const ENEMIES = {
       if (t === 0) return A(3, 3, { venom: 1, label: 'Snake Bites', icon: 'sword' });
       if (t === 1) return { kind: 'debuff', id: 'gaze', icon: 'eye', label: 'Petrifying Gaze', petrify: 2, dmg: 5 };
       if (t === 2) return A(9, 1, { label: 'Tail Lash', status: { weak: 1 } });
-      return { kind: 'block', id: 'hiss', icon: 'shield', label: 'Hiss', block: 8, str: 1 };
+      return { kind: 'block', id: 'hiss', icon: 'shield', label: 'Hiss', deck: { add: 'paradox', n: 1, to: 'draw' }, block: 8, str: 1 };
     },
   },
   kobalos: {
@@ -37,7 +37,7 @@ export const ENEMIES = {
     ai(e, B, rng) {
       if (e.loot && e.lootTurns >= 2) return { kind: 'special', id: 'flee', icon: 'steal', label: 'Run For It!' };
       if (!e.loot && e.turn % 3 === 0) return { kind: 'debuff', id: 'steal', icon: 'steal', label: 'Pickpocket', dmg: 2 };
-      if (e.turn % 3 === 1 && !e.st.evade) return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Get Nimble', evade: 1 };
+      if (e.turn % 3 === 1 && !e.st.evade) return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Get Nimble', deck: { lock: 1 }, evade: 1 };
       return A(4, 2, { label: 'Poke Poke' });
     },
   },
@@ -50,7 +50,7 @@ export const ENEMIES = {
       if (t === 0) return A(5, 1, { id: 'scrape', label: 'Snort & Scrape', str: 2, telegraph: true }); // a hoof-scrape that winds him up
       if (t === 1) return A(24, 1, { id: 'charge', label: 'CHARGE!', charge: true });
       if (t === 2) return A(8 + Math.floor(e.turn / 4) * 2, 2, { label: 'Labrys Swing' }); // swings harder every round
-      return { kind: 'block', id: 'bellow', icon: 'shield', label: 'Bellow', block: 14, str: 1 };
+      return { kind: 'block', id: 'bellow', icon: 'shield', label: 'Bellow', deck: { add: 'doubt', n: 2, to: 'draw', curse: 'hubris' }, block: 14, str: 1 };
     },
   },
   hydra: {
@@ -61,7 +61,7 @@ export const ENEMIES = {
       const t = e.turn % 3;
       if (t === 1) return { kind: 'debuff', id: 'acid', icon: 'skull', label: 'Acid Spit', dmg: 6, corrode: 2 };
       if (t === 2 && B.enemies.filter((x) => x.alive && x.def.isHead).length < 2) return { kind: 'special', id: 'sprout', icon: 'up', label: 'Sprout Heads' };
-      return { kind: 'block', id: 'coil', icon: 'shield', label: 'Coil Up', block: 8 };
+      return { kind: 'block', id: 'coil', icon: 'shield', label: 'Coil Up', deck: { debuff: { kind: 'law', turns: 1 } }, block: 8 };
     },
   },
   hydra_head: {
@@ -77,7 +77,7 @@ export const ENEMIES = {
       const t = e.turn % 4;
       if (t === 0) return A(7, 1, { label: 'Talon Dive' });
       if (t === 1) return { kind: 'debuff', id: 'steal', icon: 'steal', label: 'Snatch!', dmg: 3 };
-      if (t === 2) return A(3, 3, { label: 'Raking Talons' });
+      if (t === 2) return A(3, 3, { label: 'Raking Talons', deck: { hand: 1 } });
       return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Take Wing', evade: 1 };
     },
   },
@@ -88,7 +88,7 @@ export const ENEMIES = {
     ai(e, B, rng) {
       const t = e.turn % 4;
       if (t === 0) return A(4, 3, { label: 'Arrow Volley', status: { frail: 1 } }); // pinned: Block -25%
-      if (t === 1) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Steady Aim', str: 2 };
+      if (t === 1) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Steady Aim', deck: { hand: 1 }, str: 2 };
       if (t === 2) return A(11, 1, { label: 'Aimed Shot' });
       return { kind: 'block', id: 'rear', icon: 'shield', label: 'Rear & Guard', block: 9 };
     },
@@ -100,7 +100,7 @@ export const ENEMIES = {
     ai(e, B, rng) {
       const t = e.turn % 3;
       if (t === 0) return A(4, 2, { label: 'Savage Bite' });
-      if (t === 1) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Moon Howl', str: 1 };
+      if (t === 1) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Moon Howl', deck: { add: 'doubt', n: 1, to: 'draw' }, str: 1 };
       return A(8, 1, { label: 'Pounce', status: { vulnerable: 1 } });
     },
   },
@@ -113,7 +113,7 @@ export const ENEMIES = {
       if (t === 0) return A(4, 1, { id: 'wall', label: 'Shield Wall', block: 10 }); // a jab over the locked shield
       if (t === 1) return A(9, 1, { label: 'Spear Thrust', status: { vulnerable: 1 } });
       if (t === 2) return A(5, 2, { label: 'Phalanx Jabs' });
-      return { kind: 'buff', id: 'snort', icon: 'up', label: 'War Clatter', str: 1 };
+      return { kind: 'buff', id: 'snort', icon: 'up', label: 'War Clatter', deck: { discards: 1 }, str: 1 };
     },
   },
   cyclops: {
@@ -125,7 +125,7 @@ export const ENEMIES = {
       if (t === 0) return A(5, 1, { id: 'rage', label: 'Bellowing Rage', str: 3, telegraph: true }); // he stamps as he roars
       if (t === 1) return A(20 + Math.floor(e.turn / 4) * 4, 1, { label: 'Club Smash' }); // each round the club comes down harder
       if (t === 2) return e.hp < e.maxHp / 2 ? A(8, 3, { label: 'Frenzied Boulders', icon: 'skull', status: { frail: 1 } }) : A(9, 2, { label: 'Hurl Boulders', icon: 'skull', status: { frail: 1 } });
-      return { kind: 'block', id: 'brace', icon: 'shield', label: 'Lumber & Brace', block: 12 };
+      return { kind: 'block', id: 'brace', icon: 'shield', label: 'Lumber & Brace', deck: { hand: 1, add: 'doubt', n: 1, to: 'hand' }, block: 12 };
     },
   },
   chimera: {
@@ -137,7 +137,7 @@ export const ENEMIES = {
       if (t === 0) return { kind: 'debuff', id: 'acid', icon: 'ember', label: 'Fire Breath', dmg: 9, corrode: 2 };
       if (t === 1) return A(5, 3, { label: 'Three-Headed Maul' });
       if (t === 2) return A(8, 1, { label: 'Serpent Strike', venom: 3 });
-      return { kind: 'block', id: 'bristle', icon: 'shield', label: 'Bristle', block: 11, str: 1 };
+      return { kind: 'block', id: 'bristle', icon: 'shield', label: 'Bristle', deck: { add: 'rot', n: 2, to: 'draw', curse: 'entropy' }, block: 11, str: 1 };
     },
   },
   talos: {
@@ -147,7 +147,7 @@ export const ENEMIES = {
     ai(e, B, rng) {
       const t = e.turn % 4;
       if (t === 0) return A(26 + Math.floor(e.turn / 4) * 5, 1, { label: 'Bronze Fist' });
-      if (t === 1) return { kind: 'block', id: 'heat', icon: 'shield', label: 'Heat the Bronze', block: 16, str: 2 };
+      if (t === 1) return { kind: 'block', id: 'heat', icon: 'shield', label: 'Heat the Bronze', deck: { add: 'rot', n: 1, to: 'draw' }, block: 16, str: 2 };
       if (t === 2) return { kind: 'debuff', id: 'acid', icon: 'ember', label: 'Ichor Spray', dmg: 7, corrode: 2 };
       return A(9, 2, { label: 'Hurl Stones' });
     },
@@ -165,7 +165,7 @@ Object.assign(ENEMIES, {
       const t = e.turn % 5;
       if (t === 0) return { kind: 'debuff', id: 'steal', icon: 'steal', label: 'Tongue Lash', dmg: 7, hits: 2 };
       if (t === 1) return { kind: 'debuff', id: 'hex', icon: 'skull', label: 'Hex of Warts', dmg: 6, status: { hex: 2, weak: 1 } };
-      if (t === 2) return { kind: 'block', id: 'ward', icon: 'shield', label: 'Crystal Ward', block: 22, str: 3 };
+      if (t === 2) return { kind: 'block', id: 'ward', icon: 'shield', label: 'Crystal Ward', deck: { add: 'paradox', n: 2, to: 'draw', curse: 'discord' }, block: 22, str: 3 };
       if (t === 3) return A(30 + Math.floor(e.turn / 5) * 6, 1, { label: 'Thunder Hop', icon: 'skull' });
       return A(3, 4, { label: 'Firefly Swarm', status: { frail: 1 } });
     },
@@ -178,7 +178,7 @@ Object.assign(ENEMIES, {
     ai(e, B, rng) {
       const t = e.turn % 4; const brood = B.enemies.filter((x) => x.alive && x.def.minion).length;
       if (t === 0) return { kind: 'debuff', id: 'devour', icon: 'skull', label: 'Devour Pages', dmg: 8, devour: 2 };
-      if (t === 1 && brood < 3) return { kind: 'special', id: 'brood', icon: 'up', label: 'Lay a Brood', spawn: 'bookworm', n: Math.min(2, 3 - brood), block: 10 };
+      if (t === 1 && brood < 3) return { kind: 'special', id: 'brood', icon: 'up', label: 'Lay a Brood', deck: { add: 'doubt', n: 2, to: 'draw' }, spawn: 'bookworm', n: Math.min(2, 3 - brood), block: 10 };
       if (t === 2) return A(9 + Math.floor(e.turn / 4) * 2, 2, { label: 'Coil Crush', status: { frail: 1 } });
       return A(18 + Math.floor(e.turn / 4) * 3, 1, { label: 'Spine Lash', icon: 'skull' });
     },
@@ -198,7 +198,7 @@ Object.assign(ENEMIES, {
       if (t === 0) return { kind: 'debuff', id: 'riddle', icon: 'eye', label: 'Riddle of Ages', dmg: 6, status: { weak: 2, vulnerable: 1 } };
       if (t === 1) return A(18 + Math.floor(e.turn / 4) * 4, 1, { label: 'Pounce' });
       if (t === 2) return A(5, 3, { label: 'Claw Flurry' });
-      return { kind: 'block', id: 'wings', icon: 'shield', label: 'Fold the Wings', block: 16, str: 2 };
+      return { kind: 'block', id: 'wings', icon: 'shield', label: 'Fold the Wings', deck: { add: 'paradox', n: 1, to: 'hand' }, block: 16, str: 2 };
     },
   },
   eagle: {
@@ -209,7 +209,7 @@ Object.assign(ENEMIES, {
     ai(e, B, rng) {
       const t = e.turn % 4;
       if (t === 0) return A(3, 3, { label: 'Liver Peck', venom: 1 });
-      if (t === 1) return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Ride the Storm', evade: 1, str: 2 };
+      if (t === 1) return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Ride the Storm', deck: { add: 'rot', n: 1, to: 'draw' }, evade: 1, str: 2 };
       if (t === 2) return A(15 + Math.floor(e.turn / 4) * 3, 1, { label: 'Thunder Dive', icon: 'skull' });
       return { kind: 'debuff', id: 'bolt', icon: 'ember', label: 'Bolt of Zeus', dmg: 8, status: { frail: 1, vulnerable: 1 } };
     },
@@ -218,7 +218,7 @@ Object.assign(ENEMIES, {
 
 // The prologue's tutorial foe (story agent): never in the random pools; src/story/tutorial.js stages him in the old garden
 ENEMIES.raccoon = {
-  name: 'Fat Raccoon', title: 'Bandit of the Picnic Basket', hp: [40, 40], model: 'raccoon', scale: 1.75, tutorial: true,
+  name: 'Fat Raccoon', title: 'Bandit of the Picnic Basket', hp: [600, 600], // (chips × mult: three good throws) model: 'raccoon', scale: 1.75, tutorial: true,
   weakness: 'Greedy and slow: he telegraphs every swipe. Throw the apple, brace for his swipe, repeat.',
   barks: { start: ['*chitters, cheeks stuffed with your lunch*', '*hisses: mine, all mine*', '*burps, proudly*'], hurt: ['*squeak!*', '*indignant hiss*', '*drops a sandwich*'], die: ['*waddles off into the hedge, defeated*', '*rolls away like a furry barrel*'], special: ['*snatch!*', '*stuffs his cheeks*', '*pats his belly*'] },
   ai(e) { // a slow, readable rhythm: stuff his cheeks (harmless, while you learn), belly-flop (block it!), swipe
@@ -260,14 +260,14 @@ Object.assign(ENEMIES, {
     resist: [{ tag: 'fall', mul: 1.5, text: 'Dragged out of the sky ×1.5' }],
     lines(e, mv) { const t = mv.tags; if (!t) return []; if (t.has('prismatic')) return [{ text: 'A Prism scatters light through the feathers ×2', mul: 2, kind: 'foe' }]; if (t.has('light')) return [{ text: 'Bronze feathers reflect focused light ×0.5', mul: 0.5, kind: 'anti' }]; return []; },
     barks: { start: ['*KREEE* (a sound like a cymbal)', '*bronze feathers rattle*', '*it sharpens its beak on its own wing*'], hurt: ['*CLANG*', '*a feather clatters off*'], die: ['*drops like a dropped tray*', '*a last metallic screech*'], special: ['*the feathers bristle*', '*KREE!*'] },
-    ai(e) { const t = rot(e, 3); if (t === 0) return A(3, 3, { label: 'Feather Volley' }); if (t === 1) return A(9, 1, { label: 'Bronze Dive' }); return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Take Wing', evade: 1 }; },
+    ai(e) { const t = rot(e, 3); if (t === 0) return A(3, 3, { label: 'Feather Volley', deck: { add: 'doubt', n: 1, to: 'discard' } }); if (t === 1) return A(9, 1, { label: 'Bronze Dive' }); return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Take Wing', evade: 1 }; },
   },
   salamander: {
     name: 'Fire Salamander', title: 'Lives in the Forge, Rent-Free', hp: [32, 34], model: 'salamander', scale: 1.9,
     weakness: 'FEEDS ON HEAT: immune to Heat, and each Bask it gains Strength = your apple\'s Heat ÷ 3. Keep the apple cool, douse it with Water (×2).',
     resist: [{ tag: 'hot', mul: 0, text: 'Made of fire: immune to Heat' }, { tag: 'wet', mul: 2, text: 'Water douses its glow ×2' }],
     barks: { start: ['*crackles like kindling*', '*licks the air, tasting your apple*', '*glows a little brighter*'], hurt: ['*hisssss*', '*sparks fly*'], die: ['*fades to cold ash*', '*a last ember winks out*'], special: ['*it drinks the warmth*', '*basks*'] },
-    ai(e) { const t = rot(e, 3); if (t === 0) return { kind: 'buff', id: 'bask', icon: 'ember', label: 'Bask in the Heat', custom: true }; if (t === 1) return A(9, 1, { label: 'Flame Lick', status: { burn: 2 } }); return A(5, 2, { label: 'Tail Whip' }); },
+    ai(e) { const t = rot(e, 3); if (t === 0) return { kind: 'buff', id: 'bask', icon: 'ember', label: 'Bask in the Heat', custom: true }; if (t === 1) return A(9, 1, { label: 'Flame Lick', deck: { add: 'rot', n: 1, to: 'discard' }, status: { burn: 2 } }); return A(5, 2, { label: 'Tail Whip' }); },
     async act(B, e, it) { const str = Math.max(1, Math.floor((B.heatOn() ? B.heat : 0) / 3)); B.addSt(e, 'strength', str); await B.fx.enemyBuff?.(e, str); B.learn(e, 'bask'); },
   },
   ice_nymph: {
@@ -275,7 +275,7 @@ Object.assign(ENEMIES, {
     weakness: 'She COOLS your apple (Frost Breath: −4 Heat) and melts under it: Heat ×2. Water only feeds her ice ×0.5.',
     resist: [{ tag: 'hot', mul: 2, text: 'Heat melts her ×2' }, { tag: 'wet', mul: 0.5, text: 'Water freezes onto her ×0.5' }],
     barks: { start: ['Your apple is so... warm. Let me fix that.', '*frost creeps across the grass*', 'Shh. Winter is listening.'], hurt: ['*a crack of ice*', 'Ah! Too warm!'], die: ['*she melts into a cold mist*', 'Spring... again...'], special: ['*exhales a white wind*', 'Be still.'] },
-    ai(e) { const t = rot(e, 3); if (t === 0) return { kind: 'debuff', id: 'frost', icon: 'eye', label: 'Frost Breath', dmg: 5, cool: 4, custom: true }; if (t === 1) return A(11, 1, { label: 'Ice Lance' }); return A(3, 2, { id: 'mirror', label: 'Ice Mirror', block: 12 }); }, // the mirror sheds shards as it forms
+    ai(e) { const t = rot(e, 3); if (t === 0) return { kind: 'debuff', id: 'frost', icon: 'eye', label: 'Frost Breath', dmg: 5, cool: 4, custom: true }; if (t === 1) return A(11, 1, { label: 'Ice Lance', deck: { debuff: { kind: 'matter', turns: 1 } } }); return A(3, 2, { id: 'mirror', label: 'Ice Mirror', block: 12 }); }, // the mirror sheds shards as it forms
     async act(B, e, it) { await B.blow(e, B.attackValue(e, it.dmg), 0, it); if (!B.over && B.heatOn() && B.heat > 0) await B.addHeat(-(it.cool || 4), 'frost'); },
   },
   siren: {
@@ -293,14 +293,14 @@ Object.assign(ENEMIES, {
     barks: { start: ['*yips and vanishes, then reappears*', '*a grin with too many teeth*', '*it is already behind you*'], hurt: ['*YELP*', '*a surprised bark*'], die: ['*fate finally catches up*', '*it curls up like a sleeping cat*'], special: ['*it laughs, a fox laugh*', '*blink*'] },
     uncatchable: true,
     lines(e, mv, B) { const a = mv.attack; if (a.fall || a.spread || B?.field?.some((f) => f.type === 'well')) return []; return a.perHit > 0 ? [{ text: 'Uncatchable: it slips a thrown strike (fall, wave or well!)', mul: 0, kind: 'anti' }] : []; },
-    ai(e) { const t = rot(e, 3); if (t === 0) return A(4, 2, { label: 'Nip & Dash' }); if (t === 1) return A(7, 1, { label: 'Trickster Bite', status: { vulnerable: 1 } }); return A(3, 3, { label: 'Run Rings' }); },
+    ai(e) { const t = rot(e, 3); if (t === 0) return A(4, 2, { label: 'Nip & Dash' }); if (t === 1) return A(7, 1, { label: 'Trickster Bite', status: { vulnerable: 1 } }); return A(3, 3, { label: 'Run Rings', deck: { add: 'doubt', n: 1, to: 'hand' } }); },
   },
   empusa: {
     name: 'Empusa', title: 'Bronze-Legged Night Hunger', hp: [32, 34], model: 'empusa', scale: 1, drain: true,
     weakness: 'LIFEDRINKER: she heals every point that gets past your Block. Block it all and she starves. Light (Lens) dazzles her ×1.5.',
     resist: [{ tag: 'light', mul: 1.5, text: 'Light makes her shrink ×1.5' }],
     barks: { start: ['What a healthy young man. Lovely colour.', '*her bronze leg rings on the stones*', 'I only want a little sip.'], hurt: ['*shrieks like a kettle*', 'Rude!'], die: ['*she flees into the dark, shrieking*', 'Not... the light...'], special: ['*clang, clang, clang*', 'Hold STILL.'] },
-    ai(e) { const t = rot(e, 3); if (t === 0) return A(5, 2, { label: 'Draining Kiss' }); if (t === 1) return A(10, 1, { label: 'Bronze Kick' }); return { kind: 'buff', id: 'snort', icon: 'up', label: 'Thirst', str: 2 }; },
+    ai(e) { const t = rot(e, 3); if (t === 0) return A(5, 2, { label: 'Draining Kiss' }); if (t === 1) return A(10, 1, { label: 'Bronze Kick' }); return { kind: 'buff', id: 'snort', icon: 'up', label: 'Thirst', deck: { add: 'rot', n: 1, to: 'draw' }, str: 2 }; },
   },
   automaton: {
     name: 'Pendulum Sentinel', title: 'Clockwork of Hephaestus', hp: [104, 110], model: 'automaton', scale: 1.25, elite: true,
@@ -308,7 +308,7 @@ Object.assign(ENEMIES, {
     resist: [{ tag: 'heavy', mul: 1.25, text: 'Mass jams the gears ×1.25' }, { tag: 'electric', mul: 1.5, text: 'Bronze conducts ×1.5' }],
     stall: '*the pendulum grinds to a halt*',
     barks: { start: ['TICK. TOCK. TICK. TOCK.', '*gears whirr, the blade begins to swing*', 'INTRUDER. SCHEDULED FOR REMOVAL.'], hurt: ['*CLUNK*', '*a spring pings loose*'], die: ['*the pendulum swings... slower... stops*', 'TICK... ...'], special: ['*the blade swings wider*', 'TOCK.'] },
-    ai(e) { const t = rot(e, 4); if (t === 3) return { kind: 'block', id: 'wind', icon: 'shield', label: 'Wind the Spring', block: 16, str: 2 }; const amp = t + 1; return A(6, amp, { label: `Pendulum Swing ${amp}/3` }); },
+    ai(e) { const t = rot(e, 4); if (t === 3) return { kind: 'block', id: 'wind', icon: 'shield', label: 'Wind the Spring', deck: { discards: 1, lock: 1 }, block: 16, str: 2 }; const amp = t + 1; return A(6, amp, { label: `Pendulum Swing ${amp}/3` }); },
   },
   magnet_golem: {
     name: 'Lodestone Golem', title: 'Magnes, the Pulling Hill', hp: [128, 134], model: 'magnet_golem', scale: 1.3, elite: true,
@@ -316,14 +316,14 @@ Object.assign(ENEMIES, {
     resist: [{ tag: 'electric', mul: 1.5, text: 'Spark short-circuits its field ×1.5' }],
     lines(e, mv) { const S = e.turn % 2 === 1; const heavy = mv.tags?.has('rock') || mv.tags?.has('heavy'); if (!heavy) return []; return S ? [{ text: 'Polarity S: it ATTRACTS stone and mass ×2', mul: 2, kind: 'foe' }] : [{ text: 'Polarity N: it REPELS stone and mass ×0.5', mul: 0.5, kind: 'anti' }]; },
     barks: { start: ['*iron filings stand up on the ground*', 'PULL. PUSH. PULL.', '*the buckles on your coat tug toward it*'], hurt: ['*grinding rock*', '*sparks crackle across it*'], die: ['*it falls apart into a heap of lodestones*', '*the filings lie down*'], special: ['*polarity flips*', '*hum*'] },
-    ai(e) { return e.turn % 2 === 0 ? A(10, 2, { label: 'Lodestone Fists (N)' }) : { kind: 'block', id: 'attract', icon: 'shield', label: 'Draw Iron (S)', block: 18, str: 1 }; },
+    ai(e) { return e.turn % 2 === 0 ? A(10, 2, { label: 'Lodestone Fists (N)' }) : { kind: 'block', id: 'attract', icon: 'shield', label: 'Draw Iron (S)', deck: { lock: 1 }, block: 18, str: 1 }; },
   },
   bronze_bull: {
     name: 'Khalkotauros', title: 'Fire-Breathing Bull of Colchis', hp: [102, 108], model: 'bronze_bull', scale: 1.2, elite: true,
     weakness: 'A bronze furnace: immune to Heat. WATER quenches it: Weak 2 and −2 Strength. Its charge crashes into a Boulder (Stunned, takes 15).',
     resist: [{ tag: 'hot', mul: 0, text: 'A bronze furnace: immune to Heat' }, { tag: 'wet', mul: 1.5, text: 'Water hisses on hot bronze ×1.5' }, { tag: 'electric', mul: 1.5, text: 'Bronze conducts ×1.5' }],
     barks: { start: ['*a furnace roar from its throat*', '*bronze hooves ring like bells*', '*smoke curls from its nostrils*'], hurt: ['*CLANG*', '*a gout of steam*'], die: ['*the furnace dies with a hiss*', '*it topples like a statue*'], special: ['*it stokes itself*', '*the bronze glows*'] },
-    ai(e) { const t = rot(e, 4); if (t === 0) return A(5, 1, { id: 'stoke', label: 'Stoke the Furnace', str: 3 }); if (t === 1) return { kind: 'debuff', id: 'breath', icon: 'ember', label: 'Fire Breath', dmg: 6, hits: 2, status: { burn: 3 } }; if (t === 2) return A(20, 1, { id: 'charge', label: 'BRONZE CHARGE!', charge: true }); return { kind: 'block', id: 'plates', icon: 'shield', label: 'Heat the Plates', block: 14 }; },
+    ai(e) { const t = rot(e, 4); if (t === 0) return A(5, 1, { id: 'stoke', label: 'Stoke the Furnace', deck: { add: 'rot', n: 1, to: 'hand' }, str: 3 }); if (t === 1) return { kind: 'debuff', id: 'breath', icon: 'ember', label: 'Fire Breath', dmg: 6, hits: 2, status: { burn: 3 } }; if (t === 2) return A(20, 1, { id: 'charge', label: 'BRONZE CHARGE!', charge: true }); return { kind: 'block', id: 'plates', icon: 'shield', label: 'Heat the Plates', block: 14 }; },
     async struck(B, e, mv) { if (mv.tags?.has('wet') && !e.quenched) { e.quenched = true; B.addSt(e, 'weak', 2); B.addSt(e, 'strength', -2); await B.fx.bark?.(e, '*HSSSS: the furnace gutters*'); B.learn(e, 'quench'); } },
   },
   ladon: {

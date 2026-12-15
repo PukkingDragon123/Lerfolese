@@ -192,7 +192,7 @@ export class PrologueScene extends UIScreen {
     await this.w(new Promise((r) => (this.onMerged = r))); this.cap?.remove();
     const a1 = computeMove(flatten(['apple', 'force'].map((id) => ({ id, type: 'basic', up: 0 })))).attack;
     this.conSet('force'); k.setExpr('surprised', 1.5);
-    await this.say('teacher', `${a1.m} kg × ${a1.v} m/s = ${a1.m * a1.v}. Mass times velocity.`, m);
+    await this.say('teacher', `${a1.chips} chips × ${a1.mult} mult = ${a1.perHit}. Speed is chips, mass is mult.`, m);
     this.mergeStep = 'rotation'; this.cap = fcaption('Drag SPIN onto them', { x: 0, y: -this.H + 10.7, style: 'gold' });
     this.say('teacher', 'Now Spin on top. Watch.', m, { wait: false, show: false });
     await this.w(new Promise((r) => (this.onMerged = r))); this.cap?.remove(); this.mergeStep = null;

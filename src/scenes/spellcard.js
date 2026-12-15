@@ -50,8 +50,8 @@ export function spellFace(info) {
 export function spellInfo(pv, o, B) {
   const mv = pv.mv, a = mv.attack, e = pv.est; const names = []; const seen = new Map(); for (const c of o.comps) seen.set(c.id, (seen.get(c.id) || 0) + 1);
   for (const [id, n] of seen) names.push((n > 1 ? n + '× ' : '') + (BASICS[id]?.name || id));
-  const mul = e ? e.mul : a.compMul || 1; const hits = e ? e.hits : a.hits || 1;
-  const eq = a.fizzle ? 'it fizzles: 0' : `${a.m}kg × ${a.v}m/s${hits > 1 ? ` × ${hits}` : ''}${Math.abs(mul - 1) > 0.01 ? ` × ${fmtMul(mul)}` : ''}${e?.zap ? ` + ${e.zap}` : ''} = ${e ? e.total : a.total}`;
+  const hits = e ? e.hits : a.hits || 1; const chipsN = e ? e.chips : a.chips, multN = e ? e.mult : a.mult; void fmtMul;
+  const eq = a.fizzle || e?.fizzle ? 'it fizzles: 0' : `${chipsN} chips × ${multN} mult${hits > 1 ? ` × ${hits}` : ''}${e?.zap ? ` + ${e.zap}` : ''} = ${e ? e.total : a.total}`; // chips × mult (scoring.js)
   const chips = []; if (a.spread) chips.push(['ALL', '#d6a8ff']); if (a.burn) chips.push([`BURN ${a.burn}`, '#ffb070']); if (a.charge) chips.push([`ZAP ${a.charge}`, '#fff3b0']); if (a.wet) chips.push([`WET ${a.wet}`, '#9fd6ff']);
   if (a.weak || a.chill || a.weakOnHit) chips.push([`WEAK ${a.weak || a.chill || a.weakOnHit}`, '#bfe8a6']); if (a.venom) chips.push([`VENOM ${a.venom}`, '#bfe08a']); if (a.fall) chips.push(['FALLS', '#cdb6ff']); if (a.pierce) chips.push(['PIERCE', '#e8dcc8']);
   if (a.heat) chips.push([`HEAT ${a.heat}`, '#ff9a5a']);

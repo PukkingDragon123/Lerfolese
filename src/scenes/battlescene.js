@@ -35,6 +35,7 @@ import { POWERS, BASICS, KEYWORDS } from '../game/data/cards.js';
 import { HeldLayer, heldFx, loreLines, mathLines } from './manifest.js';
 import { cardRules } from '../gfx/cardart.js';
 import { ITEMS } from '../game/data/items.js';
+import { CHARMS } from '../game/data/charms.js';
 import { foeNature } from '../game/data/synergy.js';
 import { IntentLayer } from './intents.js';
 import { battleIntro } from './cinematic.js';
@@ -74,7 +75,7 @@ export class BattleScene {
     for (const e of this.battle.enemies) { const j = this.game.journal; (j.enemies[e.id] ||= { seen: 0, killed: 0, learned: {} }).seen++; }
     this.game.saveJournal();
     await this.intro();
-    await this.battle.start(); this.tut?.start();
+    await this.battle.start(); this.tut?.start(); this.charmRoll();
     return new Promise((res) => (this.resolve = res));
   }
 
@@ -304,7 +305,7 @@ export class BattleScene {
         if (S.done) return; const s = S.hand.pick(S.rayUI(S.cardMeshes())); if (s && s.slot.cards.length > 1 && S.battle.phase === 'player' && !S.busy) { S.battle.split(s.uid); S.syncHand(); audio.play('paper_rustle'); return true; }
         if (s) { if (S.hand.hover !== s) { S.hand.hover = s; S.hand.layout(); } S.showCardTip(s); return true; } // touch: hold a card to peek (it rises, its keyword scraps drop in); a TAP holds it up (inspect)
         const h = S.held?.pick(); if (h) { S._heldTip = null; S.showHeldTip(h); return true; } },
-      key(e) { if (S.done) return; if (e.code === 'Space' || e.code === 'Enter') S.endTurn(); },
+      key(e) { if (S.done) return; if (e.code === 'Space' || e.code === 'Enter') S.endTurn(); const m = /^Digit([1-6])$/.exec(e.code); if (m) S.useCharm(+m[1] - 1); }, // 1-6: use the ACTIVE charm in that slot
     };
   }
   flickTarget(e) {
@@ -316,6 +317,7 @@ export class BattleScene {
     const d = this.hand.drag; let tgt = null;
     const other = this.hand.pick(this.rayUI(this.cardMeshes()));
     if (other && other !== d.slot) tgt = null; // (cards merge on the placed object now, not in the hand)
+    else if (this.rayUI([this.discardPile.group]).length) tgt = { type: 'bin' }; // the FREE DISCARD: drop a card on the used pile
     else { const w = this.rayWorld(); if (w) tgt = w; }
     const changed = JSON.stringify(tgt && { ...tgt, slot: tgt.slot?.uid }) !== JSON.stringify(this.dropTarget && { ...this.dropTarget, slot: this.dropTarget.slot?.uid });
     this.dropTarget = tgt; this.hand.dropTarget = tgt?.type === 'combine' ? tgt : null;
@@ -332,17 +334,18 @@ export class BattleScene {
     const B = this.battle; const s = slotV.slot;
     if (!tgt) { const mv = B.moveOf(s); if (!mv) return null; return [[[mv.name, '#3a2410']], [[!B.manifestBlock(s) ? 'Drop it on the field to PLACE it, or on Newton' : B.held.length ? 'Drop it on an object to MERGE it, or on Newton' : 'Place Matter first, or drop it on Newton', '#8a6a44']]]; }
     tgt = this.resolveDrop(slotV, tgt); if (tgt?.type === 'none') return [[[tgt.text, '#8f2a2e']]];
-    if (tgt.type === 'combine') { const tmp = { uid: 'x', cards: [...tgt.slot.slot.cards, ...s.cards] }; if (tmp.cards.some((c) => c.type === 'power')) return [[['Laws do not combine', '#8f2a2e']]]; const mv = B.moveOf(tmp); const a = mv.attack; return [[['COMBINE → ', '#8f2a2e'], [mv.name, '#3a2410']], [[a.perHit ? `${a.m}kg × ${a.v}m/s = ${a.perHit}${a.hits > 1 ? ' ×' + a.hits : ''}` : describeSelf(mv.self).slice(0, 2).join(', '), '#2a160c']]]; }
+    if (tgt.type === 'combine') { const tmp = { uid: 'x', cards: [...tgt.slot.slot.cards, ...s.cards] }; if (tmp.cards.some((c) => c.type === 'power')) return [[['Laws do not combine', '#8f2a2e']]]; const mv = B.moveOf(tmp); const a = mv.attack; return [[['COMBINE → ', '#8f2a2e'], [mv.name, '#3a2410']], [[a.perHit ? `${a.chips} chips × ${a.mult} mult = ${a.perHit}${a.hits > 1 ? ' ×' + a.hits : ''}` : describeSelf(mv.self).slice(0, 2).join(', '), '#2a160c']]]; }
     const pv = B.preview(s.uid, tgt); if (pv.ok) this._heatPv = pv.heat || null;
     if (pv.kind === 'power') return [[[pv.text, pv.ok ? '#2a160c' : '#8f2a2e']]];
+    if (pv.kind === 'discard' || pv.kind === 'status') return [[[pv.kind === 'discard' ? 'DISCARD ' : 'STATUS ', '#8f2a2e'], [pv.text, pv.ok ? '#2a160c' : '#8f2a2e']]];
     if (!pv.ok) return [[[pv.text || 'No effect', '#8f2a2e']]];
     const mv = pv.move;
     if (pv.kind === 'attack') { const e = B.enemies.find((x) => x.uid === tgt.uid); const est = pv.est; const ex = describeAttack(mv.attack).slice(mv.attack.perHit > 0 ? 1 : 0, 3).join(' · '); return [[['ATTACK ', '#8f2a2e'], [e.def.name, '#3a2410'], [`  ${est.total}${mv.attack.spread ? ' each' : ''}`, '#c8443a']], [[mv.name + (ex ? ' · ' + ex : ''), '#2a160c']]]; }
     if (pv.kind === 'self') return [[[mv.comps.some((c) => /apple/.test(c.id)) ? 'EAT ' : 'ON NEWTON ', '#2d6e6a'], [mv.name, '#3a2410']], [[describeSelf(mv.self).join(' · '), '#2a160c']]];
     if (pv.kind === 'field') return [[['FIELD ', '#5f8a3a'], [mv.field.name, '#3a2410']], [[fieldDesc(mv.field), '#2a160c']], ...(B.manifestBlock(s) ? [] : [[['Higher up, in the air: MANIFEST it instead', '#8a6a44']]])];
-    if (pv.kind === 'manifest') { const a = mv.attack; const foe = tgt.aim && B.enemies.find((e) => e.uid === tgt.aim); return [[['PLACE ', '#4e2e7e'], [mv.name, '#3a2410'], [foe ? `  aimed at ${foe.def.name}` : '', '#8a1a1c']], [['Its 3D model appears on the field. Merge Laws into it.', '#2a160c']], [[a.launched ? `${a.m} kg × ${a.v} m/s, launched at End Turn` : 'Needs Force or Motion to fly at End Turn', '#5a3622']]]; }
+    if (pv.kind === 'manifest') { const a = mv.attack; const foe = tgt.aim && B.enemies.find((e) => e.uid === tgt.aim); return [[['PLACE ', '#4e2e7e'], [mv.name, '#3a2410'], [foe ? `  aimed at ${foe.def.name}` : '', '#8a1a1c']], [['Its 3D model appears on the field. Merge Laws into it.', '#2a160c']], [[a.launched ? `${a.hand ? (a.handAt?.name || a.hand) + ': ' : ''}${a.chips} chips × ${a.mult} mult, launched at End Turn` : 'Needs Force or Motion to fly at End Turn', '#5a3622']]]; }
     if (pv.kind === 'manipulate') { const t = pv.target; return [[['MERGE → ', '#4e2e7e'], [mv.name, '#3a2410'], [t ? `  → ${t.def.name}` : '', '#8a1a1c']], ...mathLines(pv.est?.lines || mv.attack.lines, 13, 7)]; }
-    if (pv.kind === 'manipulate-old') { const a = mv.attack; const t = pv.target; return [[['MERGE → ', '#4e2e7e'], [mv.name, '#3a2410']], [[a.perHit ? `${a.m}kg × ${a.v}m/s${a.hits > 1 ? ' ×' + a.hits : ''}` : describeAttack(a)[0] || '', '#2a160c'], [t && pv.est ? `  → ${t.def.name} ${pv.est.total}` : '', '#c8443a']], [[describeAttack(a).slice(a.perHit ? 1 : 0, 3).join(' · ') || 'Winds it up: +1 m/s', '#5a3622']]]; }
+    if (pv.kind === 'manipulate-old') { const a = mv.attack; const t = pv.target; return [[['MERGE → ', '#4e2e7e'], [mv.name, '#3a2410']], [[a.perHit ? `${a.chips} chips × ${a.mult} mult${a.hits > 1 ? ' ×' + a.hits : ''}` : describeAttack(a)[0] || '', '#2a160c'], [t && pv.est ? `  → ${t.def.name} ${pv.est.total}` : '', '#c8443a']], [[describeAttack(a).slice(a.perHit ? 1 : 0, 3).join(' · ') || 'Winds it up: +1 m/s', '#5a3622']]]; }
     if (pv.kind === 'object') return [[['USE ON OBJECT', '#6b4c9a']], [[pv.text, '#2a160c']]];
     return null;
   }
@@ -381,15 +384,22 @@ export class BattleScene {
     if (h?.uid === this._heldTip) return; this._heldTip = h?.uid || null; if (!h) { this.tooltip.hide(); return; }
     const o = this.battle.held.find((x) => x.uid === h.uid); if (!o) return; const pv = this.battle.heldPreview(o); const a = pv.mv.attack; const v = this.held.views.get(o.uid); const p = this.engine.worldToUI(v.g.position);
     if (pv.est || a.fizzle) { this.tooltip.show([[[pv.mv.name, '#3a2410'], [pv.target ? `  → ${pv.target.def.name}` : '', '#8a1a1c']], ...mathLines(pv.est?.lines || a.lines, 14), [['Drop Laws on it. Click it for its card. Drag it onto a foe to aim.', '#8a6a44']]], clamp(p.x + 6, -this.ui.W + 4, this.ui.W - 4.5), p.y + 3.2, 10, { maxW: 14 }); return; }
-    this.tooltip.show([[[pv.mv.name, '#3a2410']], [[a.perHit ? `${a.m}kg × ${a.v}m/s${a.hits > 1 ? ' ×' + a.hits : ''}` : describeAttack(a)[0] || '', '#2a160c'], [pv.target && pv.est ? `  → ${pv.target.def.name} ${pv.est.total}` : '', '#c8443a']], [['Drop Laws on it to change it. Drag it onto a foe to aim.', '#5a3622']], [['The bell releases it.', '#8a6a44']]], clamp(p.x + 4.5, -this.ui.W + 4, this.ui.W - 4.5), p.y + 2.5, 10);
+    this.tooltip.show([[[pv.mv.name, '#3a2410']], [[a.perHit ? `${a.chips} chips × ${a.mult} mult${a.hits > 1 ? ' ×' + a.hits : ''}` : describeAttack(a)[0] || '', '#2a160c'], [pv.target && pv.est ? `  → ${pv.target.def.name} ${pv.est.total}` : '', '#c8443a']], [['Drop Laws on it to change it. Drag it onto a foe to aim.', '#5a3622']], [['The bell releases it.', '#8a6a44']]], clamp(p.x + 4.5, -this.ui.W + 4, this.ui.W - 4.5), p.y + 2.5, 10);
   }
   toast(text) { hud.toast(text); }
+  // CHARMS (scoring.js hooks): fallback presentation until the charm rail exists: keys 1-6 use an active charm
+  async useCharm(i) {
+    const B = this.battle; if (this.busy || B.over || B.phase !== 'player') return; const ch = B.charmList()[i]; if (!ch) return;
+    const ok = await B.useCharm(i); if (!ok) { audio.play('ui_error'); this.toast(`${CHARMS[ch.id]?.name || 'Charm'}: ${CHARMS[ch.id]?.active ? 'not now' : 'not an active charm'}`); return; }
+    this.syncHand(); for (const x of B.enemies) this.refreshEnemy(x); this.afterAction();
+  }
+  charmRoll() { const L = this.battle.charmList?.() || []; if (L.length) this.toast(`Charms: ${L.map((c, i) => `${i + 1} ${CHARMS[c.id]?.name || c.id}${CHARMS[c.id]?.active ? ' (active)' : ''}`).join(' · ')}`); }
 
   syncHand(from) { const W = this.ui.W, H = this.ui.H; this.hand.sync(this.battle.hand, this.battle, from || { x: -W + 2.2, y: -H + 2.4 }); }
 
   async playSlot(slotV, tgt) {
     this.busy = true; const uids = slotV.slot.cards.map((c) => c.uid);
-    try { const pv = this.battle.preview(slotV.uid, tgt); if (pv?.ok && pv.kind !== 'manifest') { // the card burns into gold and streams to its target (a placed one flies into its object instead)
+    try { const pv = this.battle.preview(slotV.uid, tgt); if (pv?.ok && pv.kind !== 'manifest' && pv.kind !== 'discard') { // the card burns into gold and streams to its target (a placed one flies into its object instead)
       const w = tgt.type === 'enemy' ? this.enemyViews.get(tgt.uid)?.hit.position : tgt.type === 'self' ? this.profHit.position : tgt.pos ? new THREE.Vector3(tgt.pos.x, tgt.pos.y, tgt.pos.z) : null; this.hand.markPlayed(uids, w ? this.engine.worldToUI(w) : null); } } catch (e) { console.warn('card play fx', e); }
     const ok = await this.battle.play(slotV.uid, tgt);
     if (!ok) { audio.play('ui_error'); this.hand.unplay(uids); this.busy = false; this.syncHand(); return; }
@@ -493,6 +503,13 @@ export class BattleScene {
       },
       // Recycle / Scratchpad: pick cards in the hand (battlecine.js chooser)
       async chooseCards(pool, o) { S.choosing = true; S.tooltip.hide(); try { return await chooseCards(S, pool, o); } finally { S.choosing = false; } },
+      // SCORING (scoring.js): the resolved chips × mult of a strike; the full step list is res.steps (charm rail: later)
+      score(res) { if (res?.total > 0 && res.hand) S._lastScore = res; },
+      charmFired(slot, ch, what) { if (what) S.toast(`${CHARMS[ch.id]?.name || 'Charm'}: ${what}`); },
+      charmUsed(slot, ch) { audio.play('magic_shimmer'); S.toast(`${CHARMS[ch.id]?.name || 'Charm'}!`); },
+      // ENEMIES AFFECT YOUR DECK: status cards, curses, debuffs, locks
+      deckEffect(ev) { if (ev?.text) { S.toast(ev.text); audio.play(ev.curse ? 'monster_growl' : 'paper_rustle', { vol: 0.5 }); } S.syncHand(); },
+      bossRule(rule, foe) { if (rule) { S.toast(`${rule.name}: ${rule.text}`); audio.play('magic_shimmer', { vol: 0.6 }); } void foe; },
       async discarded(slot, why) { const to = S.discardPile.group.position; S.hand.removeViews(slot.cards.map((c) => c.uid), { x: to.x, y: to.y, s: 0.35 }); audio.play(why === 'nibble' ? 'paper_crumple' : 'card_slide', { vol: 0.7 }); await tweens.wait(0.12); },
       async paperPlane(t) { const from = S.prof.handWorld(1, new THREE.Vector3()); await S.throwProjectile({ art: { core: 'paper', fast: true }, attack: {} }, { uid: t.uid }); void from; audio.play('whoosh_soft'); },
       async nibbled(slots) { S.bark(S.battle.enemies.find((x) => x.def.minion && x.alive) || 'player', 'nibble nibble', 1.2); audio.play('paper_crumple'); await tweens.wait(0.2); },

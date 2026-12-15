@@ -6,6 +6,8 @@ import { ENCOUNTERS, ENEMIES } from './data/enemies.js';
 import { LOOT, EXTRA_LOOT } from './data/items.js';
 import { computeMove, baseOf } from './combos.js';
 import { save, recordStudyUse } from '../core/save.js';
+import { CHARMS, CHARM_SLOTS, CHARMS_BY_RARITY, sellValue } from './data/charms.js';
+import { HANDS } from './scoring.js';
 import { cardWeight } from './studies.js';
 
 // content unlocked by the wizard frog (save.meta, from the star gallery). Anything not flagged `unlock` is base content.
@@ -51,7 +53,7 @@ export const STARTS = {
   // the tiny starter deck, so starts give curios rather than cards)
   apple: { name: 'The Apple', blurb: "The classic start, with Prometheus' Ember: your apple starts every battle warm.", items: ['ember'] },
   pendulum: { name: 'The Pendulum', blurb: "Foucault's Pendulum: every 3rd turn your best Move swings again.", items: ['pendulum'] },
-  prism: { name: 'The Prism', blurb: "Newton's Prism and a Spark.", items: ['prism'], add: ['spark'] },
+  prism: { name: 'The Prism', blurb: "Newton's Prism (a charm) and a Spark.", charms: ['prism'], add: ['spark'] },
   comet: { name: 'The Comet', blurb: 'Winged Talaria. 16 less max health.', items: ['talaria'], maxHp: -16 },
   owl: { name: 'The Owl', blurb: 'Owl of Athena: a sharper first turn, and Lens and Notebook draw more.', items: ['owl'] },
 };
@@ -60,6 +62,7 @@ export function applyStart(run, id) {
   if (S.swap) run.deck = run.deck.map((c) => (S.swap[c.id] ? mkCard(S.swap[c.id]) : c));
   for (const c of S.add || []) run.deck.push(mkCard(c));
   for (const it of S.items || []) if (ITEMS[it] && !run.items.includes(it)) run.items.push(it);
+  for (const ch of S.charms || []) addCharm(run, ch);
   if (S.maxHp) { run.player.maxHp += S.maxHp; run.player.hp = run.player.maxHp; }
   if (S.gold) run.gold += S.gold;
   return run;
@@ -70,7 +73,7 @@ export function newRun(seed = (Math.random() * 2 ** 31) | 0, { start = null } = 
   const rng = new RNG(seed);
   const run = {
     seed, area: 'wilderness', act: 1, floor: -1, pos: null, player: { hp: 56, maxHp: 56 }, gold: 99,
-    deck: STARTER_DECK.map((id) => mkCard(id)), items: ['spirit_cross'], stats: { kills: 0, moves: 0, bestHit: 0, floors: 0, elites: 0, combos: 0 },
+    deck: STARTER_DECK.map((id) => mkCard(id)), items: ['spirit_cross'], charms: [], hands: {}, stats: { kills: 0, moves: 0, bestHit: 0, floors: 0, elites: 0, combos: 0 },
     flags: {}, foughtElites: [], seenEvents: [], loop: save.journal.loops + 1,
   };
   applyStart(run, start); // MENU AGENT EDIT: the constellation start
@@ -86,7 +89,7 @@ export function attachRun(run) {
   run.onDiscover = (mv) => {
     try { recordStudyUse(mv); } catch (e) { console.warn('[studies]', e); } // research progress (forecast clones null onDiscover, so previews never count)
     const j = save.journal; const e = j.combos[mv.key];
-    const math = (mv.attack.lines || []).map((l) => (l.kind === 'base' ? l.text : l.kind === 'total' ? l.text : `×${+(l.mul ?? 1).toFixed(3)} ${l.text}`)).slice(0, 5);
+    const math = (mv.attack.lines || []).map((l) => (l.mul != null ? `×${+(l.mul ?? 1).toFixed(3)} ${l.text}` : l.text)).slice(0, 6); // chips × mult steps (scoring.js)
     if (!e) { j.combos[mv.key] = { name: mv.name, count: 1, loop: run.loop, special: !!mv.special, law: !!mv.special?.law, note: mv.special?.note || '', best: mv.attack.total, math }; run.stats.combos++; }
     else { e.count++; e.best = Math.max(e.best || 0, mv.attack.total); e.math = math; if (mv.special?.law) e.law = true; }
     j.bestHit = Math.max(j.bestHit || 0, mv.attack.total);
@@ -105,7 +108,43 @@ export function attachRun(run) {
 }
 
 export function serializeRun(run) { const { rng, journal, onDiscover, onLearn, onRecord, ...rest } = run; return { ...rest, rngSeed: rng.seed, rngCalls: rng.calls }; }
-export function restoreRun(data) { const run = { ...data }; run.rng = RNG.restore(data.rngSeed, data.rngCalls); return attachRun(run); }
+export function restoreRun(data) { const run = { ...data }; run.rng = RNG.restore(data.rngSeed, data.rngCalls); run.charms ||= []; run.hands ||= {}; syncCharms(run); return attachRun(run); }
+
+// ---------------------------------------------------------------- CHARMS and HANDS (run state; the UI calls these)
+// run.charms: [{ uid, id, n }] in SLOT ORDER (they fire left to right: order matters). run.hands: { handId: level }.
+/** charm slots: 5, or 6 with Daedalus' Charm Case */
+export const charmSlots = (run) => CHARM_SLOTS + (run?.items?.includes('charm_case') ? 1 : 0);
+export const hasCharmId = (run, id) => (run?.charms || []).some((c) => c.id === id);
+/** add a charm in the rightmost slot; false when there is no room (or no such charm) */
+export function addCharm(run, id) { if (!CHARMS[id]) return false; run.charms ||= []; if (run.charms.length >= charmSlots(run)) return false; run.charms.push({ uid: uid('ch'), id, n: 0 }); return true; }
+/** sell the charm in slot i for half its price: the gold gained */
+export function sellCharm(run, i) { const c = (run.charms || [])[i]; if (!c) return 0; const g = sellValue(c.id); run.charms.splice(i, 1); run.gold = (run.gold || 0) + g; return g; }
+/** move a charm from one slot to another (the others shift) */
+export function moveCharm(run, from, to) { const L = run.charms || []; if (from < 0 || from >= L.length) return false; const [c] = L.splice(from, 1); L.splice(Math.max(0, Math.min(L.length, to)), 0, c); return true; }
+/** level up a hand (a star chart, a Law, a boss): the new level */
+export function levelHand(run, id, n = 1) { if (!HANDS[id]) return 0; run.hands ||= {}; run.hands[id] = Math.max(1, (run.hands[id] || 1) + n); return run.hands[id]; }
+/** the hand this run has struck with most (a boss's star chart levels it) */
+export function favouriteHand(run) { const u = run.stats?.hands || {}; return Object.keys(u).sort((a, b) => u[b] - u[a])[0] || 'pair'; }
+/** pocket a curio or a charm. Charms take a slot (no room: they are sold at once for half). -> 'charm' | 'item' | 'sold' | false */
+export function acquire(run, id) {
+  if (CHARMS[id]) { if (hasCharmId(run, id)) return false; if (addCharm(run, id)) return 'charm'; run.gold = (run.gold || 0) + sellValue(id); return 'sold'; }
+  if (!ITEMS[id] || run.items.includes(id)) return false; run.items.push(id); return 'item';
+}
+/** old saves and old code paths put the math curios (now charms) in run.items: move them into the charm slots */
+export function syncCharms(run) {
+  run.charms ||= []; const keep = [];
+  for (const id of run.items || []) { if (!CHARMS[id] || ITEMS[id]?.relic) { keep.push(id); continue; } if (!hasCharmId(run, id) && !addCharm(run, id)) run.gold = (run.gold || 0) + sellValue(id); }
+  run.items = keep; return run;
+}
+/** a seeded offer of n different charms the run does not own (rarer with `rare` 0..3) */
+export function charmChoices(run, n = 3, { rare = 0, rng = run.rng } = {}) {
+  const W = { common: Math.max(10, 58 - rare * 14), uncommon: 32, rare: 9 + rare * 7, legendary: 1 + rare * 2 }; const out = []; let guard = 0;
+  while (out.length < n && guard++ < 120) {
+    let x = rng.next() * Object.values(W).reduce((a, b) => a + b, 0); let r = 'common'; for (const k of Object.keys(W)) { x -= W[k]; if (x <= 0) { r = k; break; } }
+    const pool = CHARMS_BY_RARITY[r].filter((id) => !hasCharmId(run, id) && !out.includes(id) && unlocked(id) !== false); if (pool.length) out.push(rng.pick(pool));
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------- map
 const TYPES = ['battle', 'event', 'elite', 'lab', 'shop'];
@@ -199,7 +238,7 @@ export function discoveryChoices(run, n = 3, rare = 0) {
   return out;
 }
 export function itemChoices(run, pool, n = 1) {
-  const avail = ITEM_POOLS[pool].filter((i) => !run.items.includes(i) && unlocked(i));
+  const avail = ITEM_POOLS[pool].filter((i) => !run.items.includes(i) && !hasCharmId(run, i) && unlocked(i));
   return run.rng.shuffle([...avail]).slice(0, n);
 }
 // a won battle pays what the foes carried (gold and their curios) and offers a CARD PICK: take one of three new cards
@@ -211,12 +250,15 @@ export function battleRewards(run, kind, enemies = []) {
     const def = ENEMIES[id] || {}; const L = def.loot || LOOT[id] || LOOT[id?.replace(/_.*$/, '')] || null;
     gold += Math.round((L?.gold ? r.int(L.gold[0], L.gold[1]) : def.guardian ? r.int(60, 80) : def.elite ? r.int(25, 35) : r.int(8, 14)) * gm);
     const chance = def.guardian || def.elite ? 1 : L?.chance ?? 0.4;
-    const drop = [...(L?.items || []), ...(EXTRA_LOOT[id] || [])].filter((x) => ITEMS[x] && !run.items.includes(x) && !loot.includes(x) && unlocked(x));
+    const drop = [...(L?.items || []), ...(EXTRA_LOOT[id] || [])].filter((x) => ITEMS[x] && !run.items.includes(x) && !hasCharmId(run, x) && !loot.includes(x) && unlocked(x));
     if (drop.length && r.chance(chance)) loot.push(r.pick(drop)); else gold += Math.round(r.int(4, 9) * gm);
   }
   if (kind === 'guardian') for (const x of itemChoices(run, 'guardian', 2)) if (!loot.includes(x)) loot.push(x);
   const cards = discoveryChoices(run, 3, kind === 'normal' || kind === 'battle' ? 0 : 1);
-  return { gold, cards, lootCards: [], items: loot, loot: true };
+  // CHARMS: elites offer two (take one or none), bosses two rarer ones; a boss also brightens your favourite hand's star
+  const charms = kind === 'elite' || kind === 'guardian' ? charmChoices(run, 2, { rare: kind === 'guardian' ? 2 : 1 }) : [];
+  const hand = kind === 'guardian' ? favouriteHand(run) : null;
+  return { gold, cards, lootCards: [], items: loot, charms, hand, loot: true };
 }
 
 export function upgradeCard(c) { c.up = 1; }

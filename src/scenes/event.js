@@ -16,7 +16,7 @@ import { createCreature } from '../models/creatures.js';
 import { ITEM_MODELS } from '../models/items3d.js';
 import * as P3 from '../models/props3d.js';
 import { EVENTS } from '../game/data/events.js';
-import { mkCard, mkMove, itemChoices, mutateCard, eventBoss } from '../game/run.js';
+import { mkCard, mkMove, itemChoices, mutateCard, eventBoss, acquire } from '../game/run.js';
 import { ITEMS } from '../game/data/items.js';
 import { BASICS } from '../game/data/cards.js';
 import { DeckView } from './deckview.js';
@@ -109,7 +109,7 @@ export default class EventScene extends UIScreen {
       maxhp: (n) => { P.maxHp = Math.max(10, P.maxHp + n); P.hp = Math.max(1, Math.min(P.maxHp, P.hp + Math.max(0, n))); },
       addCard: (id, up = 0) => { run.deck.push(mkCard(id, up)); audio.play('card_flip'); },
       addMove: (ids, name) => { run.deck.push(mkMove(ids, name)); audio.play('card_flip'); },
-      addItem: (idOrPool) => { const id = ITEMS[idOrPool] ? idOrPool : itemChoices(run, idOrPool, 1)[0]; if (!id || run.items.includes(id)) return false; run.items.push(id); learnItem(id); audio.play('magic_shimmer'); this.gotItem = id; return true; },
+      addItem: (idOrPool) => { const id = ITEMS[idOrPool] ? idOrPool : itemChoices(run, idOrPool, 1)[0]; if (!id || !acquire(run, id)) return false; learnItem(id); /* a charm takes a slot (acquire) */ audio.play('magic_shimmer'); this.gotItem = id; return true; },
       upgrade: (f) => { const c = run.rng.pick(run.deck.filter((c) => !c.up && f(c))); if (!c) return null; c.up = 1; return c.name || BASICS[c.id]?.name || c.id; },
       upgradeAll: (f) => { let n = 0; for (const c of run.deck) if (!c.up && f(c)) { c.up = 1; n++; } return n; },
       mutate: (c) => { const t = c || run.rng.pick(run.deck.filter((x) => x.type === 'basic')); return t ? mutateCard(run, t) : null; },

@@ -16,7 +16,7 @@ export { PIC_WIN };
 export function setForgeRenderer(r) { setIconRenderer(r); } // the shared renderer for the 3D icon snapshots (gfx/icon3d.js)
 export const RES = (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) ? 1.25 : 1.5; // (the spell card's lettering scale)
 export const FACE_U = (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) ? 4 : 5; // canvas px per art cell (120 x 168 cells)
-const KIND_INK = { matter: '#7a2a1e', law: '#2a3a66', energy: '#8a3a12', tool: '#24584a', power: '#4a2a5e', move: '#d8b25a' };
+const KIND_INK = { matter: '#7a2a1e', law: '#2a3a66', energy: '#8a3a12', tool: '#24584a', power: '#4a2a5e', move: '#d8b25a', status: '#3e3a44', curse: '#5a1a36' };
 const GOLDS = ['#5a3a10', '#8a6220', '#c8963a', '#e8c062', '#fff0b0'];
 const AF = (px) => `${Math.round(px)}px Alagard`;
 function txt(g, s, x, y, px, col, o = {}) { g.font = AF(px); g.textAlign = o.align || 'center'; g.textBaseline = 'alphabetic'; if (o.track) g.letterSpacing = o.track + 'px';
@@ -68,11 +68,11 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   if (up) gridDot(g, form === 'paper' ? 110 : form === 'book' ? 100 : 108, form === 'grimoire' ? 14 : 11, '#c8963a', U, '#fff0b0'); // an upgraded card wears a gilt pip
   stampText(g, form, def, kind, U);
   // ---------------- the type line, flanked by inked lozenges on the grid
-  const typeLabel = card.petrified ? 'PETRIFIED' : isPower ? 'POWER · LAW OF NATURE' : isMove ? `SPELL · ${move.n} CARDS` : def.kind === 'matter' ? 'MATTER · PLACE IT' : def.launch ? `${KIND_LABEL[def.kind].toUpperCase()} · LAUNCHER` : `${KIND_LABEL[def.kind].toUpperCase()} · MERGE IT`;
+  const typeLabel = card.petrified ? 'PETRIFIED' : isPower ? 'POWER · LAW OF NATURE' : isMove ? `SPELL · ${move.n} CARDS` : def.kind === 'status' ? 'STATUS · DISCARD IT' : def.kind === 'curse' ? 'CURSE · FOR THE RUN' : def.kind === 'matter' ? 'MATTER · PLACE IT' : def.launch ? `${KIND_LABEL[def.kind].toUpperCase()} · LAUNCHER` : `${KIND_LABEL[def.kind].toUpperCase()} · MERGE IT`;
   { const y = (form === 'paper' ? 92.4 : form === 'spell' ? 93 : 94) * U; const px = fitPx(g, typeLabel, U * 4.8, U * 80); const col = form === 'spell' ? GOLDS[3] : KIND_INK[kind] || ink.key; txt(g, typeLabel, 60 * U, y, px, col, { track: U * 0.3 }); const tw = wOf(g, typeLabel, px) / 2 / U + 5; for (const s of [-1, 1]) gridDot(g, 60 + s * tw, y / U - 1.6, col, U); }
   let lines;
   if (isPower) lines = (up ? def.upText : def.text) || [];
-  else if (isMove) { const a = move.attack; lines = []; if (a.perHit > 0) lines.push(`${a.m}{kg} x ${a.v}{v} = ${a.perHit}${a.hits > 1 ? ' x' + a.hits : ''}`); const extra = describeAttack(a).slice(a.perHit > 0 ? 1 : 0, 2).map((x) => x.replace(/\(.*\)/, '').trim()); lines.push(...extra);
+  else if (isMove) { const a = move.attack; lines = []; if (a.perHit > 0) lines.push(`${a.chips} CHIPS x ${a.mult} MULT${a.hits > 1 ? ' x' + a.hits : ''}`); const extra = describeAttack(a).slice(a.perHit > 0 ? 1 : 0, 2).map((x) => x.replace(/\(.*\)/, '').trim()); lines.push(...extra);
     const sf = move.self; const ss = []; if (sf.block) ss.push(`{blk}${sf.block}`); if (sf.heal) ss.push(`{heal}${sf.heal}`); if (sf.draw) ss.push(`{draw}${sf.draw}`); if (ss.length && lines.length < 3) lines.push('SELF: ' + ss.join(' ')); }
   else lines = cardRules(def, up);
   lines = lines.filter(Boolean).slice(0, 3); const BOX = (form === 'paper' ? 100 : 94) * U; let px = U * 9.4; const lw = (l, p) => ruleW(g, l, p); while (px > U * 7.2 && lines.some((l) => lw(l, px) > BOX)) px -= U * 0.3;
@@ -133,19 +133,19 @@ const ICONS = {
 const IPAL = { k: '#241810', w: '#d2cabc', h: '#f4ecdc', d: '#8a8278', b: '#4e6e94', y: '#d4b456', r: '#a43a32', p: '#e8dcc0', g: '#567e3a', o: '#c27a3a' }; // faded inks
 function drawIcon(g, name, x, y, k) { const I = ICONS[name]; if (!I) return 0; for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) { const c = IPAL[I[j][i]]; if (c) { g.fillStyle = c; g.fillRect(x + i * k, y + j * k, k, k); } } return 10 * k; }
 const tokens = (l) => String(l).split(/(\{[a-z]+\})/).filter(Boolean);
-const KEY = /^(LAUNCH(ES)?|SELF:|EAT:|MERGE:|ZAP|BURN|HIT|BLOCK|DRAW|DISCARD|DISCARDED:|THORNS|WEAK|VENOM|WET|KEPT|ALL|CARRY:|SHOVE:|FALLS:|PLACE:|DOUBLE|HEAT|VENT|QUENCH|GRAB:|x\d.*)$/;
+const KEY = /^(CHIPS|MULT|UNPLAYABLE|CURSE|LAUNCH(ES)?|SELF:|EAT:|MERGE:|ZAP|BURN|HIT|BLOCK|DRAW|DISCARD|DISCARDED:|THORNS|WEAK|VENOM|WET|KEPT|ALL|CARRY:|SHOVE:|FALLS:|PLACE:|DOUBLE|HEAT|VENT|QUENCH|GRAB:|x\d.*)$/;
 const STATK = { blk: 'blk', heal: 'heal', kg: 'kg', v: 'v', BLOCK: 'blk', EAT: 'heal' };
 export function cardRules(def, up) {
   if (def.rules) return (up && def.upRules) || def.rules;
   const S = (k) => (up && def.up?.[k] !== undefined ? def.up[k] : def[k]); const L = [];
-  if (def.kind === 'matter') L.push(`{kg} ${S('m')} kg MATTER`);
-  const md = []; if (S('dm')) md.push(`${S('dm') > 0 ? '+' : ''}${S('dm')}{kg}`); if (S('dv')) md.push(`${S('dv') > 0 ? '+' : ''}${S('dv')}{v}`); if (S('hits')) md.push(`+${S('hits')}{hit}`);
+  if (def.kind === 'matter') L.push(`{kg} ${S('m')} kg: +${S('m')} MULT`);
+  const md = []; if (S('dm')) md.push(`${S('dm') > 0 ? '+' : ''}${S('dm')} MULT`); if (S('dv')) md.push(`${S('dv') > 0 ? '+' : ''}${S('dv') * 2} CHIPS`); if (S('hits')) md.push(`+${S('hits')}{hit}`);
   const fr = S('fric'); if (fr && md.length) md.push(`${fr > 0 ? '+' : ''}${fr}{heat}`); if (md.length) L.push(md.join('  ')); // apple Heat (friction)
   if (fr > 0 && !md.length) L.push(def.kind === 'matter' ? `GRAB: +${fr} {heat} HEAT` : `+${fr} {heat} HEAT`);
   if (def.launch) L.push('{launch} LAUNCHES');
-  if (S('charge')) L.push(`{zap} ZAP ${S('charge')}`); if (S('burn')) L.push(`{burn} BURN ${S('burn')}`); if (S('focus')) L.push(`x${S('focus')} damage`); if (def.prism || def.spread) L.push('Hits ALL foes'); if (S('bounce')) L.push(`Bounces +${S('bounce')}`);
+  if (S('charge')) L.push(`{zap} ZAP ${S('charge')}`); if (S('burn')) L.push(`{burn} BURN ${S('burn')}`); if (S('focus')) L.push(`x${S('focus')} MULT`); if (def.prism || def.spread) L.push('Hits ALL foes'); if (S('bounce')) L.push(`Bounces +${S('bounce')}`);
   if (S('persist')) L.push(`Again +${S('persist')} turn${S('persist') > 1 ? 's' : ''}`); if (S('weakOnHit') || S('chill')) L.push(`Foe WEAK ${S('weakOnHit') || S('chill')}`); if (S('venom')) L.push(`VENOM ${S('venom')}`); if (S('wet')) L.push(`WET ${S('wet')}`); if (S('disarm')) L.push(`Foe -${S('disarm')} STR`);
-  if (def.echo) L.push('Repeats its left card'); if (def.twin) L.push('CLONES the object'); if (def.amplify) L.push('DOUBLE the next card'); if (def.resonance) L.push('+50% per repeat'); if (def.catalyst) L.push('Heat x2 (Water held)'); if (def.keystone) L.push(`+${def.keystone}{kg} per Stone`); if (def.domino) L.push('+20% per kind change'); if (def.lever) L.push('x2 FORCE damage'); if (S('pressure')) L.push(`+${S('pressure')}{kg} per card`); if (S('swing')) L.push(`+${S('swing')}{v} per card`); if (def.pierce) L.push('Ignores Block'); if (def.hard) L.push('Cracks Block');
+  if (def.echo) L.push('Repeats its left card'); if (def.twin) L.push('CLONES the object'); if (def.amplify) L.push('DOUBLE the next card'); if (def.resonance) L.push('+3 MULT per repeat'); if (def.catalyst) L.push('Heat x2 (Water held)'); if (def.keystone) L.push(`+${def.keystone} MULT per Stone`); if (def.domino) L.push('+2 MULT per kind change'); if (def.lever) L.push('+4 MULT with Force'); if (S('pressure')) L.push(`+${S('pressure')} MULT per card`); if (S('swing')) L.push(`+${S('swing') * 2} CHIPS per card`); if (def.pierce) L.push('Ignores Block'); if (def.hard) L.push('Cracks Block');
   const self = []; if (S('heal')) self.push(`{heal}${S('heal')}`); if (S('block')) self.push(`{blk}${S('block')}`); if (S('draw')) self.push(`{draw}${S('draw')}`); if (S('thorns')) self.push(`{thorn}${S('thorns')}`); if (S('charged')) self.push(`{zap}+${S('charged')}`); if (S('kindle')) self.push(`{burn}+${S('kindle')}`); if (S('momentum')) self.push(`+${S('momentum')}{v} next`); if (def.retain) self.push('KEEP hand'); if (def.cleanse) self.push('cleanse');
   if (S('selfHeat')) self.splice(1, 0, `${S('selfHeat') > 0 ? '+' : ''}${S('selfHeat')}{heat}`); // rub / cool the apple on Newton
   const head = L.slice(0, self.length ? 2 : 3); if (self.length) head.push(`${def.kind === 'matter' && S('heal') ? 'EAT:' : 'SELF:'} ${self.slice(0, 2).join(' ')}`); return head;

@@ -2,12 +2,11 @@
 // suffer them, and the artifacts that bend the arithmetic. Everything here is data plus small pure functions, so the
 // battle, the previews, the card view, the journal and tools/sim.mjs all read the same numbers.
 //
-// A Move's damage per hit is  m (kg) × v (m/s)  then multiplied, line by line:
-//   1. merge synergies / anti-synergies (this file, SYNERGIES), named discoveries and hidden Laws (combos.js SPECIALS)
-//   2. artifacts (ARTIFACT_MATH), including odds rolled on the battle's seeded RNG
-//   3. the target: Vulnerable, thick hide, Wet / Burning, and each foe's resistances and weaknesses (FOES)
-//   BONUSES ADD UP: every ×(1+k) bonus line adds its +k, they do not multiply each other (a 'Bonuses add up' note
-//   line corrects the product); penalties (×<1) still multiply. Then the turn's RIFT caps one hit (battle.js hitCap).
+// A Move's damage per hit is CHIPS × MULT (scoring.js): the cards' m/s are chips, their kg mult, the merge's HAND adds
+// its levelled base, then, step by step:
+//   1. merge synergies (+mult, `plus`) / anti-synergies (×mult), named discoveries and hidden Laws (combos.js SPECIALS)
+//   2. the CHARMS, left to right (data/charms.js)
+//   3. the target: Vulnerable, thick hide, Wet / Burning, and each foe's resistances and weaknesses (FOES), as ×mult
 // The breakdown lines are shown on the object's tag, in the card view and in the drop previews.
 import { BASICS } from './cards.js';
 
@@ -43,19 +42,19 @@ export const SYNERGIES = [
   { id: 'drag', name: 'Drag', all: ['friction', 'motion'], anti: true, mul: 0.75, text: 'Friction drags on Motion: ×0.75' },
   { id: 'damp', name: 'Damped', all: ['sound', 'heavy'], anti: true, mul: 0.75, text: 'Sound through dense matter is damped: ×0.75' },
   // ---- synergies: some multiply each other a lot
-  { id: 'steam', name: 'Steam', all: ['hot', 'water'], none: ['ice'], mul: 2, blind: 1, text: 'Heat + Water: scalding steam ×2, blinds every foe' },
-  { id: 'heavyfall', name: 'Heavy fall', all: ['heavy', 'falling'], none: ['antigravity'], mul: 2, text: 'Mass + Gravity: a heavy fall ×2' },
+  { id: 'steam', name: 'Steam', all: ['hot', 'water'], none: ['ice'], mul: 1, plus: 4, blind: 1, text: 'Heat + Water: scalding steam +4 mult, blinds every foe' },
+  { id: 'heavyfall', name: 'Heavy fall', all: ['heavy', 'falling'], none: ['antigravity'], mul: 1, plus: 4, text: 'Mass + Gravity: a heavy fall +4 mult' },
   { id: 'chain', name: 'Chain lightning', all: ['electric', 'wet'], mul: 1, chain: true, text: 'Spark + Water: lightning chains to EVERY Wet foe' },
-  { id: 'fulcrum', name: 'Fulcrum', all: ['lever', 'force'], mul: 2, text: 'Lever + Force: a place to stand ×2' },
-  { id: 'lava', name: 'Lava', all: ['hot', 'rock'], mul: 1.5, burn: 2, text: 'Heat + Stone: molten rock ×1.5, +2 Burn' },
-  { id: 'wreck', name: 'Wrecking swing', all: ['pendulum', 'heavy'], mul: 1.5, text: 'Pendulum + Mass: a wrecking swing ×1.5' },
-  { id: 'ricochet', name: 'Ricochet', all: ['rotation', 'spring'], mul: 1.25, keepBounce: true, text: 'Rotation + Spring: spinning bounces lose nothing ×1.25' },
-  { id: 'lodestar', name: 'Lodestar', all: ['magnet', 'rock'], mul: 1.5, text: 'Magnet + Stone: drawn true ×1.5' },
-  { id: 'tsunami', name: 'Tsunami', all: ['sound', 'wet'], mul: 2, text: 'Sound + Water: a wave you can hear ×2' },
-  { id: 'sparks', name: 'Sparks fly', all: ['friction', 'hot'], mul: 1.25, burn: 3, text: 'Friction + Heat: sparks fly ×1.25, +3 Burn' },
-  { id: 'buoyant', name: 'Buoyant', all: ['buoyancy', 'wet'], mul: 1.5, text: 'Buoyancy + Water: it surfaces hard ×1.5' },
-  { id: 'curve', name: 'Curveball', all: ['rotation', 'force'], mul: 1.25, text: 'Rotation + Force: a curveball ×1.25' },
-  { id: 'kiln', name: 'Kiln', all: ['pressure', 'hot'], mul: 1.5, text: 'Pressure + Heat: a kiln ×1.5' },
+  { id: 'fulcrum', name: 'Fulcrum', all: ['lever', 'force'], mul: 1, plus: 4, text: 'Lever + Force: a place to stand +4 mult' },
+  { id: 'lava', name: 'Lava', all: ['hot', 'rock'], mul: 1, plus: 3, burn: 2, text: 'Heat + Stone: molten rock +3 mult, +2 Burn' },
+  { id: 'wreck', name: 'Wrecking swing', all: ['pendulum', 'heavy'], mul: 1, plus: 3, text: 'Pendulum + Mass: a wrecking swing +3 mult' },
+  { id: 'ricochet', name: 'Ricochet', all: ['rotation', 'spring'], mul: 1, plus: 2, keepBounce: true, text: 'Rotation + Spring: spinning bounces lose nothing +2 mult' },
+  { id: 'lodestar', name: 'Lodestar', all: ['magnet', 'rock'], mul: 1, plus: 3, text: 'Magnet + Stone: drawn true +3 mult' },
+  { id: 'tsunami', name: 'Tsunami', all: ['sound', 'wet'], mul: 1, plus: 4, text: 'Sound + Water: a wave you can hear +4 mult' },
+  { id: 'sparks', name: 'Sparks fly', all: ['friction', 'hot'], mul: 1, plus: 2, burn: 3, text: 'Friction + Heat: sparks fly +2 mult, +3 Burn' },
+  { id: 'buoyant', name: 'Buoyant', all: ['buoyancy', 'wet'], mul: 1, plus: 3, text: 'Buoyancy + Water: it surfaces hard +3 mult' },
+  { id: 'curve', name: 'Curveball', all: ['rotation', 'force'], mul: 1, plus: 2, text: 'Rotation + Force: a curveball +2 mult' },
+  { id: 'kiln', name: 'Kiln', all: ['pressure', 'hot'], mul: 1, plus: 3, text: 'Pressure + Heat: a kiln +3 mult' },
 ];
 export function synergiesOf(comps, special = null) {
   const t = tagsOf(comps); const out = [];
@@ -104,29 +103,4 @@ export const immuneTo = (e, tag) => foeRules(e).some((r) => r.tag === tag && r.m
 /** a short reading of a foe's nature for its plate / tooltip */
 export function foeNature(e) { return foeRules(e).map((r) => ({ text: r.text, mul: r.mul })); }
 
-// ------------------------------------------------------------------ artifacts that bend the math
-// Each: { lines(ctx) -> [{text, mul, kind}], odds(ctx) -> [{text, outcomes:[{p, mul, label}]}], hits(ctx) }. ctx = { B, mv, e, obj }
-export const ARTIFACT_MATH = {
-  statues: { lines: () => [{ text: 'Statues (petrified admirers)', mul: 3, kind: 'art' }] },
-  prism: { split: ({ mv }) => hasTag(mv, 'light') && !mv.attack.spread, lines: ({ mv }) => (hasTag(mv, 'light') && !mv.attack.spread ? [{ text: "Newton's Prism: split into 3 hits at 40%", mul: 0.4, kind: 'art' }] : []) },
-  // the old dice are now CLOCKWORK: each face comes up in a fixed, shown order (the n-th throw of the battle), so a
-  // prediction is always exact. B.throwN(obj) = which throw this one will be.
-  tyche: { lines: ({ B, obj }) => { const n = B.throwN(obj); return [n % 2 === 0 ? { text: 'Dice of Tyche: an even throw ×2', mul: 2, kind: 'art' } : { text: 'Dice of Tyche: an odd throw ×0.5', mul: 0.5, kind: 'anti' }]; } },
-  horseshoe: { lines: ({ B, obj }) => ((B.throwN(obj) + 1) % 3 === 0 ? [{ text: "Hermes' Horseshoe: every 3rd throw ×2", mul: 2, kind: 'art' }] : []) },
-  pandora: { lines: ({ B, obj }) => { const n = B.throwN(obj) % 3; return [n === 0 ? { text: "Pandora's Jar: 1st of 3 ×3", mul: 3, kind: 'art' } : n === 1 ? { text: "Pandora's Jar: 2nd of 3 ×1", mul: 1, kind: 'note' } : { text: "Pandora's Jar: 3rd of 3, it fizzles", mul: 0, kind: 'anti', pandora: true }]; } },
-  golden_ratio: { lines: ({ obj }) => (obj?.golden ? [{ text: 'Golden Ratio (a 5th merge)', mul: 1.618, kind: 'art' }] : []) },
-  lead_boots: { lines: ({ mv }) => (hasTag(mv, 'heavy') ? [{ text: 'Lead Boots: Mass counts double (in the kg)', mul: 1, kind: 'note' }] : []) },
-  lyre: { lines: ({ mv }) => (mv.n === 3 ? [{ text: "Pythagoras' Lyre: a harmony of 3", mul: 1.5, kind: 'art' }] : mv.n >= 5 ? [{ text: "Pythagoras' Lyre: discord of 5+", mul: 0.75, kind: 'anti' }] : []) },
-  nemesis: { lines: ({ B, e }) => { if (!e) return []; const top = B.alive().reduce((a, b) => (b.hp > a.hp ? b : a), e); return [top === e ? { text: 'Coin of Nemesis: the mightiest foe', mul: 2, kind: 'art' } : { text: 'Coin of Nemesis: not the mightiest', mul: 0.75, kind: 'anti' }]; } },
-  achilles: { lines: ({ e }) => (e && ((e.strikes || 0) + 1) % 3 === 0 ? [{ text: 'Heel of Achilles: every 3rd strike', mul: 3, kind: 'art' }] : []) },
-  anvil: { lines: ({ mv }) => [...(hasTag(mv, 'rock') || hasTag(mv, 'heavy') ? [{ text: 'Anvil of Hephaestus: stone and mass', mul: 1.5, kind: 'art' }] : []), ...(hasTag(mv, 'electric') ? [{ text: 'Anvil of Hephaestus: sparks', mul: 0.5, kind: 'anti' }] : [])] },
-  amphora: { lines: ({ mv }) => [...(hasTag(mv, 'wet') ? [{ text: 'Leaky Amphora: water', mul: 2, kind: 'art' }] : []), ...(hasTag(mv, 'hot') ? [{ text: 'Leaky Amphora: heat', mul: 0.5, kind: 'anti' }] : [])] },
-  icarus_feather: { lines: ({ mv }) => (mv.attack.fall ? [{ text: "Icarus' Feather: falling", mul: 2, kind: 'art' }] : []) },
-};
-/** artifact lines for a move against a foe (all deterministic: no odds are left in the game) */
-export function artifactLines(B, mv, e, obj) {
-  const lines = [], odds = []; let split = false;
-  for (const id of B.run.items) { const A = ARTIFACT_MATH[id]; if (!A) continue; const ctx = { B, mv, e, obj };
-    if (A.lines) lines.push(...A.lines(ctx).map((l) => ({ ...l, art: id }))); if (A.split?.(ctx)) split = true; }
-  return { lines, odds, split };
-}
+// (the old artifacts that bent the arithmetic, ARTIFACT_MATH, are CHARMS now: data/charms.js, fired by scoring.js)
