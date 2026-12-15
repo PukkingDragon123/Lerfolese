@@ -156,14 +156,14 @@ const SPEC = {
     for (const [x, z, len] of [[-0.06, 0.32, 0.13], [0.0, 0.34, 0.16], [0.06, 0.32, 0.12], [0.1, 0.28, 0.09]]) cp.push([atU(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, 0.905, z), V(x * 1.1, 0.905 - len * 0.5, z + 0.02), V(x * 1.2, 0.905 - len, z - 0.01)]), 8, 0.004, 4), 2), 'jaw']);
     rigidSkinned(B, cp, misc, model);
     const skinLid = own(K.uvMat('frog-lid', 8, 8, (u, v, o) => K.tone(hex('#8a9050'), K.band(0.55 + v * 0.2, 4), o.col)));
-    const lp = []; for (const [s, L] of [[1, '_L'], [-1, '_R']]) { const e = J['lid' + L]; const g = new THREE.SphereGeometry(0.076, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.55); g.rotateX(Math.PI * 0.62); g.translate(e[0] + 0.003 * s, e[1] + 0.008, e[2] + 0.015); lp.push([g, 'lid' + L]); }
-    rigidSkinned(B, lp, skinLid, model);
+    const lp = []; for (const [s, L] of [[1, '_L'], [-1, '_R']]) { const e = J['lid' + L]; const g = new THREE.SphereGeometry(0.078, 9, 3, 0, Math.PI * 2, 0, Math.PI * 0.4); g.rotateX(Math.PI * 0.62); g.translate(e[0] + 0.003 * s, e[1] + 0.008, e[2] + 0.015); lp.push([g, 'lid' + L]); }
+    void lp; void skinLid; // (the sphere-cap lids are retired: he blinks by drawing the domed eyes down into their turrets, as toads do)
     const dome = (e, n, R) => { const ax = v3.norm(v3.cross([0, 1, 0], n)), bx = v3.cross(n, ax); const pos = [], uv = []; const PH = [0, 0.45, 0.9, 1.35, 1.75], N = 10;
       const P = (j, k) => { const f = PH[j], t = (k / N) * Math.PI * 2; const d = v3.add(v3.mul(n, Math.cos(f)), v3.mul(ax, Math.cos(t) * Math.sin(f)), v3.mul(bx, Math.sin(t) * Math.sin(f))); return v3.add(e, v3.mul(d, R)); };
       const push = (...q) => { const [a, b, c] = q; const nn = v3.cross(v3.sub(b, a), v3.sub(c, a)); if (v3.dot(nn, v3.sub(a, e)) < 0) q = [a, c, b]; for (const p of q) { pos.push(...p); const r = v3.sub(p, e); uv.push(0.5 + 0.5 * v3.dot(r, ax) / R, 0.5 + 0.3 * v3.dot(r, bx) / R); } };
       for (let j = 0; j + 1 < PH.length; j++) for (let k = 0; k < N; k++) { const a = P(j, k), b = P(j, k + 1), c = P(j + 1, k), d = P(j + 1, k + 1); if (j > 0) push(a, b, c); push(b, d, c); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
-    rigidSkinned(B, [[1, '_L'], [-1, '_R']].map(([s, L]) => [dome(J['eye' + L], v3.norm([0.35 * s, 0.35, 0.87]), 0.066), 'eye' + L]), own(eyeMat('frog', [[96, 64, 16], [224, 174, 64], [196, 144, 40]], 'bar')), model); // the great domed eyes
+    rigidSkinned(B, [[1, '_L'], [-1, '_R']].map(([s, L]) => [dome(J['eye' + L], v3.norm([0.35 * s, 0.35, 0.87]), 0.071), 'eye' + L]), own(eyeMat('frog', [[96, 64, 16], [224, 174, 64], [196, 144, 40]], 'bar')), model); // the great domed eyes
     const tongueM = own(K.uvMat('frog-tongue', 8, 16, (u, v, o) => K.tone(hex('#d86a7a'), K.band(0.5 + Math.cos(u * 6.28) * 0.2, 4), o.col)));
     const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.935, 0.2), V(0, 0.938, 0.25), V(0, 0.94, 0.3)]), 8, 0.02, 8); const tip = new THREE.OctahedronGeometry(0.03, 1); tip.scale(1, 0.6, 1.2); tip.translate(0, 0.94, 0.3);
     rigidSkinned(B, [[tg, 'tongue'], [tip, 'tongue']], tongueM, model);

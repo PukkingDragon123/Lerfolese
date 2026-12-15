@@ -691,7 +691,8 @@ function buildHuman(H) {
     return { p: [x, y, z], uv: AT.uv(pTorso, th, y), w: wTorso(y, x) }; }));
   G.tag = { mat: 'body', tex: 0.72 / 280 }; G.loft(torsoR); G.cap(torsoR[0], { p: [0, 0.79, -0.002], uv: AT.uv(pTorso, 0, 0.8), w: { hips: 1 } }, [0, -1, 0]);
   // ---------------- neck
-  G.tag = { mat: 'skin' }; G.loft(NECKB.map(([y, rx, rz, cz]) => ring(around(10), (th) => ({ p: [Math.sin(th) * rx * KX.n * g, y, cz + Math.cos(th) * rz * KX.n * g], uv: AT.uv(pNeck, th, y), w: { chest: 1 - lin(1.43, 1.48, y), neck: lin(1.43, 1.48, y) * (1 - lin(1.52, 1.56, y)), head: lin(1.52, 1.56, y) } }))));
+  G.tag = { mat: 'skin' }; const nk = (y) => 1 + ((body.neck ?? 1) - 1) * (1 - lin(1.5, 1.59, y) * 0.45); // a bull neck
+  G.loft(NECKB.map(([y, rx, rz, cz]) => ring(around(10), (th) => ({ p: [Math.sin(th) * rx * KX.n * g * nk(y), y, cz + Math.cos(th) * rz * KX.n * g * nk(y)], uv: AT.uv(pNeck, th, y), w: { chest: 1 - lin(1.43, 1.48, y), neck: lin(1.43, 1.48, y) * (1 - lin(1.52, 1.56, y)), head: lin(1.52, 1.56, y) } }))));
   // ---------------- arms: one tube from the deltoid through the wrist into the palm, muscle masses on it; jointed fingers
   const gA = dmp(mass, 0.62) * (1 - 0.1 * fem) * (body.arm ?? 1) * g, gH = H.gH = dmp(mass, 0.25) * (1 - 0.06 * fem) * (body.hand ?? 1) * 1.08; H.fingerK = body.fingerK ?? 1;
   const sleeveTo = T ? T.sleeveTo : 9, slk = T?.sleeve === 'loose' ? 0.012 : T?.kind === 'wool' ? 0.009 : 0.006;
@@ -753,7 +754,7 @@ function buildHuman(H) {
 /**
  * A Limbo-rigged humanoid with one continuous low-poly mesh (the LimboBody API: root, bones, dims, P, spec, mesh, tex,
  * restOf, attach, setExpression, talk, update, gg = the face). body: { hair, hairLen, beard, ears, head ('male'|'female'
- * |'brute'|'gaunt' or a shape), headK (head scale, 1.12), girth, arm, leg, hand, fingerK, foot, belly, potBelly, traps,
+ * |'brute'|'gaunt' or a shape), headK (head scale, 1.12), neck (thickness), girth, arm, leg, hand, fingerK, foot, belly, potBelly, traps,
  * skirt, hem, flare, nose, eyes, face (FacePage overrides), legs ('human'|'goat'|'donkey'|'bronze' or { L, R }), furCol,
  * furTop, hoofCol, metalCol, dress { top ('chiton'|'peplos'|'tunic'|'robe'|'bandeau'|'none'), col, trim, pat ('key'|'dots'
  * |'band'), len ('ankle'|'calf'|'knee'|'thigh'|'none'|y), sleeves, over, overCol, belt, beltY, beltKind, buckle, ragged,
