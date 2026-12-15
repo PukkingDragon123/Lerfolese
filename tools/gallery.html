@@ -9,7 +9,7 @@ const q = new URLSearchParams(location.search); const id = q.get('id') || 'profe
 const eng = new Engine(document.getElementById('game')); window.__noAutoQuality = true;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fb4c8);
 const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
-eng.setWorld(scene, cam); eng.setFx({ tilt: false, bloom: [0.2, 0.6, 0.9] });
+eng.setWorld(scene, cam); eng.setFx({ tilt: false, bloom: [0.2, 0.6, 0.9] }); eng.motionBlur = 0; eng.objectBlur = 0;
 const sun = new THREE.DirectionalLight(0xfffaf2, 3.2); sun.position.set(-4, 7, 6); scene.add(sun, new THREE.HemisphereLight(0xbfd6ff, 0x6b6450, 1.3));
 const rim = new THREE.DirectionalLight(0xdfeeff, 1.2); rim.position.set(3, 4, -5); scene.add(rim);
 let api;
@@ -21,6 +21,7 @@ else {
 scene.add(api.root); api.root.rotation.y = +(q.get('yaw') || 0.5);
 let t = 0; const box = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3();
 const frame = () => {
+  if (q.get('face') && api.headWorld) { const hp = api.headWorld(new THREE.Vector3()); const f = +q.get('face'); const yw = api.root.rotation.y; cam.position.set(hp.x + Math.sin(yw * 0) * 0, hp.y + 0.02, hp.z + 0.75 / f); cam.lookAt(hp.x, hp.y - 0.01, hp.z); return; }
   box.setFromObject(api.root, true); box.getCenter(c); box.getSize(s);
   const h = Math.max(s.y, s.x * 0.8, s.z * 0.8, 0.3); const d = h / (2 * Math.tan(THREE.MathUtils.degToRad(15))) * 1.18;
   cam.position.set(c.x + d * 0.1, c.y + h * 0.12, c.z + d); cam.lookAt(c.x, c.y, c.z);
