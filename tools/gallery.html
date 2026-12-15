@@ -21,7 +21,8 @@ else {
 scene.add(api.root); api.root.rotation.y = +(q.get('yaw') || 0.5);
 let t = 0; const box = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3();
 const frame = () => {
-  if (q.get('face') && api.headWorld) { const hp = api.headWorld(new THREE.Vector3()); const f = +q.get('face'); const yw = api.root.rotation.y; cam.position.set(hp.x + Math.sin(yw * 0) * 0, hp.y + 0.02, hp.z + 0.75 / f); cam.lookAt(hp.x, hp.y - 0.01, hp.z); return; }
+  const hw = api.headWorld ? (v) => api.headWorld(v) : api.head ? (v) => api.head.getWorldPosition(v).add(new THREE.Vector3(0, 0.12 * (api.root.scale?.y || 1) * (+q.get('hk') || 1), 0)) : null;
+  if (q.get('face') && hw) { const hp = hw(new THREE.Vector3()); const f = +q.get('face'); const yw = api.root.rotation.y; cam.position.set(hp.x + Math.sin(yw * 0) * 0, hp.y + 0.02, hp.z + 0.75 / f); cam.lookAt(hp.x, hp.y - 0.01, hp.z); return; }
   box.setFromObject(api.root, true); box.getCenter(c); box.getSize(s);
   const h = Math.max(s.y, s.x * 0.8, s.z * 0.8, 0.3); const d = h / (2 * Math.tan(THREE.MathUtils.degToRad(15))) * 1.18;
   cam.position.set(c.x + d * 0.1, c.y + h * 0.12, c.z + d); cam.lookAt(c.x, c.y, c.z);
