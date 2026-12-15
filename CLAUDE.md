@@ -90,3 +90,12 @@
 - END TURN golden apple must look MUCH better (detailed, alive, polished, satisfying hover/press).
 - CARDS (user, 2026-12-07, NEWEST - overrides 3D card models above): cards are NOT 3D models. They are flat 2D hand-made PIXEL-ART cards, richly TEXTURED (paper grain, ink, gilt, wear, ornament drawn in pixels), never bland/flat-filled. Rarity paper/book/grimoire is DRAWN in pixel art, not modelled. Motion (tilt, hover, play) may stay, but the card itself is a 2D pixel sprite.
 - CONSISTENCY (user, 2026-12-07, revised): do NOT overhaul the art or replace assets (Poly Haven scenery stays). Make it consistent with small targeted fixes only. Zero lazy work: no flat-filled, bland, low-effort pixel textures like the cards pass had; every texture must be detailed and hand-crafted quality.
+
+## Balatro + Thai direction (user, 2026-12-15, NEWEST - wins over everything above)
+- COMBAT = Slay the Spire + BALATRO. Full chips x mult scoring: every attack sums card chips, stacks mult, then CHARMS fire one by one left-to-right (order matters) with big satisfying animated counting; the final number is the damage. Strategic, not random.
+- CHARMS are the core of a build (like Balatro jokers): 5 slots, bought/found/sold, many kinds (on-play, per-card-kind, scaling over the run, on-discard, held-in-hand), cool and charming, with abilities. Physical objects from Isaac's world, pixel-art textured.
+- ENEMIES AFFECT YOUR DECK: telegraphed status/curse cards shuffled in, debuffed card kinds, hand-size/discard penalties, boss-blind style rules.
+- Game HARDER than before; COMBAT PACING (no one-shots, turn targets) still applies, achieved through enemy HP/ward/rules rather than visible damage clamps.
+- New ACT 2 = THAI MYTHOLOGY: Himmapan forest, temples, rivers, lotus ponds; Naga, Yaksha giants, Kinnaree, Singha; Garuda elite; boss = a chess-god piece in Thai form (Yaksha temple guardian as his Rook).
+- MODELS: made in BLENDER from now on (exported .glb), realistic low-poly + hand-made pixel-art textures + thin ink outlines. Old models get remade in Blender over time too.
+- Top-left battle UI must look better. Whole game: beautiful like a painting, fully polished.
