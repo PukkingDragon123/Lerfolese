@@ -236,7 +236,7 @@ export class EnemyBoard {
       let x = 6; for (const k of keys) { const t = `${k.slice(0, 4).toUpperCase()} ${st[k] === true ? '' : st[k]}`.trim(); const w = Math.round(t.length * 2.4 + 5); if (x + w > A - 6) break; for (let yy = 20; yy < 27; yy++) for (let xx = x; xx < x + w; xx++) { const e = yy === 20 || yy === 26 || xx === x || xx === x + w - 1; S.pix(xx, yy, e ? '#0c0604' : yy === 21 ? '#3a2a20' : '#22160f'); } chips.push([t, x + w / 2, k]); x += w + 2; }
     }, (T) => {
       const py = (px) => T.h / 2 - px / 16, ux = (px) => px / 16 - T.w / 2;
-      T.letter(this.name.toUpperCase(), ux(7), py(6.6), 0.2, { align: 'left', maxW: T.w - (block > 0 ? 1.9 : 0.9), color: '#f3d98e' });
+      T.letter(this.name.toUpperCase(), ux(7), py(6.4), 0.25, { align: 'left', maxW: T.w - (block > 0 ? 1.9 : 0.9), color: '#f3d98e' });
       T.letter(`${Math.max(0, hp)}/${max}`, ux((X0 + X1) / 2) - (fh != null ? 0.35 : 0), py((Y0 + Y1 + 1) / 2), 0.32, { style: 'gilded', color: '#fff4dc' });
       if (fh != null) T.letter(`-${hp - fh}`, ux(X1) - 0.08, py((Y0 + Y1 + 1) / 2), 0.26, { style: 'gilded', align: 'right', color: '#ffb08a' });
       if (block > 0) T.letter(String(block), ux(A - 11.5), py(10.2), 0.3, { style: 'gilded', color: '#eef4ff' });
