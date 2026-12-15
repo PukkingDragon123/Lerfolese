@@ -99,3 +99,4 @@
 - New ACT 2 = THAI MYTHOLOGY: Himmapan forest, temples, rivers, lotus ponds; Naga, Yaksha giants, Kinnaree, Singha; Garuda elite; boss = a chess-god piece in Thai form (Yaksha temple guardian as his Rook).
 - MODELS: made in BLENDER from now on (exported .glb), realistic low-poly + hand-made pixel-art textures + thin ink outlines. Old models get remade in Blender over time too.
 - Top-left battle UI must look better. Whole game: beautiful like a painting, fully polished.
+- ANIMATION (user, 2026-12-15): EVERY model gets cool, detailed, physics-based, realistic animation: enemies approach/lunge/bite/claw with weight and anticipation, hit reactions, procedural RAGDOLL deaths. ISAAC cooler: FLOATING APPLES orbit him and are his weapons (he still walks), and his attacks have absolutely beautiful VFX (overrides the old 'minimal VFX' line; still no big low-res sprite FX, no round-blob shapes).
