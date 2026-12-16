@@ -108,3 +108,8 @@
 - UI: a LOT better. A little ink and outline, SUPER INTERACTIVE (everything reacts), so beautiful.
 - MODELS (user, 2026-12-15, NEWEST): REMAKE the models, but on the OLD base (Limbo human engine for Isaac and humanoids, the existing beast rigs) in the game's OLD stylised art style. NOT the uncanny "realistic" Blender look (waxy long faces, mannequin realism), NOT crude pixel blocks, NOT visible combined-shape seams: each body reads as one continuous, polished, appealing form. Show the user one finished model before batching the rest.
 - MODEL STYLE (user, 2026-12-15, NEWEST): the old models are bad, ANIMALS especially. Target = STYLISED + BEAUTIFUL but REALISTIC anatomy and proportions (a real wolf skull, legs, stance). NEVER round/circle forms, malformed "inbred" anatomy, or the "AI sculpted" look.
+
+## Detail pass (user, 2026-12-16, NEWEST)
+- MODELS still look lazy. Quality bar = the best stylised models on Sketchfab. Make EVERY model (Greek and Thai) super detailed and richly textured and a little higher poly, but do NOT change the faces or the shapes (keep each current design and silhouette).
+- ACT II gets 8 MORE Thai monsters.
+- UI needs more polish. LOADING SCREEN must be better.
