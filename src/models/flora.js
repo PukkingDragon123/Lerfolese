@@ -480,8 +480,52 @@ export function reeds(spots, { cattail = 0.35 } = {}) {
 }
 
 // ---------------------------------------------------------------- cel water: banded depth, sky fresnel, ripple streaks, sun glitter, shore foam
+// CLEAR water (the Himmapan lotus pond, user 2026-12-16): a calm, clear jungle-temple pond. Layered ripple normals drifting
+// slowly; a Schlick fresnel between the see-through body (teal-green over the shelf, dark in the middle) and a mirrored
+// world: painted sky above a ragged reflected jungle skyline (no render target: the trees are a cheap procedural band);
+// neutral white sun glints; ripple rings round the lotus pads (uPads: x, z, phase); a soft alpha shoreline, no seam.
+const CLEAR_FS = `uniform vec3 uDeep, uMid, uShallow, uSky, uFoam, uSun, uFol, uFolLit, uZen; uniform float uTime; uniform vec2 uCen; uniform vec3 uPads[16]; varying float vEdge; varying vec3 vW;
+  #include <fog_pars_fragment>
+  float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+  float vn1(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h2(vec2(i, 3.1)), h2(vec2(i + 1.0, 3.1)), f); }
+  float hgt(vec2 p, float t){ // three layers of slow ripples, each drifting its own way, plus a breath of cat's-paw wind
+    float h = vn(p * 1.1 + vec2(t * 0.11, t * 0.05)) * 0.55 + vn(p * vec2(2.3, 1.7) - vec2(t * 0.07, -t * 0.13)) * 0.3 + vn(p * 4.6 + vec2(-t * 0.2, t * 0.16)) * 0.15;
+    h += sin(dot(p, vec2(0.9, 0.45)) * 3.2 - t * 1.1) * 0.06 * vn(p * 0.35 + t * 0.03); return h; }
+  void main(){
+    float t = uTime; vec3 V = normalize(cameraPosition - vW); vec2 p = vW.xz;
+    float e = 0.06; float h0 = hgt(p, t); vec2 g = vec2(hgt(p + vec2(e, 0.0), t) - h0, hgt(p + vec2(0.0, e), t) - h0) / e;
+    // lotus pads: little rings spreading from their rims (a frog, a fish, a dropped petal)
+    float ring = 0.0;
+    for (int i = 0; i < 16; i++) { vec3 P = uPads[i]; if (P.z < 0.0) continue; vec2 d = p - P.xy; float r = length(d); float f = fract(t * 0.16 + P.z); float R0 = 0.55 + f * 1.9;
+      float w = exp(-pow((r - R0) * 9.0, 2.0)) * (1.0 - f) * (1.0 - f); ring += w; g += normalize(d + 1e-4) * w * 1.6 * cos((r - R0) * 22.0); }
+    float calm = mix(0.03, 0.075, smoothstep(0.85, 0.2, vEdge)) * (0.45 + 0.55 * smoothstep(0.05, 0.45, V.y)); // (grazing: calmer, or the mirror shatters into streaks) // stiller in the lee of the banks
+    vec3 N = normalize(vec3(-g.x * calm, 1.0, -g.y * calm));
+    float ndv = clamp(dot(N, V), 0.0, 1.0); float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0); fres = clamp(fres * 1.7 + 0.08, 0.0, 0.92);
+    // the mirrored world: sky gradient above a ragged jungle skyline that wraps the pond
+    vec3 R = reflect(-V, N); float az = atan(R.z, R.x);
+    float sky = 0.1 + vn1(az * 3.0 + 1.7) * 0.13 + vn1(az * 11.0) * 0.05 + vn1(az * 37.0) * 0.02; // the treeline's elevation (sin)
+    vec3 skyC = mix(uSky, uZen, smoothstep(0.05, 0.75, R.y));
+    float leaf = vn(vec2(az * 40.0, R.y * 8.0)) * 0.65 + vn(vec2(az * 110.0, R.y * 16.0)) * 0.35; // canopy clumps, streaked vertically by the ripples
+    vec3 fol = mix(uFol, uFolLit, smoothstep(0.35, 1.0, R.y / sky) * 0.75 + (leaf - 0.5) * 0.35);
+    vec3 refl = mix(fol, skyC, smoothstep(sky - 0.03, sky + 0.03, R.y));
+    // the body: dark in the middle, teal-green over the shelf, the sandy shallows showing through at the bank
+    vec3 body = mix(uDeep, uMid, smoothstep(0.15, 0.85, vEdge)); body = mix(body, uShallow, smoothstep(0.82, 0.98, vEdge) * 0.8);
+    body *= 0.82 + 0.3 * ndv; body += uShallow * 0.12 * smoothstep(0.62, 0.0, abs(h0 - 0.55)) * smoothstep(0.6, 0.95, vEdge); // a shimmer of light on the shallow bed
+    vec3 c = mix(body, refl, fres);
+    // sun: neutral white, a soft sheen and a few crisp glints where the ripples face it
+    float sp = max(0.0, dot(R, normalize(uSun))); c += vec3(0.95, 0.98, 1.0) * (pow(sp, 90.0) * 0.35 + step(0.993, sp) * step(0.82, h2(floor(p * 9.0) + floor(t * 3.0))) * 0.9);
+    c += mix(uSky, vec3(1.0), 0.5) * ring * 0.16;
+    // the shore: a faint bright meniscus, then the water thins away into the bank (alpha) - no hard seam
+    float wob = sin(p.x * 1.3 + t * 0.5) * sin(p.y * 1.7 - t * 0.4) * 0.012; float sh = vEdge + wob;
+    c = mix(c, uFoam, smoothstep(0.93, 0.96, sh) * smoothstep(1.0, 0.965, sh) * 0.25);
+    gl_FragColor = vec4(c, smoothstep(1.0, 0.94, sh));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
 /** shape: { cx, cz, rx, rz, seed } (a wobbly ellipse) or { pts: [[x, z]...] } outline; returns the mesh (y at 0, place it) */
-export function celWater({ cx = 0, cz = 0, rx = 6, rz = 4, rot = 0, seed = 1, rings = 12, spokes = 96, deep = '#1e5a72', mid = '#2f8a98', shallow = '#5ab0a8', sky = '#ffe2c0', foam = '#f4fff4', sun = new THREE.Vector3(0.3, 0.1, -1) } = {}) {
+export function celWater({ cx = 0, cz = 0, rx = 6, rz = 4, rot = 0, seed = 1, rings = 12, spokes = 96, deep = '#1e5a72', mid = '#2f8a98', shallow = '#5ab0a8', sky = '#ffe2c0', foam = '#f4fff4', sun = new THREE.Vector3(0.3, 0.1, -1), clear = null } = {}) {
   const r = mulberry32(seed); const ph = [r() * 6, r() * 6, r() * 6]; const edgeR = (a) => 1 + Math.sin(a * 2 + ph[0]) * 0.1 + Math.sin(a * 3 + ph[1]) * 0.07 + Math.sin(a * 5 + ph[2]) * 0.04;
   const cr = Math.cos(rot), sr = Math.sin(rot); const at = (a, d) => { const lx = Math.cos(a) * rx * d, lz = Math.sin(a) * rz * d; return V(cx + lx * cr - lz * sr, 0, cz + lx * sr + lz * cr); };
   const pos = [V(cx, 0, cz)], edge = [0]; for (let i = 1; i <= rings; i++) { const k = i / rings; for (let j = 0; j < spokes; j++) { const a = (j / spokes) * Math.PI * 2; pos.push(at(a, edgeR(a) * Math.pow(k, 0.85))); edge.push(k); } }
@@ -490,7 +534,7 @@ export function celWater({ cx = 0, cz = 0, rx = 6, rz = 4, rot = 0, seed = 1, ri
   const m = new THREE.ShaderMaterial({
     fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uDeep: { value: C(deep) }, uMid: { value: C(mid) }, uShallow: { value: C(shallow) }, uSky: { value: C(sky) }, uFoam: { value: C(foam) }, uSun: { value: sun.clone().normalize() }, uRip: { value: null }, uCen: { value: new THREE.Vector2(cx, cz) } }]),
     vertexShader: 'attribute float aEdge; varying float vEdge; varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vEdge = aEdge; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-    fragmentShader: `uniform vec3 uDeep, uMid, uShallow, uSky, uFoam, uSun; uniform float uTime; uniform sampler2D uRip; uniform vec2 uCen; varying float vEdge; varying vec3 vW;
+    fragmentShader: clear ? CLEAR_FS : `uniform vec3 uDeep, uMid, uShallow, uSky, uFoam, uSun; uniform float uTime; uniform sampler2D uRip; uniform vec2 uCen; varying float vEdge; varying vec3 vW;
       #include <fog_pars_fragment>
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
@@ -519,6 +563,7 @@ export function celWater({ cx = 0, cz = 0, rx = 6, rz = 4, rot = 0, seed = 1, ri
         #include <fog_fragment>
       }`,
   });
+  if (clear) { Object.assign(m.uniforms, { uFol: { value: C(clear.foliage || '#1c3a24') }, uFolLit: { value: C(clear.lit || '#5a7a3a') }, uZen: { value: C(clear.zenith || '#4a7ec4') }, uPads: { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, 0, -1)) } }); m.transparent = true; }
   m.uniforms.uTime = T.WIND.time; m.uniforms.uRip.value = waterTex(); const mesh = new THREE.Mesh(geo, m); mesh.onBeforeRender = T.tickWind; mesh.userData.noAO = true; mesh.userData.ink = true; mesh.receiveShadow = false; mesh.name = 'celWater';
   // normalised distance from the centre (1 = the shore) and points at an angle / fraction of the way out
   mesh.userData.edgeD = (x, z) => { const dx = x - cx, dz = z - cz; const lx = (dx * cr + dz * sr) / rx, lz = (-dx * sr + dz * cr) / rz; const a = Math.atan2(lz, lx); return Math.hypot(lx, lz) / edgeR(a); };

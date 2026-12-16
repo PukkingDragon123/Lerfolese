@@ -625,3 +625,22 @@ const DOODLES = {
   curl: ['......##........', '....##..#.......', '...#..#..#..##..', '...#.#...#.#..#.', '....#...#..#.#..', '#......#....#...', '.######.........'],
 };
 export function doodle(S, name, x, y, color = '#4a2c1a') { const g = DOODLES[name]; if (!g) return; g.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') S.pix(x + i, y + j, color); }); if (name === 'apple') { S.pix(x + 6, y + 1, '#3e6a22'); S.pix(x + 7, y + 1, '#3e6a22'); S.pix(x + 3, y + 5, '#9e2218'); S.pix(x + 3, y + 6, '#9e2218'); } }
+
+// ---------------------------------------------------------------- the Blender-made HUD shells (tools/blender/ui_hud.py)
+// One hud.glb (in assets/models/ui/pack.b64.json): the walnut-and-brass frames of the hourglass, thermometer, jar seal,
+// backpack, card tray and cartouche bezels. Each class builds its procedural stand-in first and swaps the model in when
+// the pack arrives: hudModel(name, (mesh) => ...) hands over a fresh, faceted, cel-lit, ink-outlined clone.
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+let HUDP = null;
+function hudPack() {
+  return (HUDP ??= fetch(new URL('../../assets/models/ui/pack.b64.json', import.meta.url).href).then((r) => r.json()).then((j) => {
+    const s = atob(j['hud.glb']); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return new Promise((res, rej) => new GLTFLoader().parse(u.buffer, '', res, rej));
+  }).then((g) => { const N = {}; g.scene.traverse((o) => { if (!o.isMesh) return;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry; geo.computeVertexNormals(); geo.computeBoundingSphere(); // faceted: every triangle its own normal
+    const map = o.material.map; if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapLinearFilter; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
+    N[o.name] = { geo, mat: toon({ map, color: LK }) }; }); return N; }).catch((e) => { console.warn('hud models', e); return {}; }));
+}
+export function hudModel(name, fn, ink = 0.022) {
+  hudPack().then((N) => { const n = N[name]; if (!n) return; const m = new THREE.Mesh(n.geo, n.mat); m.castShadow = true; m.receiveShadow = true; if (ink) inkHull(m, ink); fn(m); });
+}

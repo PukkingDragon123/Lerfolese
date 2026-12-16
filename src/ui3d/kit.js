@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Spring } from '../core/tween.js';
 import { Paper } from './objects.js';
-import { Surf, SurfTex, RAMP, pxTex, frontMat, sideMat, slab, wood, brass, groove, rivet, inscribe, measure, inkHull, drawPixelText, FONT, vecText } from './craft.js';
+import { hudModel, Surf, SurfTex, RAMP, pxTex, frontMat, sideMat, slab, wood, brass, groove, rivet, inscribe, measure, inkHull, drawPixelText, FONT, vecText } from './craft.js';
 import { Tag, ScrapTip } from './worldkit.js';
 import { giltFrame } from './hudparts.js';
 import { audio } from '../core/audio.js';
@@ -74,6 +74,7 @@ export class Pile {
     const edge = UIF({ color: 0xd8c49a }); const mat = [edge, edge, edge, edge, UIF({ map: backTex, roughness: 0.5, transparent: true, alphaTest: 0.5 }), UIF({ color: 0x2a1a12 })];
     for (let i = 0; i < 7; i++) { const c = mk(new THREE.BoxGeometry(2.1, 2.94, 0.035), mat, g, 0, 0.32, i * 0.045); c.userData.r = (hash2(i, 3, 7) - 0.5) * 0.09; c.userData.dx = (hash2(i, 5, 7) - 0.5) * 0.08; c.rotation.z = c.userData.r; inkHull(c, 0.03); this.cards.push(c); }
     this.plate = new Tag({ w: 1.75, h: 1.05, kind: 'walnut', depth: 0.16, shape: 'oct', seed: label.length }); this.plate._in = true; this.plate.group.position.set(0, -1.5, 0.7); g.add(this.plate.group);
+    hudModel('tray', (tm) => { this.bed.visible = false; g.add(tm); }); // a walnut card tray with brass corners holds the pile
     this.n = -1; this.bump = new Spring(0, 20, 0.3); this.hv = new Spring(0, 14, 0.55); this.sq = new Spring(0, 24, 0.3); this.hover = false; this.top = -1;
     this.hit = mk(new THREE.BoxGeometry(2.6, 4.2, 1), new THREE.MeshBasicMaterial({ visible: false }), g, 0, -0.05, 0); this.hit.castShadow = false;
   }

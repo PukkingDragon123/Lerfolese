@@ -2,7 +2,7 @@
 // embroidered cloth pennants (banners), pinned paper slips that drop in and fall away (toasts), torn speech scraps,
 // pinned parchment notes (tooltips) and the battle / map instrument cluster.
 import * as THREE from 'three';
-import { uiRig, uiPos, disposeTree } from './craft.js';
+import { uiRig, uiPos, disposeTree, hudModel } from './craft.js';
 import { Paper, NoteTip, Pennant, ChapterCard } from './objects.js';
 import { Bell, EnemyBoard, roman, giltFrame, letterW, letterRuns, shieldBadge, FrameCorner } from './hudparts.js';
 import { Hourglass, CoinJar, PlateTip } from './instruments.js';
@@ -93,7 +93,8 @@ export class BattleHUD {
     this.pouch = new CoinJar(); this.pouch.tag.parent?.remove(this.pouch.tag); // the coin jar (its count: the small cartouche beside it)
     this.hpT = CART(3.5, 1.12, 5); this.goldT = CART(1.9, 0.82, 8); this.turnT = CART(3.9, 1.36, 9);
     this.root.add(this.gauge.group, this.pouch.group, this.hpT.group, this.goldT.group, this.turnT.group);
-    for (const T of [this.hpT, this.goldT, this.turnT]) T._in = true; // (furniture: no swing-in)
+    for (const T of [this.hpT, this.goldT, this.turnT]) T._in = true;
+    hudModel('bz_hp', (m) => this.hpT.pivot.add(m)); hudModel('bz_gold', (m) => this.goldT.pivot.add(m)); // carved walnut bezels with brass rosettes // (furniture: no swing-in)
     const self = this; this.note = { get group() { return self.turnT.group; }, get w() { return self.turnT.w * self.kt; }, get h() { return self.turnT.h * self.kt; } }; // (the boss's rule plaque hangs under it)
     this.pack = new Backpack(); this.root.add(this.pack.group); this.pack.setCount(window.__game?.run?.items?.length || 0); // the bag: click for the run's spoils
     this.tip = new PlateTip({ maxW: 10 });

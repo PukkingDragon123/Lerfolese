@@ -6,7 +6,7 @@
 //   const B = new Backpack(); parent.add(B.group); B.setCount(n); B.update(dt, ptr); B.hit (raycast); B.ping(id)
 //   new SpoilsView(game, { items, gold }).open()   (click / Esc / Back closes)
 import * as THREE from 'three';
-import { Surf, RAMP, pxTex, leather, rivet, frontMat, sideMat, plainMat, slab, inkHull, Body } from './craft.js';
+import { Surf, RAMP, pxTex, leather, rivet, frontMat, sideMat, plainMat, slab, inkHull, Body, hudModel } from './craft.js';
 import { FloatText } from './floatlabel.js';
 import { Tag, ScrapTip, Backdrop, pushBack, ease, seg, lift } from './worldkit.js';
 import { cineText } from './cinetext.js';
@@ -59,6 +59,8 @@ export class Backpack extends Body {
     this.hit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.9, 1.2), new THREE.MeshBasicMaterial({ visible: false })); this.hit.position.y = 0.2; p.add(this.hit); this.hit.userData.backpack = this;
     // the count: a small brass tag
     this.tag = new Tag({ w: 0.95, h: 0.55, kind: 'brass', depth: 0.07, shape: 'notch' }); this.tag.group.position.set(0.98, -1.0, 0.75); p.add(this.tag.group); // a brass tag riveted to the pocket
+    hudModel('pk_body', (bm) => { for (const c of p.children) if (c !== this.flapG && c !== this.hit && c !== this.tag.group) c.visible = false; p.add(bm); }); // the Blender satchel: stitched leather, bedroll, brass
+    hudModel('pk_flap', (fm) => { for (const c of this.flapG.children) c.visible = false; this.flapG.add(fm); });
     this.open = new Spring(0, 12, 0.45); this.hop = new Spring(0, 16, 0.35); this.n = -1; this.pings = []; this.t = 0;
   }
   setCount(n) { if (n === this.n) return; const up = this.n >= 0 && n > this.n; this.n = n; this.tag.paint(null, (T) => T.letter(`x${n}`, 0, 0, 0.26)); if (up) { this.hop.kick(8); this.tag.hit(0.5); } }

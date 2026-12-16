@@ -8,7 +8,7 @@
 //    the gauge (emissive red -> white-hot), with a heat shimmer above them, smoke wisps when hot and embers when
 //    scorching.
 import * as THREE from 'three';
-import { Surf, SurfTex, RAMP, pxTex, wood, brass, inscribe, measure, Body, inkHull, uiPos } from './craft.js';
+import { Surf, SurfTex, RAMP, pxTex, wood, brass, inscribe, measure, Body, inkHull, uiPos, hudModel } from './craft.js';
 import * as INST from './instruments.js'; // PlateTip (brass plates: no clouds in battle), else CloudTip
 import { Spring, tweens } from '../core/tween.js';
 import { readK } from './worldkit.js';
@@ -58,12 +58,13 @@ export class ThermoGauge extends Body {
     for (let h = 0; h <= HEAT.max; h++) { const y = fy(hY(h)); const big = h === HEAT.warm || h === HEAT.hot || h === HEAT.scorch || h === 0 || h === HEAT.max; for (let x = fx(0.22); x <= fx(big ? 0.5 : 0.36); x++) { face.pix(x, y, '#e8c87a'); face.pix(x, y + 1, '#2a120a'); } }
     const ft = pxTex(face.toCanvas(), { repeat: true }); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; const sw = 2 * (BW + 0.12), shh = BT + 0.12 - BB; ft.repeat.set(1 / sw, 1 / shh); ft.offset.set((BW + 0.12) / sw, -BB / shh);
     const faceM = new THREE.MeshStandardMaterial({ map: ft, roughness: 0.7, flatShading: true, toneMapped: false });
-    this.board = M(bg, [faceM, woodM], p, 0.035);
+    const fb = new THREE.Group(); p.add(fb); // the procedural stand-in (board and brass), until the Blender model arrives
+    this.board = M(bg, [faceM, woodM], fb, 0.035);
     // 2. brass: a hanging ring, the tube collars, the bulb cage, the foot
-    const ring = M(new THREE.TorusGeometry(0.2, 0.05, 4, 8), this.brassM, p, 0.02); ring.position.set(0, BT + 0.3, -0.18);
-    for (const y of [TUBE.y1 + 0.05, TUBE.y0 - 0.12]) { const c = M(lathe([[0.17, -0.07], [0.2, -0.04], [0.2, 0.04], [0.17, 0.07]], 8), this.brassM, p, 0.02); c.position.y = y; c.rotation.y = Math.PI / 8; }
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + Math.PI / 4; const bar = M(lathe([[0.025, -0.36], [0.03, 0], [0.025, 0.36]], 4), this.brassM, p); bar.position.set(Math.cos(a) * 0.4, TUBE.y0 - 0.72, Math.sin(a) * 0.4 + 0.02); bar.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25); }
-    const foot = M(lathe([[0.001, 0], [0.38, 0], [0.42, 0.06], [0.3, 0.14], [0.001, 0.16]], 8), this.brassM, p, 0.025); foot.position.y = TUBE.y0 - 1.18; foot.rotation.y = Math.PI / 8;
+    const ring = M(new THREE.TorusGeometry(0.2, 0.05, 4, 8), this.brassM, fb, 0.02); ring.position.set(0, BT + 0.3, -0.18);
+    for (const y of [TUBE.y1 + 0.05, TUBE.y0 - 0.12]) { const c = M(lathe([[0.17, -0.07], [0.2, -0.04], [0.2, 0.04], [0.17, 0.07]], 8), this.brassM, fb, 0.02); c.position.y = y; c.rotation.y = Math.PI / 8; }
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + Math.PI / 4; const bar = M(lathe([[0.025, -0.36], [0.03, 0], [0.025, 0.36]], 4), this.brassM, fb); bar.position.set(Math.cos(a) * 0.4, TUBE.y0 - 0.72, Math.sin(a) * 0.4 + 0.02); bar.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25); }
+    const foot = M(lathe([[0.001, 0], [0.38, 0], [0.42, 0.06], [0.3, 0.14], [0.001, 0.16]], 8), this.brassM, fb, 0.025); foot.position.y = TUBE.y0 - 1.18; foot.rotation.y = Math.PI / 8;
     // 3. the glass: a faceted tube and an apple-shaped bulb (the apple's own Heat lives in it)
     const tube = M(lathe([[TUBE.r, TUBE.y0 - 0.2], [TUBE.r, TUBE.y1 + 0.02], [TUBE.r * 0.7, TUBE.y1 + 0.16], [0.001, TUBE.y1 + 0.2]], 8), glassM, p); tube.castShadow = false;
     const bulbP = []; for (let i = 0; i <= 10; i++) { const t = i / 10; const r = 0.36 * Math.sin(Math.PI * Math.min(1, 0.05 + t * 0.9)) * (1 + 0.1 * Math.sin(t * Math.PI * 1.2)); bulbP.push([Math.max(t > 0.85 ? TUBE.r : 0.001, r), -0.36 + t * 0.72]); }
@@ -88,6 +89,10 @@ export class ThermoGauge extends Body {
     this.plateM = M(new THREE.BoxGeometry(28 / 22, 14 / 22, 0.07), [this.brassM, this.brassM, this.brassM, this.brassM, pm, this.brassM], p, 0.015); this.plateM.position.set(0, BB - 0.3, 0.02);
     // hit volume (covers the whole instrument)
     this.hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, BT - BB + 0.8, 1.0), new THREE.MeshBasicMaterial({ visible: false })); this.hit.position.set(0, (BT + BB) / 2 + 0.2, 0); p.add(this.hit);
+    hudModel('th_board', (bm) => { fb.visible = false; for (const c of this.valve.children) if (c !== this.wheel) c.visible = false; p.add(bm);
+      const sg = new THREE.PlaneGeometry(1.04, 3.35).translate(0, 0.175, 0); const P = sg.attributes.position, U = sg.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i), P.getY(i)); // shape-space UVs, like the board's face
+      const sc = new THREE.Mesh(sg, faceM); sc.position.z = -0.07; sc.receiveShadow = true; p.add(sc); }); // the scale, laid into the sunken panel
+    hudModel('th_wheel', (wm) => { for (const c of this.wheel.children) c.visible = false; this.wheel.add(wm); }, 0.012);
     this.shown = 0; this.target = 0; this.shake = new Spring(0, 30, 0.18); this.turn = new Spring(0, 9, 0.5); this.flash = 0; this.canVent = false; this.on = true; this.paint(0);
   }
   paint(h) { this.plate.paint((S) => { brass(S, 0, 0, 28, 14, { seed: 6, patina: 0.25 }); S.bevel(null, { lit: 2, dark: -2 }); const t = String(h); const w = measure(t, 'num'); inscribe(S, t, Math.round(14 - w / 2), 11, 'num', 'enamel', { fill: h >= HEAT.scorch ? RAMP.lacquer : h >= HEAT.warm ? RAMP.gold : RAMP.walnut }); }); }

@@ -107,7 +107,7 @@ Object.assign(PLACES, {
   // with its guardian yakshas, a broken enclosure, vihara pillars, a banyan swallowing a stupa, frangipani, bamboo, palms
   himmapan: {
     plan(ctx) {
-      ctx.water({ name: 'pool', pct: 0.5, cx: 0.5, cz: -9.6, rx: 22, rz: 5.2, seed: 15, deep: '#103a4c', mid: '#1e6270', shallow: '#46948a', sky: '#78a8cc', sun: V(-0.4, 0.5, -0.77) }); // (a high sun off to the left: the wide pond mirrors the sky, not a white glare strip)
+      ctx.water({ name: 'pool', pct: 0.5, cx: 0.5, cz: -9.6, rx: 22, rz: 5.2, seed: 15, deep: '#0e3436', mid: '#1f6a5e', shallow: '#6a9a70', sky: '#a6c6de', foam: '#eef8f4', sun: V(-0.4, 0.5, -0.77), clear: { foliage: '#2a5228', lit: '#86a64a', zenith: '#6a9ad0' } }); // (a high sun off to the left: the wide pond mirrors the sky, not a white glare strip)
       ctx.hill(-5.5, -32, 11, 2.4); ctx.hill(9, -28, 8, 1.6); ctx.hill(-21, -18, 8, 1.4);
     },
     build(ctx) {
@@ -121,6 +121,8 @@ Object.assign(PLACES, {
       for (const [x, z, hy] of [[2.6, -17.2, 0.9], [4.7, -17.4, 0.62], [6.8, -17.5, 1.08], [2.8, -19.8, 0.5], [6.9, -20, 0.8]]) { const p = ctx.add(prop('pillar'), x, z, { ry: x, y: -0.05, foot: 0.6 }); p.scale.y = hy; }
       guardian(ctx, 'singha', 11.8, -6.4, { ry: -0.55, s: 0.85, ps: 0.85 });
       lotusField(ctx, pool, { pads: 80, leaves: 28, flowers: 18, buds: 14 });
+      { const im = ctx.g.children.find((o) => o.name === 'lotus:lotus_pad'), U = pool?.mesh?.material?.uniforms?.uPads; const m4 = new THREE.Matrix4(), q = V(); // the pond's ripple rings start at sixteen of the pads
+        if (im && U) for (let i = 0; i < Math.min(16, im.count); i++) { im.getMatrixAt(Math.floor(i * im.count / 16), m4); q.setFromMatrixPosition(m4); U.value[i].set(q.x, q.z, (i * 0.618) % 1); } }
       ctx.reeds(pool, 34, false, 0.8); ctx.dragonflies = { x: [-10, 10], z: [-13, -6] };
       rocks(ctx, [[-3.2, -14.9, 1.1, 0.4], [10.4, -14.4, 1.0, 2.1], [-13.2, -11.6, 1.2, 1.2], [14.2, -10.4, 0.8, 0.3]]);
       // the living frame: banyans at the corners, frangipani over the guardians, bamboo, the bodhi grove on the mound, palms beyond

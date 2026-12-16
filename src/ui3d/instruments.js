@@ -4,7 +4,7 @@
 // by one with a clink, slosh and settle, fly out when spent, and rattle when you shake it. Both are faceted low-poly
 // (8 - 12 sided turnings), pixel-art textured (nearest), lit by the UI rig, tilt toward the pointer, squash when pressed.
 import * as THREE from 'three';
-import { Surf, SurfTex, RAMP, pxTex, wood, brass, leather, parchment, inscribe, measure, Body, inkHull, uiPos, PX, slab, frontMat, sideMat, plainMat, TACK, rivet, groove, vecText } from './craft.js';
+import { Surf, SurfTex, RAMP, pxTex, wood, brass, leather, parchment, inscribe, measure, Body, inkHull, uiPos, PX, slab, frontMat, sideMat, plainMat, TACK, rivet, groove, vecText, hudModel } from './craft.js';
 import { Tag, ScrapTip } from './worldkit.js';
 import { hiCanvas } from './craft.js';
 import { hash2 } from '../gfx/art/core.js';
@@ -76,6 +76,7 @@ export class Hourglass extends Body {
     this.lab = new Tag({ w: 2.6, h: 0.72, kind: 'brass', depth: 0.1 }); this.lab.group.position.set(0, -GH - 0.62, 1.05); p.add(this.lab.group); // the count, engraved on a brass plate
     // Block: the heater shield hangs on the front-right pillar
     this.shield = new WardShield(); this.shield.group.position.set(1.35, 0.55, 0.5); this.shield.group.scale.setScalar(0.62); p.add(this.shield.group);
+    hudModel('hg_frame', (fm) => { this.frame.visible = false; p.add(fm); }); // the Blender-turned walnut-and-brass frame replaces the stand-in
     this.hp = null; this.max = 1; this.shown = 1; this.target = 1; this.lastBuild = -1; this.shake = new Spring(0, 30, 0.2); this.spin = new Spring(0, 7, 0.35); this.flow = 0; this.low = false; this.hit = this.glass;
   }
   rebuild(f) {
@@ -141,7 +142,7 @@ export class CoinJar extends Body {
     const gg = lathe(prof, 10); this.glass = M(gg, m.glass, this.body); this.glass.castShadow = false; const edge = new THREE.Mesh(gg, m.glassEdge); edge.scale.setScalar(1.015); this.body.add(edge);
     const base = M(lathe([[0.001, -0.02], [0.84, -0.02], [0.86, 0.04], [0.001, 0.04]], 10), m.glass, this.body); base.castShadow = false;
     this.cork = M(lathe([[0.001, 0], [0.46, 0], [0.52, 0.3], [0.56, 0.42], [0.001, 0.44]], 8), m.cork, this.body, 0.02); this.cork.position.y = JH + 0.02;
-    const twine = M(lathe([[0.62, 0], [0.65, 0.03], [0.62, 0.06]], 10), new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, flatShading: true, toneMapped: false }), this.body); twine.position.y = JH + 0.04;
+    const twine = this.twine = M(lathe([[0.62, 0], [0.65, 0.03], [0.62, 0.06]], 10), new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, flatShading: true, toneMapped: false }), this.body); twine.position.y = JH + 0.04;
     const gl = new Surf(8, 32); for (let y = 3; y < 29; y++) { gl.pix(2, y, '#ffffff'); if (y % 4) gl.pix(3, y, '#d8f0f8'); }
     const glare = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 1.4), new THREE.MeshBasicMaterial({ map: pxTex(gl.toCanvas()), transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false })); glare.position.set(-0.5, JH * 0.45, 0.9); this.body.add(glare);
     // coins: faceted octagonal discs, one instanced mesh
@@ -150,6 +151,7 @@ export class CoinJar extends Body {
     this.cs = Array.from({ length: this.CMAX }, (_, i) => this.rest(i)); this.n = 0; this.want = 0;
     // the label: a leather tag tied to the neck, the count burnt in
     this.lab = new Tag({ w: 1.7, h: 0.8, kind: 'leather', depth: 0.06, shape: 'notch' }); this.tag = this.lab.group; this.tag.position.set(1.35, -0.25, 0.6); this.tag.rotation.z = -0.1; p.add(this.tag); // a leather tag tied to the neck, the count gilded on it
+    hudModel('jar_seal', (sm) => { this.cork.visible = false; this.twine.visible = false; this.body.add(sm); }); // cork, sealing wax with drips, twine and a pressed seal
     this.gold = -1; this.slosh = new Spring(0, 9, 0.18); this.sloshX = new Spring(0, 9, 0.2); this.hit = this.glass; this.clinkT = 0; this._d = new THREE.Object3D();
   }
   rest(i) { const layer = Math.floor(i / 7), k = i % 7; const a = k / 7 * TAU + layer * 0.9, r = k === 6 ? 0.05 : 0.48 + (layer % 2) * 0.06; return { x: Math.cos(a) * r * (k === 6 ? 0 : 1), z: Math.sin(a) * r * (k === 6 ? 0 : 1), y: 0.06 + layer * 0.075 + (k % 2) * 0.02, rx: (Math.sin(i * 3.7) * 0.35), rz: Math.cos(i * 2.3) * 0.3, cy: 0, vy: 0, on: false, out: 0, ox: 0, oz: 0, ovx: 0, ovz: 0 }; }
