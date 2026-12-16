@@ -114,3 +114,4 @@
 - ACT II gets 8 MORE Thai monsters.
 - UI needs more polish. LOADING SCREEN must be better.
 - THAI MODELS (user, 2026-12-16, overrides 'made in BLENDER'): the Thai creatures must be the SAME STYLE as the original Greek models: built in JS on the same bases (Limbo human engine for humanoids, the existing beast rigs/painters for animals), same texture and detail language. No Blender .glb creatures. Thai flavour comes from costume and attachments, not a different render style.
+- ANIMALS (user, 2026-12-16, NEWEST): all animals/beasts (Greek and Thai) = REALISTIC LOW-POLY: faceted, a little blocky, flat planes following real anatomy; REAL proportions (from real animal anatomy/reference); small realistic eyes set in the skull (no cartoon eyes, no big whites); NOT cartoony, NOT rounded blobs, no weird proportions. Same JS pipeline as the other models. Show one finished animal before batching.
