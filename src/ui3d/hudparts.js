@@ -9,7 +9,7 @@ import { hash2 } from '../gfx/art/core.js';
 import { Spring } from '../core/tween.js';
 import { ink } from './objects.js';
 import { vecText } from './craft.js';
-import { Tag } from './worldkit.js';
+import { Tag, readK } from './worldkit.js';
 
 const round = Math.round;
 const faceZ = (m) => { m.rotation.x = Math.PI / 2; return m; }; // lathe axis (Y) -> toward the camera
@@ -259,9 +259,9 @@ export class EnemyBoard {
   }
   update(dt, x, y, yTop, t = performance.now() / 1000) {
     if (!this.vis) return; this.bob += dt; this.plate.hover = this.hover; this.plate.update(dt); this.flag.updateBody(dt, null);
-    const W = window.__game?.engine?.uiW ?? 19; x = clampN(x, -W + this.plate.w / 2 + 0.3, W - this.plate.w / 2 - 0.3); // never off the edge (a foe at the frame's side)
-    this.group.position.set(0, 0, 0); this.plate.group.position.set(x, y - this.plate.h / 2, 1); this.plate.group.rotation.z = Math.sin(t * 1.1 + this.bob) * 0.012; // it hangs, swaying a little
-    this.flag.group.position.set(x - 2.0, yTop + 0.35 + Math.sin(this.bob * 2.2) * 0.08, 1.5);
+    const W = window.__game?.engine?.uiW ?? 19, ks = readK(1.35); x = clampN(x, -W + (this.plate.w * ks) / 2 + 0.3, W - (this.plate.w * ks) / 2 - 0.3); // never off the edge (a foe at the frame's side)
+    this.group.position.set(0, 0, 0); this.plate.group.scale.setScalar(ks); this.plate.group.position.set(x, y - (this.plate.h * ks) / 2, 1); this.plate.group.rotation.z = Math.sin(t * 1.1 + this.bob) * 0.012; // it hangs, swaying a little
+    this.flag.group.position.set(x - 2.0 * ks, yTop + 0.35 + Math.sin(this.bob * 2.2) * 0.08, 1.5);
     if (this.flag.group.visible) { const a = this.flagGeo.attributes.position; const b = this.flagBase; for (let i = 0; i < a.count; i++) { const u = (b[i * 3] + 68 / PX / 2) / (68 / PX); a.setZ(i, Math.sin(t * 5 + u * 4 + this.bob) * 0.12 * u); a.setY(i, b[i * 3 + 1] - u * u * 0.08); } a.needsUpdate = true; }
   }
   setVisible(b) { if (this.vis === b) return; this.vis = b; this.group.visible = b; if (b) this.plate.enter(0.02); }

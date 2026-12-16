@@ -30,9 +30,10 @@ export const MOVES = {
   eagle: ['claw', 'gust'], raccoon: ['claw', 'bite'], karkinos: ['claw'], boar: ['charge', 'bite'], stymphalian: ['gust', 'claw'], salamander: ['spit', 'bite'],
   ice_nymph: ['spit', 'claw'], siren: ['claw', 'spit'], teumessian_fox: ['bite'], empusa: ['claw', 'bite'], automaton: ['club'], magnet_golem: ['club'],
   bronze_bull: ['charge', 'rear'], ladon: ['bite'], naga: ['bite'], yaksha: ['club', 'stomp'], yak_rook: ['club', 'stomp'], kinnaree: ['gust', 'claw'], singha: ['claw', 'bite'], gate_singha: ['claw', 'bite'], garuda: ['claw', 'gust'], black_pawn: ['stab'], pawn_guard: ['stab'], board_pawn: ['stab'], black_knight: ['rear', 'stab'],
+  krasue: ['bite'], hera: ['bite'], ratchasi: ['claw', 'bite'], maeng_bong: ['bite', 'spit'], suvannamaccha: ['claw', 'spit'], gajasiha: ['charge', 'bite'], hasadiling: ['claw', 'gust'], wanon: ['claw', 'bite'],
   board_knight: ['stab'], oracle_bishop: ['spit', 'club'], board_bishop: ['spit'], rook_titan: ['club'], black_queen: ['claw', 'bite'], pessokrator: ['club', 'claw'],
 };
-const SPIT = { salamander: 'fire', chimera: 'fire', ice_nymph: 'ice', frog_wizard: 'venom', siren: 'water', oracle_bishop: 'light', board_bishop: 'light' };
+const SPIT = { salamander: 'fire', chimera: 'fire', ice_nymph: 'ice', frog_wizard: 'venom', siren: 'water', oracle_bishop: 'light', board_bishop: 'light', suvannamaccha: 'water', maeng_bong: 'venom' };
 // reach beyond the body (m, before size scaling) and how far the final lunge travels
 const REACH = { bite: 0.15, claw: 0.3, club: 0.45, stab: 0.6, kick: 0.3, rear: 0.3, stomp: 0.35, charge: -0.2 };
 

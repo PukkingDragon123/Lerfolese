@@ -16,6 +16,10 @@ window.fetch = async (input, init) => {
       const dir = clean.slice(0, clean.lastIndexOf('/') + 1), name = clean.slice(dir.length);
       packs[dir] ??= raw(dir + 'pack.b64.json').then((r) => (r.ok && !/text\/html/i.test(r.headers.get('content-type') || '') ? r.json() : {})).catch(() => ({}));
       b64 = (await packs[dir])[name] || null;
+      if (!b64) { // a folder too big for one file splits into a second pack (pack2.b64.json), fetched only when needed
+        packs[dir + '#2'] ??= raw(dir + 'pack2.b64.json').then((r) => (r.ok && !/text\/html/i.test(r.headers.get('content-type') || '') ? r.json() : {})).catch(() => ({}));
+        b64 = (await packs[dir + '#2'])[name] || null;
+      }
       if (!b64) return res || p;
     }
     const s = atob(b64); const u = new Uint8Array(s.length);

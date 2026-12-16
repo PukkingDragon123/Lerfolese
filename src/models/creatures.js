@@ -158,14 +158,16 @@ function medusaHook(paint, P, spec) {
 const fr1 = (x) => x - Math.floor(x);
 /** the serpent's page (u round the body: 0 the spine, 0.5 the belly; v along it): broad pale ventral plates with only a fine
  *  line between them, a chain of soft dark saddles down the back with lighter rims, calm flanks, a faint scale lattice */
-const tailMat = () => K.uvMat('serpent3', 128, 512, (u, v, o) => {
+const tailMat = () => K.uvMat('serpent4', 256, 1024, (u, v, o) => {
   const bel = Math.abs(u - 0.5), vv = v * 96; o.ro = 0.42;
-  if (bel < 0.15) { K.tone(MED.belly, 0.56 - (fr1(vv) < 0.12 ? 0.07 : 0) - (bel > 0.12 ? 0.06 : 0), o.col); return; }
+  if (bel < 0.15) { const f = fr1(vv); K.tone(MED.belly, 0.56 - (f < 0.1 ? 0.12 : f < 0.32 ? -0.05 : 0) - (bel > 0.125 ? 0.09 : 0), o.col); return; } // broad ventral plates: the overlap line, a lit leading edge, the band's rim
   const back = Math.min(u, 1 - u), sp = v * 20, fy = fr1(sp);
   const sd = Math.abs(fy - 0.5) * 1.5 + back * 3.0, side = Math.abs(fr1(sp + 0.5) - 0.5) * 1.6 + Math.abs(back - 0.3) * 5;
   let col = MED.skin, L = back > 0.27 ? 0.58 : 0.52;
   if (sd < 0.5) { col = MED.dark; L = 0.5; } else if (sd < 0.62) { col = MED.mid; L = 0.5; } else if (side < 0.3) { col = MED.mid; L = 0.54; } // saddles, their rims, the flank blotches
-  const sc = Math.abs(fr1(u * 44 + vv * 0.5) - 0.5) + Math.abs(fr1(u * 44 - vv * 0.5) - 0.5); if (sc > 0.88) L -= 0.04;
+  // rows of keeled diamond scales: a lit rim toward the waist, a dark overlap seam behind, the odd scale a shade off
+  const p = u * 36 + v * 84, q = u * 36 - v * 84, fp = fr1(p), fq = fr1(q), e = Math.min(fp, 1 - fp, fq, 1 - fq), lb = (fp - fq) / 2, hs = fr1(Math.sin(Math.floor(p) * 12.9 + Math.floor(q) * 78.2) * 43758.5);
+  L += e < 0.07 ? -0.12 : lb < -0.16 ? 0.07 : lb > 0.22 ? -0.05 : 0; if (hs > 0.85 && e >= 0.07) L += 0.04; if (bel < 0.17) L -= 0.06; // (the plates' shadowed lip)
   K.tone(col, L, o.col);
 });
 const snakeMat = () => K.uvMat('snakehair', 64, 128, (u, v, o) => {

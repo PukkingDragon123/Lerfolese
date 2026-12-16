@@ -13,7 +13,7 @@ import kit as K, paint as PA, styles as ST, human as HU
 from kit import V
 
 A = K.args(); K.reset(); NAME = 'garuda'
-PART = {'body': 0, 'gold': 1, 'eye': 2, 'feather': 3, 'talon': 4, 'beak': 5, 'primary': 6}
+PART = {'body': 0, 'gold': 1, 'eye': 2, 'feather': 3, 'talon': 4, 'beak': 5, 'primary': 6, 'jewel': 7}
 G, FE, PR = PART['gold'], PART['feather'], PART['primary']
 J = dict(hips=V(0, 0.04, 1.2), spine=V(0, 0.02, 1.42), chest=V(0, 0.0, 1.66), neck=V(0, -0.02, 1.95), head=V(0, -0.04, 2.06), top=V(0, -0.04, 2.3),
          sh=V(0.25, 0.03, 1.86), el=V(0.47, 0.1, 1.6), wr=V(0.6, -0.02, 1.37), ha=V(0.64, -0.1, 1.26),
@@ -39,7 +39,7 @@ parts += HU.mirror(lambda s, L: [K.ellipsoid('pec', (0.1 * s, -0.09, 1.72), (0.1
 parts += [K.ellipsoid('skull', H + V(0, 0.03, 0.09), (0.11, 0.13, 0.12)), K.ellipsoid('brow', H + V(0, -0.07, 0.1), (0.1, 0.06, 0.045)),
           K.ellipsoid('cheek', H + V(0, -0.04, 0.03), (0.1, 0.08, 0.08)),
           K.loft('neck', [J['neck'] - V(0, 0, 0.06), H + V(0, 0.02, 0.02)], lambda t: (0.075, 0.08), sides=9, n=4, up=(1, 0, 0))]
-body = K.flesh(parts, NAME, voxel=0.01, smooth=3, smooth_k=0.5, tris=8000)
+body = K.flesh(parts, NAME, voxel=0.009, smooth=3, smooth_k=0.5, tris=12500)
 
 # ---------------------------------------------------------------- beak, eyes, regalia, claws, talons, wings, tail
 hard = []
@@ -78,13 +78,13 @@ for s, L in ((1, 'L'), (-1, 'R')):
     # the vast wing: three tiers of coverts on wing1, long primaries on wing2, spread up and out
     root = V(0.12 * s, 0.14, 1.82); w1 = V(0.62 * s, 0.24, 2.14); w2 = V(1.32 * s, 0.34, 2.46)
     span1 = (w1 - root).normalized(); span2 = (w2 - w1).normalized()
-    for row, (k_n, L0, W0, dz) in enumerate(((10, 0.2, 0.13, 0.02), (9, 0.34, 0.15, -0.04), (9, 0.5, 0.16, -0.1))):
+    for row, (k_n, L0, W0, dz) in enumerate(((12, 0.13, 0.1, 0.05), (10, 0.2, 0.13, 0.02), (9, 0.34, 0.15, -0.04), (9, 0.5, 0.16, -0.1))):
         for k in range(k_n):
             t = k / (k_n - 1); p = root.lerp(w1, t) + V(0, 0.02 + 0.016 * row, dz)
             F = V(0.3 * s, 0.1, -1).normalized(); F = (F - span1 * span1.dot(F)).normalized()
             hard.append(K.plate('covert', K.leaf_outline(L0 + 0.1 * t, W0, 7, notch=0.15 * row), 0.009, part=FE, bone='wing1' + L, place=K.placer(p, span1, F, bend=0.0, bow=-0.4)))
-    for k in range(15):
-        t = k / 14; p = w1.lerp(w2, t) + V(0, 0.06 + 0.008 * (k % 2), 0)
+    for k in range(18):
+        t = k / 17; p = w1.lerp(w2, t) + V(0, 0.06 + 0.008 * (k % 2), 0)
         F = V((0.2 + 0.6 * t) * s, 0.12, -1 + 0.7 * t).normalized(); F = (F - span2 * span2.dot(F) * 0.7).normalized()
         hard.append(K.plate('primary', K.leaf_outline(0.78 + 0.32 * t, 0.2, 8, notch=0.3), 0.009, part=PR, bone='wing2' + L, place=K.placer(p, span2, F, bend=0.0, bow=-0.3)))
     # a gilded flame on the wing's leading edge
@@ -100,9 +100,18 @@ for s in (1, -1):
     hard.append(K.plate('hipflap', K.kranok_outline(0.3, 0.13, 0.08 * s, 2, 8), 0.012, part=G, bone='hips', place=K.placer(V(0.19 * s, -0.04, 1.14), V(0.2, -1, 0), V(0.35 * s, 0.0, -1), bend=0.0, bow=0.5)))
 hard.append(K.lathe('crown', [(0.12, 2.15), (0.125, 2.19), (0.112, 2.23), (0.094, 2.28), (0.1, 2.3), (0.076, 2.36), (0.08, 2.38), (0.054, 2.45), (0.058, 2.47), (0.032, 2.54), (0.01, 2.64), (0.002, 2.69)],
                     sides=12, part=G, bone='head', lobe=lambda th, i: 1 + 0.09 * max(0.0, math.cos(8 * th)) * (i % 2), c=(0, 0.02, 0)))
+# detail: pendants under the collar, crown cabochons, ear pendants, gilded eye rims
+JW = PART['jewel']
+hard += ST.pendants(K, lambda t: (V(math.sin((t - 0.5) * 2.3) * 0.235, -math.cos((t - 0.5) * 2.3) * 0.19 + 0.02, 1.87), V(math.cos((t - 0.5) * 2.3), math.sin((t - 0.5) * 2.3), 0), V(0, -0.25, -1)), 9, 0.09, 'chest', G)
+for j in range(10):
+    a = j / 10 * math.tau
+    hard.append(K.ellipsoid('cab', V(math.cos(a) * 0.123, math.sin(a) * 0.123 + 0.02, 2.19), (0.012, 0.012, 0.012), seg=6, rings=4, part=JW, bone='head'))
+for s in (1, -1):
+    hard.append(HU.ring('lid', H + V(0.062 * s, -0.09, 0.085), V(0.9 * s, -0.4, 0.05), 0.026, 0.01, 0.008, sides=10, part=G, bone='head'))
+    hard.append(K.plate('kundala', K.leaf_outline(0.1, 0.045, 6), 0.01, inset=0.3, relief=0.5, part=G, bone='head', place=K.placer(H + V(0.1 * s, 0.03, 0.0), V(0, -1, 0), V(0, 0, -1), bend=0.0)))
 # the tail: a fan of flame feathers behind the kilt
-for k in range(9):
-    a = (k / 8 - 0.5) * 1.7; d = V(math.sin(a) * 0.6, 0.85, 0.2 + 0.3 * math.cos(a)).normalized(); L_ = 0.55 + 0.2 * math.cos(a)
+for k in range(11):
+    a = (k / 10 - 0.5) * 1.7; d = V(math.sin(a) * 0.6, 0.85, 0.2 + 0.3 * math.cos(a)).normalized(); L_ = 0.55 + 0.2 * math.cos(a)
     hard.append(K.plate('plume', K.leaf_outline(L_, 0.13, 8, notch=0.3), 0.009, part=PR, bone='tail1', place=K.placer(V(0, 0.22, 1.08), V(math.cos(a), -math.sin(a) * 0.3, 0), d, bend=0.0, bow=-0.5)))
 
 # ---------------------------------------------------------------- the rig
@@ -126,6 +135,7 @@ def paint_garuda(pt):
     P = pt.P; z = P[:, 2]; b = pt.part == PART['body']; Hn = np.array(tuple(H))
     ST.eye(pt, pt.part == PART['eye'], tuple(H + V(0.0, -0.09, 0.085)), (0, -1, 0.0), IRIS, iris_r=0.85, pupil_r=0.32, sclera=PA.ramp('#3a2004', '#7a4a10'))
     ST.ivory(pt, pt.part == PART['talon'], R=TALON)
+    ST.jewels(pt, pt.part == PART['jewel'], colors=('green', 'blue', 'green'))
     ST.gold_leaf(pt, pt.part == PART['beak'], sheet=0.03, wear=0.3)
     g = pt.part == G
     ST.glass_mosaic(pt, g & pt.inner, colors=('green', 'red', 'green', 'mirror'), w=0.014, h=0.01)
@@ -149,7 +159,7 @@ def paint_garuda(pt):
     ST.plumage(pt, b & (z < 1.2), RED, tip=TIP, size=0.034)
     ST.skin(pt, b, SKIN, age=0.4)
 
-PA.texture(mesh, NAME, 512, paint_garuda, ao_dist=0.2)
+PA.texture(mesh, NAME, 1024, paint_garuda, ao_dist=0.2)
 K.limit_weights(mesh)
 if not A['nopng']: K.export(arm, mesh, NAME)
 if A['preview']: K.preview(mesh, NAME, A['out'] or '/tmp/thai', h=2.7, close=[(tuple(H + V(0, -0.08, 0.05)), 0.75, -25), ((0, 0.1, 1.5), 2.6, 35)])

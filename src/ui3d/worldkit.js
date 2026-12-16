@@ -40,6 +40,9 @@ export function pushBack(fn) {
 // ---------------------------------------------------------------- TAG: a physical label with crisp lettering
 const SIDE_OF = { brass: 'brass', scrap: 'parch', wax: 'wax', iron: 'iron', leather: 'leather', walnut: 'walnut' };
 const STYLE_OF = { brass: 'engraved', iron: 'engraved', scrap: 'inked', wax: 'gilded', leather: 'gilded', walnut: 'gilded' };
+/** legibility on small screens: corner furniture, plates and price tags grow so their lettering stays readable (about
+ *  13 css px and up); exactly 1 on a 720p desktop, up to `max` on a phone held wide */
+export function readK(max = 1.5) { const E = eng(); const px = E?.uiPx || 33; return clamp(Math.max(COARSE ? 1.15 : 1, 33 / px), 1, max); }
 /** canvas px per art pixel: enough that the lettering is drawn at least at device resolution on screen */
 export function texMul() { const E = eng(); const sp = (window.innerHeight || 720) / (2 * (E?.uiH || 10)); const dpr = Math.min(3, window.devicePixelRatio || 1); return clamp(Math.ceil((sp * dpr * 2.5) / 16), 4, COARSE ? 8 : 10); } // >= 2.5x the on-screen size
 export class Tag {

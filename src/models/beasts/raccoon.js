@@ -5,7 +5,7 @@
 // coat with a darker back, dark legs and hands, the tail's rings feathered into locks where they meet.
 // Attack: the BELLY FLOP. He rears up, wobbles, and throws his whole round self forward.
 import { K, hex, cageAsset, createGeneric, curved, rigidSkinned, add } from './kit.js';
-import { quadCage, eyeMat, eyeGeo, ramp, flow, feather, FE, lowN, mixq, sst, v3, loop, F4 } from './wolf.js';
+import { quadCage, eyeMat, eyeGeo, ramp, flow, feather, FE, lowN, mixq, sst, v3, loop, F4, furDetail, clawParts, clawMat } from './wolf.js';
 
 // ---------------------------------------------------------------- the cage tables (see wolf.js for the layout of each)
 const TRUNK = [ // [A top [z, y], B bottom [z, y], half-widths at F8, ruff jag]
@@ -67,6 +67,7 @@ const RI = quadCage({
   tail: { rows: [[-0.27, 0.37, 0.034], [-0.31, 0.37, 0.06], [-0.36, 0.362, 0.074], [-0.42, 0.348, 0.08], [-0.48, 0.33, 0.08], [-0.54, 0.305, 0.074], [-0.6, 0.278, 0.063], [-0.65, 0.255, 0.044]].map(([z, y, r]) => [SZ(z) - 0.012, y, r]), tip: [0, 0.242, SZ(-0.688) - 0.012], bones: ['tail1', 'tail2', 'tail3', 'tail4', 'tail5'], n: 10, flute: 0.84, twist: 0.25, squash: 1 },
   ears: { o: [0.056, 0.414, 0.336], up: [0.5, 1, -0.2], fw: [0.3, 0, 1], base: [[0.022, 0.008], [0.002, -0.001], [-0.02, 0.008], [-0.018, -0.01], [0, -0.016], [0.02, -0.01]], H: [[0, 1, 1], [0.018, 1.04, 0.9], [0.032, 0.84, 0.72], [0.042, 0.5, 0.46]], tip: 0.049, tipR: 0.036, HR: 3, depth: 0.011 },
   eyes: { from: [0, 0.372, 0.365], dir: [1, 0.06, 0.62], n: [0.72, 0.14, 0.68], up: [0, 0.22, -1], size: [0.0105, 0.0078] },
+  claws: { lat: [-0.014, -0.0047, 0.0047, 0.014], y: 0.008, sink: 0.003 },
 });
 // the hands: five short black fingers off each palm
 function build(C) {
@@ -121,7 +122,7 @@ function paint(c, o) {
   }
   ramp(col, L, o.col);
 }
-const A = () => cageAsset('raccoon', { bones: RI.BONES, build, paint, atlas: 512, maxChart: 0.014, woundScale: 0.5, woundOk: (p, b) => !['head', 'jaw', 'ear_L', 'ear_R', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.1 });
+const A = () => cageAsset('raccoon', { bones: RI.BONES, build, paint, detail: furDetail(RI.GROUP, { size: 0.016, stretch: 2.4, dirt: 0.06, k: { tail: 1.3 }, skip: (c, g) => g === 'jaw' || g === 'head' || g === 'ear' }), atlas: 768, maxChart: 0.014, woundScale: 0.5, woundOk: (p, b) => !['head', 'jaw', 'ear_L', 'ear_R', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.1 });
 const BONES = RI.BONES;
 
 const up = { pelvis: [-0.85, 0, 0], thigh_L: [0.75, 0, 0], thigh_R: [0.75, 0, 0], shin_L: [-0.2, 0, 0], shin_R: [-0.2, 0, 0], hock_L: [0.3, 0, 0], hock_R: [0.3, 0, 0], neck1: [0.45, 0, 0], head: [0.3, 0, 0], tail1: [0.5, 0, 0] }; // reared up on his haunches
@@ -158,6 +159,7 @@ const SPEC = {
   props(ctx) { // beady dark eyes; the big round bandit face is modelled at its own size
     ctx.vars.jig = 0; ctx.vars.jv = 0;
     rigidSkinned(ctx.B, RI.EYES.map((e) => [eyeGeo(e), 'head']), ctx.own(eyeMat('raccoon', [[22, 14, 10], [74, 46, 28], [58, 36, 22]])), ctx.model);
+    rigidSkinned(ctx.B, clawParts(RI, { len: 0.013, r: 0.0028, down: 0.6, splay: 2 }), ctx.own(clawMat('raccoon', [20, 18, 20], [96, 88, 82])), ctx.model);
   },
   onAct(m, ctx) { if (m === 'hurt') ctx.vars.jv -= 9; if (m === 'attack') ctx.vars.flop = true; },
   // comedy in the body: puffed cheeks while he stuffs them, a belly that jiggles on every hit and on the landing of a flop

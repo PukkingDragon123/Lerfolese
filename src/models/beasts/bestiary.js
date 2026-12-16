@@ -9,7 +9,7 @@
 //   bronze_bull     Khalkotauros: a riveted bronze bull with a furnace glowing through every seam, nostrils and maw
 //   ladon           the hundred-voiced serpent of the Hesperides, coiled round a stump that bears three golden apples
 import { K, THREE, hex, quadRows, sculptQuad, asset, cageAsset, createGeneric, curved, rigidSkinned, add, fallSide } from './kit.js';
-import { quadCage, WOLF_DEF, eyeMat, eyeGeo, ramp, flow, feather, FE, lowN, mixq, sst, v3, lipY, jawTop, loop, F4, mir, sweep, PROF, chainWeights, eyePair } from './wolf.js';
+import { quadCage, WOLF_DEF, eyeMat, eyeGeo, ramp, flow, feather, FE, lowN, mixq, sst, v3, lipY, jawTop, loop, F4, mir, sweep, PROF, chainWeights, eyePair, furDetail, clawParts, clawMat, scaleDetail } from './wolf.js';
 
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const J = (rows) => Object.fromEntries(rows.map(([n, , p]) => [n, p]));
@@ -89,7 +89,7 @@ function crabPaint(c, o) {
   }
   ramp(col, L, o.col);
 }
-const crabA = () => cageAsset('karkinos', { bones: CRAB, build: crabBuild, paint: crabPaint, atlas: 512, maxChart: 0.025, woundScale: 0.6, woundOk: (p, b) => (b === 'body' && p[1] > 0.6) || b.startsWith('carm') || b === 'claw_L' || b === 'claw_R' });
+const crabA = () => cageAsset('karkinos', { bones: CRAB, build: crabBuild, paint: crabPaint, detail: scaleDetail({ kind: 'pits', size: 0.016, sy: 1, dens: 0.3, tip: 0.12, root: 0.3 }), atlas: 768, maxChart: 0.025, woundScale: 0.6, woundOk: (p, b) => (b === 'body' && p[1] > 0.6) || b.startsWith('carm') || b === 'claw_L' || b === 'claw_R' });
 const legs = (P, f) => { for (let i = 0; i < 4; i++) for (const [s, L] of [[1, '_L'], [-1, '_R']]) f(P, i, s, L); };
 const CRAB_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, 0.06, -0.12], body: [-0.15, 0, 0], carm1_L: [-0.6, 0.4, 0.3], carm1_R: [-0.6, -0.4, -0.3], carm2_L: [-0.5, 0, 0], carm2_R: [-0.5, 0, 0], pincer_L: [-0.6, 0, 0], pincer_R: [-0.7, 0, 0] }],
@@ -223,7 +223,7 @@ function boarPaint(c, o) {
   else if (g === 'tail') col = c.y < 0.58 ? BX.bristle : BX.hide;
   ramp(col, L, o.col);
 }
-const boarA = () => cageAsset('boar', { bones: BOARI.BONES, build: boarBuild, paint: boarPaint, atlas: 512, maxChart: 0.03, woundScale: 0.9, woundOk: (p, b) => !['head', 'jaw', 'ear_L', 'ear_R', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.2 && Math.abs(p[0]) > 0.03 });
+const boarA = () => cageAsset('boar', { bones: BOARI.BONES, build: boarBuild, paint: boarPaint, detail: furDetail(BOARI.GROUP, { size: 0.024, stretch: 3.4, w: 0.26, tip: 0.16, root: 0.22, dirt: 0.2, skip: (c, g) => g === 'head' && c.z > 0.86 }), atlas: 768, maxChart: 0.03, woundScale: 0.9, woundOk: (p, b) => !['head', 'jaw', 'ear_L', 'ear_R', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.2 && Math.abs(p[0]) > 0.03 });
 const BOAR_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, -0.06, -0.2], pelvis: [0.1, 0, 0], neck1: [0.35, 0, 0], head: [0.3, 0, 0], farm_L: [0.4, 0, 0], farm_R: [0.3, 0, 0], thigh_L: [-0.4, 0, 0], thigh_R: [-0.45, 0, 0] }],
     [0.42, { _pos: [0, 0.04, 0.55], neck1: [0.25, 0, 0], head: [-0.55, 0.2, 0.2], jaw: [0.3, 0, 0], farm_L: [-0.8, 0, 0], farm_R: [-0.7, 0, 0], thigh_L: [0.5, 0, 0], thigh_R: [0.5, 0, 0] }], // the upward tusk rip
@@ -308,7 +308,7 @@ function foxPaint(c0, o) {
   }
   ramp(col, L, o.col);
 }
-const foxA = () => cageAsset('teumessian_fox', { bones: FOXI.BONES, build: FOXI.build, paint: foxPaint, atlas: 512, maxChart: 0.02, woundScale: 0.6, woundOk: (p, b) => !['head', 'jaw', 'ear_L', 'ear_R', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.12 });
+const foxA = () => cageAsset('teumessian_fox', { bones: FOXI.BONES, build: FOXI.build, paint: foxPaint, detail: furDetail(FOXI.GROUP, { size: 0.019, dirt: 0.12, k: { tail: 1.5 }, skip: (c, g) => g === 'jaw' || g === 'head' || g === 'ear' }), atlas: 768, maxChart: 0.02, woundScale: 0.6, woundOk: (p, b) => !['head', 'jaw', 'ear_L', 'ear_R', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.12 });
 const FOX_CLIPS = {
   attack: [[0, {}], [0.26, { _pos: [0, -0.06, -0.12], pelvis: [0.12, 0, 0], neck1: [0.25, 0, 0], head: [0.2, 0, 0], farm_L: [0.4, 0, 0], farm_R: [0.4, 0, 0], thigh_L: [-0.5, 0, 0], thigh_R: [-0.5, 0, 0], shin_L: [0.5, 0, 0], shin_R: [0.5, 0, 0], tail1: [0.4, 0, 0] }],
     [0.36, { _pos: [0, 0.18, 0.4], pelvis: [-0.1, 0, 0], neck1: [-0.15, 0, 0], jaw: [0.7, 0, 0], farm_L: [-1.0, 0, 0], farm_R: [-0.9, 0, 0], thigh_L: [0.6, 0, 0], thigh_R: [0.6, 0, 0], tail1: [-0.4, 0, 0] }],
@@ -325,6 +325,7 @@ const FOX_SPEC = {
     const parts = []; for (const s of [-1, 1]) parts.push([curved(hx([0.02 * s, 0.905, 0.876]), [0.06 * s, -1, 0.06], 0.022 * k, 0.005 * k, [0, 0, -0.003], 3, 4), 'head'], [curved(hx([0.015 * s, 0.894, 0.885]), [0.05 * s, 1, 0.05], 0.017 * k, 0.0045 * k, [0, 0, 0.002], 3, 4), 'jaw']);
     rigidSkinned(ctx.B, parts, ctx.own(fang), ctx.model);
     rigidSkinned(ctx.B, FOXI.EYES.map((e) => [eyeGeo(e, FOXI.HK), 'head']), ctx.own(eyeMat('fox', [[110, 52, 12], [236, 160, 48], [214, 128, 34]], 'slit')), ctx.model);
+    rigidSkinned(ctx.B, clawParts(FOXI, { len: 0.017, r: 0.0034 }), ctx.own(clawMat('fox', [22, 18, 18], [118, 106, 92])), ctx.model);
   },
   idle(P, t, st) {
     const br = Math.sin(t * 2.6), tilt = Math.sin(t * 0.5);
@@ -399,7 +400,7 @@ function salPaint(c, o) {
   if (glow) { col = lowN(c, 18, 5) > 0.66 ? SX.ember : SX.yellow; o.em = [96, 52, 8]; o.ro = 0.45; }
   ramp(col, L, o.col);
 }
-const salA = () => cageAsset('salamander', { bones: SAL, build: salBuild, paint: salPaint, atlas: 512, maxChart: 0.025, woundScale: 0.7, woundOk: (p, b) => !['head', 'jaw', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.12 });
+const salA = () => cageAsset('salamander', { bones: SAL, build: salBuild, paint: salPaint, detail: scaleDetail({ kind: 'pits', size: 0.011, sy: 1, dens: 0.4, tip: 0.16, root: 0.22 }), atlas: 768, maxChart: 0.025, woundScale: 0.7, woundOk: (p, b) => !['head', 'jaw', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.12 });
 const SAL_CLIPS = {
   attack: [[0, {}], [0.28, { _pos: [0, 0.04, -0.15], neck1: [-0.35, 0, 0], head: [-0.25, 0, 0], jaw: [0.5, 0, 0], tail1: [0, 0.4, 0] }], [0.4, { _pos: [0, -0.02, 0.4], neck1: [0.2, 0, 0], head: [0.15, 0, 0], jaw: [0.05, 0, 0], tail1: [0, -0.3, 0] }], [0.62, { _pos: [0, 0, 0.2], jaw: [0.2, 0, 0] }], [0.95, {}]],
   cast: [[0, {}], [0.4, { neck1: [-0.45, 0, 0], head: [-0.35, 0, 0], jaw: [0.6, 0, 0], spine2: [-0.08, 0, 0] }], [0.9, { neck1: [-0.4, 0, 0], head: [-0.3, 0, 0], jaw: [0.55, 0, 0] }], [1.3, {}]], // rears and drinks the warmth
@@ -472,7 +473,7 @@ function birdPaint(c, o) {
   const b = c.b, n1 = lowN(c, 9) - 0.5; let col = BX2.side, L = 0.5 + c.ny * 0.05 + n1 * 0.06; o.ro = 0.4; o.me = 0.55;
   if (b.startsWith('w') || (b === 'tail' && c.z < -0.32)) {
     const f = nearFeather(c);
-    if (f) { const [u, v] = f; col = mixq(BX2.flight, BX2.flightTip, sst(0.72, 0.96, u + n1 * 0.08), 2); if (v < 0.09 && u < 0.92) col = BX2.shaft; else if (v > 0.8) L += 0.05; o.me = 0.65; o.ro = 0.32; }
+    if (f) { const [u, v] = f; col = mixq(BX2.flight, BX2.flightTip, sst(0.72, 0.96, u + n1 * 0.08), 2); if (v < 0.09 && u < 0.92) col = BX2.shaft; else { if (v > 0.8) L += 0.125; if ((((u * 30 + v * 2.4) % 1) + 1) % 1 < 0.16) L -= 0.125; if (v > 0.5 && Math.abs(((u * 7 + n1 * 2) % 1) - 0.5) < 0.035) L -= 0.25; } o.me = 0.65; o.ro = 0.32; } // the shaft, raked barbs, a split in the vane
     else { const le = c.nz > 0.35 || c.ny > 0.5; col = le ? BX2.covEdge : BX2.cov; } // coverts: a bright leading edge over darker rows
   } else if (b === 'jaw') { col = mixq(BX2.beak, BX2.beakTip, sst(0.62, 0.72, c.z), 2); o.me = 0.75; o.ro = 0.28; }
   else if (b === 'head' && c.z > 0.462) { col = mixq(BX2.beak, BX2.beakTip, sst(0.64, 0.74, c.z), 2); o.me = 0.75; o.ro = 0.28; }
@@ -481,7 +482,7 @@ function birdPaint(c, o) {
   else { const br = c.nz * 0.7 - c.ny * 0.5 + n1 * 0.4; col = c.ny > 0.45 + n1 * 0.3 ? BX2.back : mixq(BX2.side, BX2.breast, sst(0.05, 0.5, br), 2); if (b.startsWith('neck')) col = mixq(col, BX2.back, 0.34, 3); }
   ramp(col, L, o.col);
 }
-const birdA = () => cageAsset('stymphalian', { bones: BIRD, build: birdBuild, paint: birdPaint, atlas: 512, maxChart: 0.02, woundScale: 0.6, woundOk: (p, b) => ['pelvis', 'spine', 'neck1'].includes(b) });
+const birdA = () => cageAsset('stymphalian', { bones: BIRD, build: birdBuild, paint: birdPaint, detail: furDetail({}, { size: 0.02, stretch: 1.5, w: 0.44, tip: 0.12, root: 0.2, minRo: 0.3, dirs: { body: [0, -0.4, -1] }, skip: (c) => /^(w|foot|shin|jaw|head)/.test(c.b) || c.b === 'tail' && c.z < -0.32 || c.b.startsWith('thigh') && c.y < 0.76 }), atlas: 768, maxChart: 0.02, woundScale: 0.6, woundOk: (p, b) => ['pelvis', 'spine', 'neck1'].includes(b) });
 const BIRD_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, 0.25, -0.25], spine: [-0.3, 0, 0], neck1: [-0.4, 0, 0], neck2: [-0.3, 0, 0], head: [0.2, 0, 0], thigh_L: [-0.4, 0, 0], thigh_R: [-0.4, 0, 0] }],
     [0.42, { _pos: [0, -0.15, 0.55], spine: [0.35, 0, 0], neck1: [0.5, 0, 0], neck2: [0.2, 0, 0], head: [0.1, 0, 0], jaw: [0.3, 0, 0], thigh_L: [-0.9, 0, 0], thigh_R: [-0.9, 0, 0], shin_L: [0.4, 0, 0], shin_R: [0.4, 0, 0] }],
@@ -588,7 +589,7 @@ function bullPaint(c0, o) {
   } else if (g === 'tail') { col = c0.y < 0.5 ? UX.iron : UX.dark; o.ro = 0.5; }
   ramp(col, L, o.col);
 }
-const bullA = () => cageAsset('bronze_bull', { bones: BUI.BONES, build: (C) => BUI.build(C), paint: bullPaint, atlas: 768, maxChart: 0.03, woundScale: 1, woundOk: (p, b) => ['pelvis', 'spine1', 'spine2', 'spine3', 'neck1', 'thigh_L', 'thigh_R', 'farm_L', 'farm_R'].includes(b) && p[1] > 0.6 });
+const bullA = () => cageAsset('bronze_bull', { bones: BUI.BONES, build: (C) => BUI.build(C), paint: bullPaint, detail: scaleDetail({ kind: 'pits', size: 0.034, sy: 1, dens: 0.32, tip: 0.16, root: 0.24 }), atlas: 896, maxChart: 0.03, woundScale: 1, woundOk: (p, b) => ['pelvis', 'spine1', 'spine2', 'spine3', 'neck1', 'thigh_L', 'thigh_R', 'farm_L', 'farm_R'].includes(b) && p[1] > 0.6 });
 const BULL_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, -0.06, -0.2], neck1: [0.4, 0, 0], head: [0.3, 0, 0], farm_L: [0.4, 0, 0], thigh_L: [-0.4, 0, 0], thigh_R: [-0.45, 0, 0] }],
     [0.42, { _pos: [0, 0.04, 0.6], neck1: [0.3, 0, 0], head: [-0.6, 0.25, 0.25], farm_L: [-0.8, 0, 0], farm_R: [-0.7, 0, 0], thigh_L: [0.5, 0, 0], thigh_R: [0.5, 0, 0] }], [0.62, { _pos: [0, 0, 0.35], head: [-0.2, -0.2, -0.15] }], [0.95, {}]],
@@ -680,7 +681,7 @@ function ladPaint(c, o) {
   else { const top = neck ? -c.nz : c.ny; col = mixq(LX.side, LX.top, sst(0.1, 0.55, top + n1 * 0.5), 2); if (top > 0.75 + n1 * 0.2) col = LX.back; }
   ramp(col, L, o.col);
 }
-const ladA = () => cageAsset('ladon', { bones: LAD, build: ladBuild, paint: ladPaint, atlas: 768, maxChart: 0.04, woundScale: 1.4, woundOk: (p, b) => !['head', 'jaw'].includes(b) && !(Math.hypot(p[0], p[2] + 0.3) < 0.3 && p[1] < 1.1) && p[1] < 2.6 });
+const ladA = () => cageAsset('ladon', { bones: LAD, build: ladBuild, paint: ladPaint, detail: scaleDetail({ size: 0.024, skip: (c, o) => o.ro > 0.6 || c.b === 'coil' && (c.y > 1.0 || Math.hypot(c.x - 0.03, c.z + 0.31) < 0.27) }), atlas: 1024, maxChart: 0.04, woundScale: 1.4, woundOk: (p, b) => !['head', 'jaw'].includes(b) && !(Math.hypot(p[0], p[2] + 0.3) < 0.3 && p[1] < 1.1) && p[1] < 2.6 });
 const LAD_CLIPS = {
   attack: [[0, {}], [0.32, { n3: [-0.15, 0, 0], n4: [-0.3, 0, 0], n5: [-0.35, 0, 0], n6: [-0.2, 0, 0], head: [0.2, 0, 0], jaw: [0.3, 0, 0] }],
     [0.44, { _pos: [0, 0, 0.3], n2: [0.15, 0, 0], n3: [0.3, 0, 0], n4: [0.35, 0, 0], n5: [0.3, 0, 0], n6: [0.25, 0, 0], head: [0.1, 0, 0], jaw: [0.7, 0, 0] }],

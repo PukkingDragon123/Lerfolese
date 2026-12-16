@@ -4,7 +4,7 @@
 // Attack: all three strike together: the lion rears and lunges with fire in its maw, the goat butts, the snake whips
 // over the back.
 import { K, hex, cageAsset, createGeneric, curved, rigidSkinned, add, fallSide } from './kit.js';
-import { quadCage, WOLF_DEF, sweep, PROF, eyePair, eyeMat, eyeGeo, ramp, lowN, mixq, sst, feather, FE, flow, v3 } from './wolf.js';
+import { quadCage, WOLF_DEF, sweep, PROF, eyePair, eyeMat, eyeGeo, ramp, lowN, mixq, sst, feather, FE, flow, v3, furDetail, clawParts, clawMat } from './wolf.js';
 
 // The lion is the approved wolf cage re-proportioned (wolf.js quadCage): a longer, broader body with less tuck, a deep keel,
 // a mane built from the neck loops (swollen, jagged, ending in a collar round the face), a broad skull, a short deep muzzle,
@@ -33,6 +33,7 @@ const LI = quadCage({
   tail: { rows: STAIL, tip: TE, bones: ['tail1', 'tail2', 'tail3', 'tail4', 'tail5', 'tail6'], n: 8, flute: 1, twist: 0, squash: 1 },
   ears: { o: [0.068, 0.99, 0.665], up: [0.7, 1, -0.2], fw: [0.4, 0, 1], base: WOLF_DEF.ears.base.map(([a, f]) => [a * 1.15, f * 1.1]), H: [[0, 1.05, 1], [0.02, 1.0, 0.92], [0.036, 0.8, 0.72], [0.046, 0.48, 0.42]], tip: 0.053, depth: 0.012 },
   eyes: { from: [0, 0.985, 0.76], dir: [1, 0.06, 0.62], n: [0.62, 0.12, 0.78], up: [0, 0.36, -1], size: [0.0165, 0.0105] },
+  claws: { lat: [-0.03, -0.01, 0.01, 0.03], y: 0.02, sink: 0.006 },
 });
 const BONES = LI.BONES;
 BONES.push(['gneck1', 'spine2', [0, 0.98, 0.09]], ['gneck2', 'gneck1', [0, 1.22, 0.155]], ['ghead', 'gneck2', [0, 1.4, 0.22]], ['gjaw', 'ghead', [0, 1.37, 0.29]], ['shead', 'tail6', TE], ['sjaw', 'shead', v3.add(TE, [0, -0.02, 0.02])]);
@@ -87,7 +88,7 @@ function paint(c0, o) {
   else if (g === 'leg' || g === 'paw') { col = inner > 0.3 || c.nz < -0.4 ? CC.pale : CC.lion; if (g === 'paw' && c.y < 0.06 && c.ny < -0.5) col = CC.pad; }
   ramp(col, L, o.col);
 }
-const A = () => cageAsset('chimera', { bones: BONES, build, paint, atlas: 768, maxChart: 0.03, woundScale: 1.2, woundOk: (p, b) => ['pelvis', 'spine1', 'spine2', 'spine3', 'thigh_L', 'thigh_R', 'farm_L', 'farm_R'].includes(b) && p[1] > 0.4 });
+const A = () => cageAsset('chimera', { bones: BONES, build, paint, detail: furDetail(LI.GROUP, { size: 0.027, dirt: 0.2, k: { neck: 1.3 }, skip: (c, g) => g === 'jaw' || g === 'head' || g === 'ear' || g === 'tail' || /^(g|sh|sj)/.test(c.b) }), atlas: 1024, maxChart: 0.03, woundScale: 1.2, woundOk: (p, b) => ['pelvis', 'spine1', 'spine2', 'spine3', 'thigh_L', 'thigh_R', 'farm_L', 'farm_R'].includes(b) && p[1] > 0.4 });
 
 const CLIPS = {
   attack: [[0, {}],
@@ -112,6 +113,7 @@ const SPEC = {
     rigidSkinned(ctx.B, f, ctx.own(ivory), ctx.model);
     const hp = []; for (const s of [-1, 1]) { const l = new K.Loft(24, 10).set(K.curve([[0.03 * s, 1.46, 0.24], [0.06 * s, 1.56, 0.19], [0.09 * s, 1.59, 0.07], [0.12 * s, 1.51, -0.01], [0.13 * s, 1.41, 0.03]]), (t) => 0.03 * (1 - t * 0.85) + 0.003); hp.push([l.geo, 'ghead']); }
     rigidSkinned(ctx.B, hp, ctx.own(horn), ctx.model);
+    rigidSkinned(ctx.B, clawParts(LI, { len: 0.034, r: 0.0062, down: 0.7, hook: 0.55, outer: 0.02 }), ctx.own(clawMat('lion', [38, 30, 26], [198, 186, 160])), ctx.model);
     rigidSkinned(ctx.B, LI.EYES.map((e) => [eyeGeo(e, LI.HK), 'head']), ctx.own(eyeMat('chimera-lion', [[96, 58, 16], [214, 150, 54], [188, 124, 40]])), ctx.model);
     rigidSkinned(ctx.B, GEYES.map((e) => [eyeGeo(e), 'ghead']), ctx.own(eyeMat('chimera-goat', [[110, 84, 30], [212, 176, 84], [190, 150, 64]], 'bar')), ctx.model);
     rigidSkinned(ctx.B, SEYES.map((e) => [eyeGeo(e), 'shead']), ctx.own(eyeMat('chimera-snake', [[120, 104, 20], [214, 196, 70], [190, 170, 50]], 'slit')), ctx.model);

@@ -13,7 +13,7 @@ import kit as K, paint as PA, styles as ST, human as HU
 from kit import V
 
 A = K.args(); ROOK = '--rook' in sys.argv; NAME = 'yak_rook' if ROOK else 'yaksha'; K.reset()
-PART = {'body': 0, 'gold': 1, 'eye': 2, 'fang': 3, 'mosaic': 4, 'cloth': 5, 'club': 6, 'lacq': 7}
+PART = {'body': 0, 'gold': 1, 'eye': 2, 'fang': 3, 'mosaic': 4, 'cloth': 5, 'club': 6, 'lacq': 7, 'jewel': 8}
 
 # ---------------------------------------------------------------- joints (the left side; the right mirrors)
 J = dict(hips=V(0, 0.02, 1.34), spine=V(0, 0.02, 1.62), chest=V(0, 0.0, 1.95), neck=V(0, 0.03, 2.34), head=V(0, 0.0, 2.48), top=V(0, -0.02, 2.86),
@@ -46,7 +46,7 @@ parts += [K.ellipsoid('skull', (0, 0.01, 2.64), (0.19, 0.21, 0.22)), K.ellipsoid
           K.ellipsoid('nostrils', (0, -0.245, 2.565), (0.075, 0.05, 0.035)), K.ellipsoid('lip', (0, -0.2, 2.52), (0.135, 0.08, 0.04)),
           K.ellipsoid('jaw', (0, -0.13, 2.42), (0.15, 0.13, 0.055)), K.ellipsoid('chin', (0, -0.21, 2.41), (0.08, 0.05, 0.05))]
 parts += HU.mirror(lambda s, L: [K.ellipsoid('cheek', (0.115 * s, -0.15, 2.6), (0.1, 0.08, 0.075)), K.ellipsoid('ear', (0.2 * s, 0.02, 2.62), (0.03, 0.06, 0.08))])
-body = K.flesh(parts, NAME, voxel=0.014, smooth=3, smooth_k=0.5, tris=9000)
+body = K.flesh(parts, NAME, voxel=0.012, smooth=3, smooth_k=0.5, tris=14500)
 
 # ---------------------------------------------------------------- hard parts: regalia, eyes, tusks, the club
 hard = []
@@ -76,6 +76,24 @@ for s, L in ((1, 'L'), (-1, 'R')):
                         place=K.placer(V(0.33 * s, -0.08, 1.5), V(0.1, -1, 0), V(0.25 * s, 0, -1), bend=0.0, bow=0.6)))
     hard.append(K.plate('earflame', K.kranok_outline(0.3, 0.14, -0.1 * s, 2, 9), 0.016, part=G, bone='head',
                         place=K.placer(V(0.2 * s, 0.02, 2.66), V(0, -1, 0.2), V(0.35 * s, 0.25, -1), bend=0.0)))
+# detail: scale-mail on the upper arms, knuckles, ear pendants, a fringe of pendants under the collar and from the belt
+JW = PART['jewel']
+for s, L in ((1, 'L'), (-1, 'R')):
+    sh, el = m(J['sh'], s), m(J['el'], s); ad = (el - sh).normalized(); out_ = V(1 * s, 0.1, 0.05).normalized(); out_ = (out_ - ad * ad.dot(out_)).normalized(); fw_ = ad.cross(out_).normalized() * s
+    for row in range(2):
+        for k in range(4):
+            a = (k - 1.5) * 0.42; d = (out_ * math.cos(a) + fw_ * math.sin(a)).normalized()
+            c = sh.lerp(el, 0.2 + 0.17 * row) + d * (0.15 - 0.01 * row)
+            hard.append(K.plate('mail', K.leaf_outline(0.13, 0.08, 6), 0.012, inset=0.3, relief=0.5, part=G, bone='uarm' + L, place=K.placer(c, d.cross(ad).normalized(), ad, bend=0.0, bow=-1.2)))
+    wr = m(J['wr'], s)
+    for k in range(4):
+        hard.append(K.ellipsoid('knuck', wr + V((0.045 - 0.03 * k) * s + 0.02 * s, -0.135, -0.135 - 0.01 * abs(k - 1.5)), (0.022, 0.024, 0.03), seg=6, rings=4, part=PART['body'], bone='hand' + L))
+    hard.append(K.plate('kundala', [(math.sin(a) * 0.045 * (1 - 0.4 * math.cos(a)), -0.09 * (1 - math.cos(a)) * 0.6) for a in np.linspace(0, math.tau, 17)[:-1]], 0.014, inset=0.25, relief=0.5,
+                        part=G, bone='head', place=K.placer(V(0.215 * s, 0.0, 2.55), V(0, -1, 0), V(0, 0, 1), bend=0.0)))
+    hard.append(K.ellipsoid('kgem', V(0.225 * s, 0.0, 2.505), (0.012, 0.022, 0.022), seg=6, rings=4, part=JW, bone='head'))
+hard += ST.pendants(K, lambda t: (V(math.sin((t - 0.5) * 2.2) * 0.4, -math.cos((t - 0.5) * 2.2) * 0.34 + 0.02, 2.25 - 0.02 * abs(t - 0.5)), V(math.cos((t - 0.5) * 2.2), math.sin((t - 0.5) * 2.2), 0), V(0, -0.25, -1)), 9, 0.13, 'chest', G)
+hard += ST.pendants(K, lambda t: (V(math.sin((t - 0.5) * 2.6) * 0.42, -math.cos((t - 0.5) * 2.6) * 0.37 + 0.02, 1.45), V(math.cos((t - 0.5) * 2.6), math.sin((t - 0.5) * 2.6), 0), V(0, -0.2, -1)), 8, 0.15, 'hips', G,
+                    outline=lambda sz: K.kranok_outline(sz, sz * 0.45, 0.0, 1, 7))
 # the gilded collar, belt with its buckle, the apron
 hard.append(K.lathe('collar', [(0.16, 0.035), (0.3, 0.0), (0.43, -0.04), (0.44, -0.06), (0.3, -0.03), (0.16, 0.0)], sides=24, c=(0, 0.02, 2.3), part=G, bone='chest', lobe=lambda th, i: 1 + 0.08 * max(0.0, math.cos(12 * th)), sy=0.85))
 belt = []
@@ -89,7 +107,11 @@ hard.append(K.plate('apron', [(-0.13, 0.0), (0.13, 0.0), (0.15, -0.3), (0.12, -0
 # the crown
 if not ROOK:  # the chada: tiered and pointed, flame-gabled
     hard.append(K.lathe('crown', [(0.205, 2.74), (0.215, 2.8), (0.2, 2.86), (0.17, 2.9), (0.182, 2.93), (0.15, 2.99), (0.16, 3.02), (0.12, 3.1), (0.13, 3.12), (0.085, 3.2), (0.095, 3.22), (0.05, 3.3), (0.02, 3.42), (0.003, 3.48)],
-                        sides=12, part=G, bone='head', lobe=lambda th, i: 1 + 0.07 * max(0.0, math.cos(8 * th)) * (i % 2)))
+                        sides=16, part=G, bone='head', lobe=lambda th, i: 1 + 0.07 * max(0.0, math.cos(8 * th)) * (i % 2)))
+    for k, (r_, z_) in enumerate(((0.215, 2.8), (0.18, 2.93), (0.155, 3.02), (0.125, 3.12))):  # glass cabochons on each tier
+        for j in range(10 - 2 * k):
+            a = j / (10 - 2 * k) * math.tau + 0.3 * k
+            hard.append(K.ellipsoid('cab', V(math.cos(a) * (r_ + 0.006), math.sin(a) * (r_ + 0.006), z_), (0.016 - 0.002 * k, 0.016 - 0.002 * k, 0.016 - 0.002 * k), seg=6, rings=4, part=JW, bone='head'))
     for k in range(5):
         a = (k - 2) * 0.62
         hard.append(K.plate('crownflame', K.kranok_outline(0.16, 0.08, 0.05, 1, 7), 0.012, part=G, bone='head',
@@ -110,6 +132,11 @@ def club_r(t): return 0.045 + 0.02 * t + 0.05 * max(0.0, (t - 0.55) / 0.45) ** 0
 hard.append(K.loft('club', [grip - cd * 0.18, grip + cd * CLEN], lambda t: (club_r(t), club_r(t)), sides=8, n=20, part=PART['club'], bone='handR', up=(1, 0, 0)))
 for t in (0.02, 0.55, 0.7, 0.85, 0.97):
     hard.append(HU.ring('clubband', grip + cd * (-0.18 + (CLEN + 0.18) * t), cd, club_r(t) + 0.004, 0.035, 0.022, sides=8, part=G, bone='handR'))
+for t in (0.62, 0.78, 0.91):  # iron studs round the club's head
+    for j in range(8):
+        a = j / 8 * math.tau + t * 3; u_ = cd.orthogonal().normalized(); w_ = cd.cross(u_)
+        q = grip + cd * (-0.18 + (CLEN + 0.18) * t); rr = club_r(t)
+        hard.append(K.ellipsoid('stud', q + (u_ * math.cos(a) + w_ * math.sin(a)) * rr, (0.016, 0.016, 0.016), seg=5, rings=3, part=G, bone='handR'))
 hard.append(K.lathe('pommel', [(0.0, 0.0), (0.06, 0.02), (0.07, 0.05), (0.03, 0.08), (0.0, 0.1)], sides=8, c=tuple(grip - cd * 0.18 - V(0, 0, 0.09)), part=G, bone='handR'))
 
 # ---------------------------------------------------------------- the rig
@@ -134,6 +161,7 @@ def paint_yaksha(pt):
     eye = pt.part == PART['eye']
     for s in (1, -1): ST.eye(pt, eye & (P[:, 0] * s > 0), (0.075 * s, -0.19, 2.645), (0.15 * s, -1, 0.05), IRIS, iris_r=0.5, pupil_r=0.18, glow=0.5, sclera=PA.ramp('#3a3020', '#8a7a50', '#d8cc98', '#f6f0d0'))
     ST.ivory(pt, pt.part == PART['fang'])
+    ST.jewels(pt, pt.part == PART['jewel'], colors=('red', 'green', 'blue') if not ROOK else ('red', 'amber', 'mirror'))
     g = pt.part == PART['gold']
     ST.glass_mosaic(pt, g & pt.inner, colors=JACK, w=0.016, h=0.012)
     ST.gold_leaf(pt, g, sheet=0.04)
@@ -158,7 +186,7 @@ def paint_yaksha(pt):
     ST.brocade(pt, b & (z >= 0.7) & (z <= 1.5), TROUSER, cell=0.06, stripe_axis=2, stripes=[(0.82, 0.85), (1.38, 1.41)])
     ST.skin(pt, b, SKIN, age=0.9)
 
-PA.texture(mesh, NAME, 512, paint_yaksha, ao_dist=0.3)
+PA.texture(mesh, NAME, 1024, paint_yaksha, ao_dist=0.3)
 K.limit_weights(mesh)
 if not A['nopng']: K.export(arm, mesh, NAME)
 if A['preview']: K.preview(mesh, NAME, A['out'] or '/tmp/thai', h=3.4, close=[((0, -0.2, 2.6), 1.3, -25), ((0, -0.2, 1.7), 2.6, 30)])

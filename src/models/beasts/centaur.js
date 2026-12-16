@@ -5,7 +5,7 @@
 // weathered, bearded, long hair, laurel wreath, quiver strap painted on). A recurve bow in the left fist.
 // Attack: turn side-on, raise the bow, draw to the cheek, loose at impact, recoil; the horse rears on a cast.
 import { THREE, K, hex, cageAsset, createGeneric, add, fallSide } from './kit.js';
-import { quadCage, sweep, PROF, ramp, lowN, mixq, sst } from './wolf.js';
+import { quadCage, sweep, PROF, ramp, lowN, mixq, sst, furDetail } from './wolf.js';
 import { limboBeast, mount, recolor, near } from './humanoid.js';
 
 // the spine joints keep the old template's places (the rider rides 'withers'); the leg joints sit where a horse's do
@@ -108,7 +108,7 @@ function horsePaint(c, o) {
   if (side && seg2(c.z, c.y, [0.3, 0.92], [0.37, 0.74]) < 0.012) L -= 0.05; // the girth crease behind the elbow
   ramp(col, L, o.col);
 }
-const A = () => cageAsset('centaur-horse', { bones: BONES, build: horseBuild, paint: horsePaint, atlas: 768, maxChart: 0.03, woundScale: 1,
+const A = () => cageAsset('centaur-horse', { bones: BONES, build: horseBuild, paint: horsePaint, detail: furDetail(HC.GROUP, { size: 0.02, stretch: 5, w: 0.22, tip: 0.07, root: 0.06, minRo: 0.5, dirt: 0.3, skip: (c, g) => g === 'tail' || g === 'head' || g === 'neck' || c.y < 0.1 }), atlas: 896, maxChart: 0.03, woundScale: 1,
   woundOk: (p, b) => ['pelvis', 'back1', 'back2', 'withers', 'thigh_L', 'thigh_R', 'farm_L', 'farm_R'].includes(b) && p[1] > 0.7 && p[1] < 1.38 });
 const HCLIPS = {
   cast: [[0, {}], [0.4, { back2: [-0.15, 0, 0], withers: [-0.12, 0, 0], farm_L: [-0.9, 0, 0], fore_L: [-1.2, 0, 0], farm_R: [-0.7, 0, 0], fore_R: [-1.0, 0, 0], thigh_L: [0.2, 0, 0], thigh_R: [0.2, 0, 0] }], [0.9, { back2: [-0.05, 0, 0] }], [1.3, {}]],

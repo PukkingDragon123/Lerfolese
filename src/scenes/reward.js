@@ -44,8 +44,8 @@ export class RewardScene extends UIScreen {
     this.picked = false; this.items = [];
     // what the foes carried: gold and their curios, laid out on the table and pocketed; then a card pick (one of three,
     // or skip with Onward) on the row below. The curios sit a little higher when there are cards to choose.
-    const offer = rewards.cards || []; const iy = offer.length ? 2.3 : 0.6;
-    this.lbl = new FloatText([[rewards.items.length ? 'The foes carried:' : 'The foes carried only gold.', '#24160c']], { font: 'body', plate: 'scrap' }); this.lbl.place(0, iy + 3, 3.5); this.root.add(this.lbl.group); setTimeout(() => this.lbl.show(), 300);
+    const offer = rewards.cards || []; const iy = offer.length ? 2.3 : 0.6; const bare = !rewards.items.length && !rewards.charms?.length; // (only gold: the card pick takes the whole table)
+    this.lbl = new FloatText([[rewards.items.length ? 'The foes carried:' : 'The foes carried only gold.', '#24160c']], { font: 'body', plate: 'scrap' }); this.lbl.place(0, bare && offer.length ? H - 3.3 : iy + 3, 3.5); this.root.add(this.lbl.group); setTimeout(() => this.lbl.show(), 300);
     const n = rewards.items.length; rewards.items.forEach((id, i) => {
       const t = new ItemToken(id, { size: 2.6 }); t.group.position.set((i - (n - 1) / 2) * 4.2, iy, 3); this.root.add(t.group); this.items.push(t);
       acquire(run, id); const j = this.game.journal; j.items[id] = (j.items[id] || 0) + 1;
@@ -57,7 +57,7 @@ export class RewardScene extends UIScreen {
     if (rewards.hand && HANDS[rewards.hand]) { const lv = levelHand(run, rewards.hand); this.handLbl = new FloatText([[`Star chart: ${HANDS[rewards.hand].name} rises to level ${lv}`, '#24160c']], { font: 'body', plate: 'brass' }); this.handLbl.place(0, H - 3.6, 3.4); this.root.add(this.handLbl.group); setTimeout(() => this.handLbl.show(), 900); audio.play('magic_sparkle', { delay: 0.9 }); }
     // CHARMS (elites, guardians): take one of the offered charms, or none (they ride in the charm slots, fire left to right)
     if (rewards.charms?.length) this.offerCharms(rewards.charms, iy, n);
-    if (offer.length) this.offerCards(offer, n ? -1.9 : 1.2);
+    if (offer.length) this.offerCards(offer, n || !bare ? -1.9 : H - 4.7);
     this.cont = this.addButton(new Button3D('Onward', () => this.leave(), { w: 4, h: 1.3, size: 60 }), 0, -H + 1.6, 2);
     this.enc = enc;
   }
@@ -76,7 +76,8 @@ export class RewardScene extends UIScreen {
   }
   // the card pick: three cards dealt face up; take one into the deck (the others fly away) or leave them all (Onward)
   offerCards(ids, top) {
-    const sp = Math.min(3.7, (2 * this.W - 0.6) / 3); const s = Math.min(1, sp / 3.5); const y = top - 2.3 * s - 0.5;
+    // the three cards BIG (they fill the table between their label and Onward), centred in that space
+    const room = top - 0.9 - (-this.H + 2.8); const s = Math.max(0.8, Math.min(1.75, room / 4.3, (2 * this.W - 1.5) / (3 * 3.0 + 2 * 0.7))); const sp = (3.0 + 0.7) * s; const y = top - 0.9 - room / 2;
     this.cardLbl = new FloatText([['Take one card, or none', '#24160c']], { font: 'body', plate: 'scrap' }); this.cardLbl.place(0, top, 3.5); this.root.add(this.cardLbl.group); setTimeout(() => this.cardLbl.show(), 700);
     ids.forEach((id, i) => { const c = mkCard(id); this.addCard(c, (i - (ids.length - 1) / 2) * sp, y, { scale: s, tip: cardTip(c), onClick: (v) => this.takeCard(v) }); });
     audio.play('card_fan', { delay: 0.6 });

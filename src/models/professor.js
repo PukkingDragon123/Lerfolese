@@ -63,19 +63,24 @@ class Geo { // faceted, non-indexed triangles: position, uv, four skin influence
   }
 }
 // ------------------------------------------------ the texture atlas: parts painted in (angle, height) space
-class Atlas {
-  constructor(W, H) { this.W = W; this.H = H; this.parts = []; this.x = 0; this.y = 0; this.rowH = 0; }
-  /** reserve a w x h part (plus a 1-texel apron); paint(th, y, out, px, py) with th in [-PI, PI] and y in [y0, y1] */
+class Atlas { // S: texels per layout unit (the page is painted S x finer: crisper hems, trims and seams; painters keep their layout px)
+  constructor(W, H, S = 1) { this.W = W; this.H = H; this.S = S; this.parts = []; this.x = 0; this.y = 0; this.rowH = 0; }
+  /** reserve a w x h part (plus a 1-texel apron); paint(th, y, out, px, py, fx, fy) with th in [-PI, PI] and y in [y0, y1] (fx, fy: fine texel) */
   part(w, h, y0, y1, paint) { if (this.x + w + 2 > this.W) { this.x = 0; this.y += this.rowH; this.rowH = 0; } const r = { x: this.x + 1, y: this.y + 1, w, h, y0, y1, paint }; this.x += w + 2; this.rowH = Math.max(this.rowH, h + 2); this.parts.push(r); return r; }
   uv(r, th, y) { return [(r.x + ((th + Math.PI) / TAU) * r.w) / this.W, 1 - (r.y + (1 - (y - r.y0) / (r.y1 - r.y0)) * r.h) / this.H]; }
-  paint() {
-    const c = document.createElement('canvas'); c.width = this.W; c.height = this.H; const g = c.getContext('2d'); const id = g.createImageData(this.W, this.H); const D = id.data; const o = [0, 0, 0];
-    for (const r of this.parts) for (let py = -1; py <= r.h; py++) for (let px = -1; px <= r.w; px++) {
-      const qx = Math.min(r.w - 1, Math.max(0, px)), qy = Math.min(r.h - 1, Math.max(0, py)); const th = ((qx + 0.5) / r.w) * TAU - Math.PI, y = r.y1 - ((qy + 0.5) / r.h) * (r.y1 - r.y0);
-      r.paint(th, y, o, qx, qy); const q = ((r.y + py) * this.W + r.x + px) * 4; D[q] = o[0]; D[q + 1] = o[1]; D[q + 2] = o[2]; D[q + 3] = 255;
-    }
+  paint(fine = null) {
+    const S = this.S, CW = this.W * S, CH = this.H * S; const c = document.createElement('canvas'); c.width = CW; c.height = CH; const g = c.getContext('2d'); const id = g.createImageData(CW, CH); const D = id.data; const o = [0, 0, 0];
+    for (const r of this.parts) { const w = r.w * S, h = r.h * S; for (let py = -S; py < h + S; py++) for (let px = -S; px < w + S; px++) {
+      const fx = Math.min(w - 1, Math.max(0, px)), fy = Math.min(h - 1, Math.max(0, py)); const th = ((fx + 0.5) / w) * TAU - Math.PI, y = r.y1 - ((fy + 0.5) / h) * (r.y1 - r.y0);
+      r.paint(th, y, o, (fx / S) | 0, (fy / S) | 0, fx, fy); fine?.(o, fx, fy, th, y); const q = ((r.y * S + py) * CW + r.x * S + px) * 4; D[q] = o[0]; D[q + 1] = o[1]; D[q + 2] = o[2]; D[q + 3] = 255;
+    } }
     g.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.anisotropy = 4; return t;
   }
+}
+/** Isaac's fine pass at the doubled page: a woven fibre on the wool, linen and breeches (skin, gilt and hair stay clean) */
+function isaacFine(o, fx, fy) {
+  const r = o[0], g = o[1], b = o[2]; if (r > 150 && r > b * 1.25 && g > 110) return; // skin and gilt
+  const k = ((fx + fy) & 3) === 1 ? 1.045 : ((fx - fy) & 7) === 0 ? 0.955 : 1; o[0] = Math.min(255, r * k); o[1] = Math.min(255, g * k); o[2] = Math.min(255, b * k);
 }
 // palette: navy wool, gilt, crimson damask, linen, deep-brown breeches, oxblood-brown leather, warm skin, chestnut hair
 const NAVY = [34, 43, 86], NAVY_D = [22, 28, 60], NAVY_L = [50, 62, 112], GILT = [228, 182, 80], GILT_L = [255, 232, 150], GILT_D = [156, 108, 44];
@@ -110,7 +115,7 @@ const hairRow = (thDeg) => { const a = Math.abs(thDeg); return a < 10 ? 8.9 : a 
 
 let BODYTEX = null, HAIRTEX = null, BODYGEO = null, HEADGEO = null, HAIRGEO = null, HANDP = null, BOOTP = null;
 function buildIsaacGeo(L) {
-  if (BODYGEO) return BODYGEO; HANDP = BOOTP = null; const r = L.dims.rest; const AT = new Atlas(256, 256); const G = new Geo();
+  if (BODYGEO) return BODYGEO; HANDP = BOOTP = null; const r = L.dims.rest; const AT = new Atlas(256, 256, 2); const G = new Geo();
   const sh = r.uarmL[0], hx = r.thighL[0];
   // ---------------- torso (coat over a crimson waistcoat, linen at the throat): rows at hip, waist, ribs, chest, shoulder, trapezius
   const TA = [-180, -158, -132, -106, -82, -58, -36, -22, -9, 9, 22, 36, 58, 82, 106, 132, 158, 180];
@@ -206,7 +211,7 @@ function buildIsaacGeo(L) {
     G.loft(rings); boot(G, AT, r, S, sd);
   }
   // shared textures: the atlas and the hair page
-  BODYTEX = AT.paint();
+  BODYTEX = AT.paint(isaacFine);
   return (BODYGEO = G.build());
 }
 function wTorso(y, x) {

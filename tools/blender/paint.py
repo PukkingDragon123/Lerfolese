@@ -185,7 +185,11 @@ def image(name, arr, srgb=True):
 
 
 def material(ob, name, rgb, orm, em=None):
-    """one Principled BSDF: base colour, metallic-roughness (G rough, B metal) and an optional emission map"""
+    """one Principled BSDF: base colour, metallic-roughness (G rough, B metal) and an optional emission map. At 1024 the
+    colour map keeps every texel; occlusion-roughness-metal and emission (broad zones) are stored at half size."""
+    if rgb.shape[0] >= 1024:
+        orm = orm[::2, ::2].copy()
+        if em is not None: em = em[::2, ::2].copy()
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bsdf = nt.nodes['Principled BSDF']
     t = nt.nodes.new('ShaderNodeTexImage'); t.image = image(name + '_col', rgb); t.interpolation = 'Closest'; nt.links.new(t.outputs['Color'], bsdf.inputs['Base Color'])
     o = nt.nodes.new('ShaderNodeTexImage'); o.image = image(name + '_orm', orm, False); o.interpolation = 'Closest'
@@ -198,7 +202,7 @@ def material(ob, name, rgb, orm, em=None):
 
 def texture(ob, name, size, paint, extra=None, ao_dist=0.35):
     """unwrap, bake AO, rasterise, paint(Painter) and build the material; returns the Painter"""
-    unwrap(ob); ao = bake_ao(ob, size, dist=ao_dist); S = surface(ob, size, ao, extra); pt = Painter(S); paint(pt)
+    unwrap(ob); ao = bake_ao(ob, size, samples=16 if size > 512 else 24, dist=ao_dist); S = surface(ob, size, ao, extra); pt = Painter(S); paint(pt)
     left = (~pt.done).sum()
     if left: pt.put(~pt.done, ramp('#3a3030', '#6a5a50', '#9a8a78'), pt.base_L())
     rgb, orm, em, has_em = pt.finish(size); material(ob, name, rgb, orm, em if has_em else None)

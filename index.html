@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Lerfolese</title>
 <meta name="description" content="Lerfolese: a science-magic deckbuilder. Young Isaac Newton combines Apple, Mass, Force and Motion into real moves and argues with Greek gods.">
-<meta name="theme-color" content="#020106">
+<meta name="theme-color" content="#2c4234">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='7' y='1' width='2' height='3' fill='%235a3622'/%3E%3Crect x='9' y='2' width='3' height='2' fill='%235f8a3a'/%3E%3Crect x='3' y='4' width='10' height='9' fill='%23c8443a'/%3E%3Crect x='2' y='6' width='12' height='6' fill='%23c8443a'/%3E%3Crect x='4' y='6' width='2' height='3' fill='%23f6b3a0'/%3E%3Crect x='4' y='13' width='8' height='2' fill='%238f2a2e'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles/main.css">
 <script type="importmap">
@@ -21,52 +21,67 @@
 <canvas id="game" tabindex="0" aria-label="Lerfolese game canvas"></canvas>
 <div id="boot"><canvas id="boot-cv"></canvas></div>
 <script>
-// First frame: deep space (soft nebula veils in the violet / teal / gold of src/gfx/spacebg.js, fine twinkling stars, the
-// near star with breathing diffraction spikes), a glossy apple turning slowly where the 3D time-lapse apple will appear,
-// and a thin line of golden light for progress. No text. Drawn in the same slight pixel look as the loading scene (an
-// art buffer of about 540 rows, upscaled in whole blocks), so the hand-off to the module scene is seamless.
+// First frame: the loading scene's garden, out of focus (the same daylight colours, soft painterly shapes, slow light
+// shafts and drifting dust), with the walnut percent plaque already in its place at the bottom. The plaque's painter
+// (window.__lfPlaque) is shared with the 3D loading scene (src/scenes/menu.js), so when the boot canvas fades out over
+// the real garden the plaque does not move or change, and the garden simply comes into focus. No game name.
 (function () {
-  var cv = document.getElementById('boot-cv'), g = cv.getContext('2d'), st = { p: 0.04, shown: 0.04 }, W = 0, H = 0, B = 1, AW = 0, AH = 0, dpr = 1, neb = null, art = null, a = null, stars = [], t0 = performance.now();
-  window.__boot = function (m, p) { if (p != null) st.p = Math.max(st.p, p / 100); };
   function h(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
   function vn(x, y) { var i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); var a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
-  function fbm(x, y) { var s = 0, a = 0.5; for (var o = 0; o < 5; o++) { s += a * vn(x, y); x = x * 2.03 + 1.7; y = y * 2.03 + 9.2; a *= 0.5; } return s; }
-  function sm(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
-  var BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  function paintNebula() { // soft gas computed on a coarse grid, smoothed up to the art resolution, then stepped in ordered-dither bands (fine pixel-art gas)
-    var nw = 360, nh = Math.round(360 * AH / AW), c = document.createElement('canvas'); c.width = nw; c.height = nh; var x2 = c.getContext('2d'), im = x2.createImageData(nw, nh), D = im.data, asp = nw / nh;
-    for (var y = 0; y < nh; y++) for (var x = 0; x < nw; x++) { var u = x / nw * asp * 2.2, v = y / nh * 2.2; var wx = fbm(u * 1.3 + 3.1, v * 1.3), wy = fbm(u * 1.3 - 5.2, v * 1.3 + 2.4);
-      var vi = fbm(u + wx * 1.6, v + wy * 1.6), te = fbm(u * 1.6 - wy * 1.2 + 7.0, v * 1.6 + wx * 1.2), dust = fbm(u * 3.1 + 11.0, v * 3.1); var band = Math.exp(-Math.pow((y / nh - 0.55 + (x / nw - 0.5) * 0.35) * 2.6, 2));
-      var dv = sm(0.45, 0.85, vi) * (0.3 + band) * (1 - sm(0.5, 0.8, dust) * 0.7), dt = sm(0.55, 0.9, te) * band * (1 - sm(0.5, 0.8, dust) * 0.6);
-      var sx = x / nw - 0.77, sy = (1 - y / nh) - 0.78, sd = Math.sqrt(sx * sx * asp * asp + sy * sy), dg = sm(0.4, 0.8, vi) * Math.max(0, 0.36 - sd) * 2.6;
-      var r = 2 + dv * 120 + dt * 18 + dg * 230, gg = 1 + dv * 50 + dt * 110 + dg * 130, b = 6 + dv * 160 + dt * 105 + dg * 40; var L = r * 0.3 + gg * 0.55 + b * 0.15; r = L * 0.72 + r * 0.2; gg = L * 0.8 + gg * 0.2; b = L * 1.0 + b * 0.22 + 4; /* desaturated navy and charcoal */ var i = (y * nw + x) * 4; D[i] = Math.min(255, r * 0.75); D[i + 1] = Math.min(255, gg * 0.75); D[i + 2] = Math.min(255, b * 0.75); D[i + 3] = 255; }
-    x2.putImageData(im, 0, 0); var o = document.createElement('canvas'); o.width = AW; o.height = AH; var og = o.getContext('2d'); og.imageSmoothingEnabled = true; og.imageSmoothingQuality = 'high'; og.drawImage(c, 0, 0, AW, AH);
-    var id = og.getImageData(0, 0, AW, AH), E = id.data, step = 7; for (var yy = 0; yy < AH; yy++) for (var xx = 0; xx < AW; xx++) { var q = (BAY[(yy & 3) * 4 + (xx & 3)] + 0.5) / 16, j = (yy * AW + xx) * 4; for (var k = 0; k < 3; k++) E[j + k] = Math.min(255, Math.floor(E[j + k] / step + q) * step); }
-    og.putImageData(id, 0, 0); return o; }
-  function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr); cv.width = W; cv.height = H;
-    var blk = Math.max(1, Math.round(H / 533)); B = blk * Math.max(1, Math.floor(Math.ceil(H / blk) / 360)); /* the loading scene's grain: the engine's ~540-row art block, space drawn at ~360 rows */ AW = Math.ceil(W / B); AH = Math.ceil(H / B); art = document.createElement('canvas'); art.width = AW; art.height = AH; a = art.getContext('2d');
-    neb = paintNebula(); stars = []; for (var i = 0; i < Math.round(AW * AH / 2200); i++) stars.push([Math.floor(h(i, 7) * AW), Math.floor(h(i, 13) * AH), h(i, 29), h(i, 31), h(i, 37)]); }
-  function apple(cx, cy, R, t) { // a glossy red apple turning slowly: the stem, leaf and gloss slide round with the spin
-    var sp = t * 0.62, sx = Math.sin(sp), cx2 = Math.cos(sp); a.save(); a.translate(cx, cy);
-    a.beginPath(); a.moveTo(0, -R * 0.62); a.bezierCurveTo(R * 0.55, -R * 1.05, R * 1.18, -R * 0.55, R * 1.02, R * 0.2); a.bezierCurveTo(R * 0.9, R * 0.85, R * 0.42, R * 1.05, 0, R * 0.86); a.bezierCurveTo(-R * 0.42, R * 1.05, -R * 0.9, R * 0.85, -R * 1.02, R * 0.2); a.bezierCurveTo(-R * 1.18, -R * 0.55, -R * 0.55, -R * 1.05, 0, -R * 0.62); a.closePath();
-    var gr = a.createLinearGradient(-R, -R, R * 0.9, R); gr.addColorStop(0, '#5a0e14'); gr.addColorStop(0.45, '#a8222a'); gr.addColorStop(0.75, '#d8423a'); gr.addColorStop(1, '#f07a52'); a.fillStyle = gr; a.fill();
-    a.save(); a.clip(); var sh = a.createLinearGradient(-R, 0, R * 0.2, 0); sh.addColorStop(0, 'rgba(8,4,20,0.7)'); sh.addColorStop(1, 'rgba(8,4,20,0)'); a.fillStyle = sh; a.fillRect(-R * 1.3, -R * 1.3, R * 2.6, R * 2.6);
-    a.strokeStyle = 'rgba(98,216,230,0.75)'; a.lineWidth = Math.max(1, R * 0.06); a.beginPath(); a.moveTo(-R * 0.35, -R * 0.78); a.bezierCurveTo(-R * 0.95, -R * 0.55, -R * 1.05, 0, -R * 0.9, R * 0.45); a.stroke(); // the nebula's cool rim
-    a.strokeStyle = 'rgba(255,214,150,0.85)'; a.lineWidth = Math.max(1, R * 0.07); a.beginPath(); a.moveTo(R * 0.35, -R * 0.75); a.bezierCurveTo(R * 0.95, -R * 0.55, R * 1.05, 0, R * 0.92, R * 0.42); a.stroke(); // the star's warm light
-    var hx = R * (0.42 + 0.16 * sx); a.fillStyle = 'rgba(255,244,228,' + (0.75 + 0.15 * cx2) + ')'; a.beginPath(); a.moveTo(hx - R * 0.14, -R * 0.42); a.quadraticCurveTo(hx + R * 0.2, -R * 0.38, hx + R * 0.16, -R * 0.08); a.quadraticCurveTo(hx, -R * 0.3, hx - R * 0.14, -R * 0.42); a.fill(); a.restore(); // the gloss
-    var stx = R * 0.16 * sx; a.strokeStyle = '#4a2a14'; a.lineWidth = Math.max(1, R * 0.08); a.lineCap = 'round'; a.beginPath(); a.moveTo(stx, -R * 0.6); a.quadraticCurveTo(stx + R * 0.05, -R * 0.95, stx + R * 0.18 * cx2, -R * 1.12); a.stroke();
-    a.save(); a.translate(stx + R * 0.12, -R * 0.95); a.scale(cx2, 1); a.fillStyle = cx2 > 0 ? '#5f8a3a' : '#466c2a'; a.beginPath(); a.moveTo(0, 0); a.bezierCurveTo(R * 0.28, -R * 0.4, R * 0.73, -R * 0.25, R * 0.83, -R * 0.1); a.bezierCurveTo(R * 0.58, R * 0.1, R * 0.23, R * 0.13, 0, 0); a.fill(); a.restore(); a.restore(); }
+  var WAL = [[28, 13, 6], [46, 22, 10], [66, 34, 15], [87, 48, 22], [110, 63, 30], [138, 82, 40], [168, 106, 54]], GLD = [[58, 30, 6], [110, 66, 14], [168, 112, 30], [216, 162, 56], [246, 210, 119], [255, 244, 192]], INK = [18, 8, 4];
+  // the plaque: pixel-art walnut (grain, a knot, a 1-px bevel), a gilt bead round a rounded inset, a progress groove inlaid
+  // with gold leaf; then the percent in crisp gilded, engraved Alagard. aw x ah: its art grid (16 texels per UI unit).
+  window.__lfPlaque = function (cv, pct, aw, ah) {
+    var W = cv.width, H = cv.height, a = document.createElement('canvas'); a.width = aw; a.height = ah; var x2 = a.getContext('2d'), im = x2.createImageData(aw, ah), D = im.data, p = Math.max(0, Math.min(1, pct / 100));
+    function put(x, y, c) { if (x < 0 || y < 0 || x >= aw || y >= ah) return; var i = (y * aw + x) * 4; D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; D[i + 3] = 255; }
+    var kx = Math.round(aw * 0.78), ky = Math.round(ah * 0.36);
+    for (var y = 0; y < ah; y++) for (var x = 0; x < aw; x++) { var l = 2 + Math.floor(vn(x * 0.1, y * 0.55 + 3.1) * 2.4 + vn(x * 0.37, y * 1.6 + 9) * 0.8);
+      var kd = Math.sqrt((x - kx) * (x - kx) / 9 + (y - ky) * (y - ky) / 1.6); if (kd < 1) l = 1; else if (kd < 2.6 && Math.floor(kd * 1.6) % 2 === 0) l -= 1; if (h(x, y * 3.1) < 0.05) l -= 1;
+      if (y === 0 || x === 0) l += 2; else if (y === 1 || x === 1) l += 1; if (y === ah - 1 || x === aw - 1) l -= 2; else if (y === ah - 2 || x === aw - 2) l -= 1; put(x, y, WAL[Math.max(0, Math.min(6, l))]); }
+    var R = 3, x0 = 2, y0 = 2, x1 = aw - 3, y1 = ah - 3; // the bead: a rounded rectangle, lit top-left, its beads catching the light
+    function bead(x, y, top) { put(x, y, GLD[(x + y) % 2 ? (top ? 4 : 2) : top ? 5 : 3]); }
+    for (var x = x0 + R; x <= x1 - R; x++) { bead(x, y0, 1); bead(x, y1, 0); put(x, y0 + 1, INK); put(x, y1 + 1, WAL[0]); }
+    for (var y = y0 + R; y <= y1 - R; y++) { bead(x0, y, 1); bead(x1, y, 0); put(x0 + 1, y, INK); put(x1 + 1, y, WAL[0]); }
+    for (var c = 0; c < 4; c++) { var cx = c & 1 ? x1 - R : x0 + R, cy = c & 2 ? y1 - R : y0 + R; for (var t = 0; t < 24; t++) { var an = (t / 24) * Math.PI / 2, ux = (c & 1 ? 1 : -1) * Math.cos(an), uy = (c & 2 ? 1 : -1) * Math.sin(an); bead(Math.round(cx + ux * R), Math.round(cy + uy * R), !(c & 2)); } }
+    var gx0 = 7, gx1 = aw - 8, gy = ah - 8, fx = gx0 + Math.round((gx1 - gx0) * p); // the groove, gold leaf laid in as it loads
+    for (var x = gx0 - 1; x <= gx1 + 1; x++) { put(x, gy, INK); put(x, gy + 3, WAL[5]); }
+    for (var x = gx0; x <= gx1; x++) { var on = x < fx; put(x, gy + 1, on ? GLD[(x * 7) % 9 === 0 ? 5 : 4] : [30, 14, 7]); put(x, gy + 2, on ? GLD[2] : [40, 19, 9]); }
+    put(gx0 - 1, gy + 1, INK); put(gx0 - 1, gy + 2, INK); put(gx1 + 1, gy + 1, WAL[4]); put(gx1 + 1, gy + 2, WAL[4]); if (p > 0 && p < 1) { put(fx - 1, gy + 1, GLD[5]); put(fx - 1, gy + 2, GLD[4]); }
+    x2.putImageData(im, 0, 0); var g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.imageSmoothingEnabled = false; g.drawImage(a, 0, 0, W, H);
+    if (document.fonts && document.fonts.check && !document.fonts.check('32px Alagard')) return false;
+    var k = W / aw, cap = 9.6 * k, px = cap / 0.6875, X = W / 2, Y = 14.2 * k; var str = Math.round(pct) + '%';
+    g.font = px.toFixed(1) + 'px Alagard'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+    g.fillStyle = 'rgba(8,3,1,0.9)'; g.fillText(str, X + k * 0.35, Y + k * 0.7); // cut into the wood: its shadow wall
+    g.lineWidth = px * 0.16; g.strokeStyle = '#140804'; g.strokeText(str, X, Y);
+    var gr = g.createLinearGradient(0, Y - cap, 0, Y); gr.addColorStop(0, '#fff1b0'); gr.addColorStop(0.42, '#f2c35a'); gr.addColorStop(1, '#a8661a'); g.fillStyle = gr; g.fillText(str, X, Y);
+    g.save(); g.beginPath(); g.rect(0, Y - cap * 1.02, W, cap * 0.2); g.clip(); g.fillStyle = '#fff8dc'; g.fillText(str, X, Y); g.restore(); return true;
+  };
+  var cv = document.getElementById('boot-cv'), g = cv.getContext('2d'), st = { p: 0, shown: 0 }, W = 0, H = 0, dpr = 1, bg = null, motes = [], pl = null, plPct = -1, plOk = false, t0 = performance.now();
+  window.__bootPct = 0; window.__boot = function (m, p) { if (p != null) st.p = Math.max(st.p, p); };
+  try { document.fonts.load('32px Alagard'); } catch (e) { /* */ }
+  // the garden out of focus: the sky, the old tree's dark mass and the canopy, the warm golden grass; painted small, soft
+  var SKY = [[0, [44, 66, 52]], [0.15, [40, 58, 40]], [0.25, [78, 80, 32]], [0.38, [110, 102, 24]], [0.6, [116, 104, 22]], [0.84, [98, 90, 18]], [1, [82, 74, 12]]]; // (sampled from the 3D scene: foliage over golden-olive grass)
+  function lerpC(st0, y) { for (var i = 1; i < st0.length; i++) if (y <= st0[i][0]) { var a = st0[i - 1], b = st0[i], t = (y - a[0]) / (b[0] - a[0]); t = t * t * (3 - 2 * t); return [a[1][0] + (b[1][0] - a[1][0]) * t, a[1][1] + (b[1][1] - a[1][1]) * t, a[1][2] + (b[1][2] - a[1][2]) * t]; } return st0[st0.length - 1][1]; }
+  function paintBG() {
+    var w = 120, hh = Math.max(40, Math.round(120 * H / W)), c = document.createElement('canvas'); c.width = w; c.height = hh; var x2 = c.getContext('2d'), im = x2.createImageData(w, hh), D = im.data;
+    for (var y = 0; y < hh; y++) for (var x = 0; x < w; x++) { var u = x / w, v = y / hh, col = lerpC(SKY, v + (vn(u * 6, v * 3) - 0.5) * 0.06);
+      var tree = Math.max(0, 1 - Math.abs(u - 0.27) * 7) * (v < 0.3 ? 1 : 0) * (0.7 + vn(u * 9, v * 7) * 0.3); var fol = (v < 0.26 ? 1 : 0) * Math.max(0, vn(u * 7 + 2, v * 9) - 0.35) * (1 - v * 3.2);
+      col = [col[0] + (34 - col[0]) * tree * 0.6, col[1] + (30 - col[1]) * tree * 0.6, col[2] + (26 - col[2]) * tree * 0.6]; col = [col[0] + (30 - col[0]) * fol, col[1] + (70 - col[1]) * fol, col[2] + (40 - col[2]) * fol];
+      if (v > 0.24) { var gn = vn(u * 14, v * 22) - 0.5, fl = h(x, y) > 0.985 ? 60 : 0; col = [col[0] + gn * 46 + fl, col[1] + gn * 40 + fl, col[2] + gn * 10 + fl * 0.6]; var sp = Math.max(0, 1 - Math.sqrt((u - 0.5) * (u - 0.5) * 9 + (v - 0.55) * (v - 0.55) * 30) - (vn(u * 8, v * 8) - 0.5) * 0.5); col = [col[0] + (92 - col[0]) * sp * 0.6, col[1] + (60 - col[1]) * sp * 0.6, col[2] + (30 - col[2]) * sp * 0.6]; } // grass, wildflower flecks, the bare soil in the middle
+      var i = (y * w + x) * 4; D[i] = col[0]; D[i + 1] = col[1]; D[i + 2] = col[2]; D[i + 3] = 255; }
+    x2.putImageData(im, 0, 0); var o = document.createElement('canvas'); o.width = W; o.height = H; var og = o.getContext('2d'); og.imageSmoothingEnabled = true; og.imageSmoothingQuality = 'high'; og.drawImage(c, 0, 0, W, H); return o; }
+  function plRect() { var u = innerHeight / (2 * Math.tan(Math.PI / 12) * 40), pw = 3.625 * u, ph = 1.5 * u; return { x: innerWidth / 2 - pw / 2, y: innerHeight - 1.75 * u - ph / 2, w: pw, h: ph, r: 0.3 * u }; } // (the 3D plaque: 3.6 x 1.5 UI units, 1.75 above the bottom)
+  function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr); cv.width = W; cv.height = H; bg = paintBG(); motes = []; for (var i = 0; i < 70; i++) motes.push([h(i, 3), h(i, 5), h(i, 7), h(i, 9)]); plPct = -1; }
   function frame() { var el = document.getElementById('boot'); if (!el || el.classList.contains('done')) return; requestAnimationFrame(frame);
-    var t = (performance.now() - t0) / 1000; a.imageSmoothingEnabled = false; a.drawImage(neb, 0, 0);
-    for (var i = 0; i < stars.length; i++) { var s = stars[i], tw = 0.55 + 0.45 * Math.sin(t * (0.7 + s[2] * 3) + s[2] * 40); a.globalAlpha = tw * (0.35 + s[4] * 0.65); a.fillStyle = s[3] > 0.85 ? '#ffe8c8' : '#c8d4ff'; a.fillRect(s[0], s[1], s[3] > 0.93 ? 2 : 1, s[3] > 0.93 ? 2 : 1); }
-    a.globalAlpha = 1; var sx = Math.round(AW * 0.77), sy = Math.round(AH * 0.22), sp = Math.round((36 + Math.sin(t * 1.3) * 7) * AH / 540); // the near star: core and breathing spikes, one art pixel wide
-    a.globalCompositeOperation = 'lighter'; for (var k = 0; k < 2; k++) { var gr = k ? a.createLinearGradient(sx, sy - sp, sx, sy + sp) : a.createLinearGradient(sx - sp, sy, sx + sp, sy); gr.addColorStop(0, 'rgba(255,200,120,0)'); gr.addColorStop(0.5, 'rgba(255,240,210,0.95)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); a.fillStyle = gr; if (k) a.fillRect(sx, sy - sp, 1, sp * 2); else a.fillRect(sx - sp, sy, sp * 2, 1); }
-    a.fillStyle = '#fff6e6'; a.fillRect(sx - 1, sy - 1, 3, 3); a.globalCompositeOperation = 'source-over';
-    // (no 2D apple here: the real 3D apple appears in the loading scene) apple(AW / 2, AH * 0.5 + Math.sin(t * 0.8) * 1.5, Math.min(AW, AH) * 0.045, t);
-    st.shown += (st.p - st.shown) * 0.08; var lw = Math.round(Math.min(AW, AH) * 0.22), lx = Math.round(AW / 2 - lw / 2), ly = Math.round(AH * 0.5 + Math.min(AW, AH) * 0.11); // progress: a thin line of golden light
-    a.fillStyle = 'rgba(120,90,160,0.35)'; a.fillRect(lx, ly, lw, 1); var pw = Math.round(lw * st.shown); a.fillStyle = '#e6a43a'; a.fillRect(lx, ly, Math.max(0, pw - 3), 1); a.fillStyle = '#ffe096'; a.fillRect(lx + pw - 3, ly, 3, 1);
-    a.globalCompositeOperation = 'lighter'; a.fillStyle = 'rgba(255,230,170,0.9)'; a.fillRect(lx + pw - 1, ly - 1, 1, 3); a.globalCompositeOperation = 'source-over';
-    g.imageSmoothingEnabled = false; g.drawImage(art, 0, 0, AW * B, AH * B); }
+    var t = (performance.now() - t0) / 1000; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(bg, 0, 0);
+    g.globalCompositeOperation = 'lighter'; for (var s = 0; s < 3; s++) { var sx = W * (0.38 + s * 0.17) + Math.sin(t * 0.3 + s) * W * 0.01, sw = W * (0.07 - s * 0.015); g.save(); g.translate(sx, 0); g.transform(1, 0, -0.62, 1, 0, 0); var gr = g.createLinearGradient(-sw, 0, sw, 0); var al = (0.07 - s * 0.015) * (0.85 + 0.15 * Math.sin(t * 0.6 + s * 2)); gr.addColorStop(0, 'rgba(240,246,255,0)'); gr.addColorStop(0.5, 'rgba(240,246,255,' + al + ')'); gr.addColorStop(1, 'rgba(240,246,255,0)'); g.fillStyle = gr; g.fillRect(-sw, 0, sw * 2, H * 0.8); g.restore(); }
+    for (var i = 0; i < motes.length; i++) { var m = motes[i], mx = ((m[0] + t * (0.006 + m[2] * 0.01)) % 1) * W, my = (m[1] * 0.75 + Math.sin(t * 0.5 + m[3] * 9) * 0.01) * H; g.globalAlpha = (0.35 + 0.45 * Math.sin(t * (0.8 + m[3] * 2) + m[2] * 30)) * 0.8; g.fillStyle = '#fffbe8'; var ms = Math.max(1, Math.round(dpr * (m[3] > 0.8 ? 2 : 1.4))); g.fillRect(Math.round(mx), Math.round(my), ms, ms); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    st.shown += (Math.min(6, st.p * 0.08 + t * 1.2) - st.shown) * 0.08; var pct = Math.floor(st.shown); window.__bootPct = pct; // the boot covers the first few percent: fonts, then the scene's modules
+    var R = plRect(); if (!pl) pl = document.createElement('canvas'); var pw = Math.round(R.w * dpr), ph = Math.round(R.h * dpr); if (pl.width !== pw || pl.height !== ph) { pl.width = pw; pl.height = ph; plPct = -1; }
+    if (pct !== plPct || !plOk) { plOk = window.__lfPlaque(pl, pct, 58, 24) !== false; plPct = pct; }
+    g.save(); g.shadowColor = 'rgba(20,12,6,0.45)'; g.shadowBlur = 10 * dpr; g.shadowOffsetY = 3 * dpr; g.beginPath(); var x = R.x * dpr, y = R.y * dpr, w = R.w * dpr, hh = R.h * dpr, r = R.r * dpr; g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = '#2e160a'; g.fill(); g.restore();
+    g.save(); g.clip(); g.imageSmoothingEnabled = false; g.drawImage(pl, x, y, w, hh); g.restore(); }
   resize(); addEventListener('resize', resize); frame();
 })();
 </script>

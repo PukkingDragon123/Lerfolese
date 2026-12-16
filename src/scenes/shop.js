@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Signboard, Paper, Tag } from '../ui3d/objects.js';
 import { uiPos } from '../ui3d/craft.js';
+import { readK } from '../ui3d/worldkit.js';
 import { prop } from '../models/lowprops.js';
 import { UIScreen, tabletopWorld } from '../ui3d/widgets.js';
 import { CloudButton as Button3D } from '../ui3d/instruments.js'; // buttons are soft clouds
@@ -38,11 +39,12 @@ export default class ShopScene extends UIScreen {
     const wares = [...charmChoices(run, 3).map((id) => ({ id, price: CHARMS[id].price + run.rng.int(-5, 10) })), ...itemChoices(run, 'event', 1).map((id) => ({ id, price: 115 + run.rng.int(0, 45) })), { id: 'antikythera', chart: true, price: 50 + 10 * ((run.hands?.[this.chartHand] || 1) - 1) }];
     const sp = Math.min(4.6, (2 * W - 2.4) / wares.length), sz = Math.min(2.4, sp * 0.52);
     wares.forEach((w, i) => { const x = (i - (wares.length - 1) / 2) * sp; const t = new ItemToken(w.id, { size: sz }); t.group.position.set(x, 0.9, 3); this.root.add(t.group);
-      const tag = new Tag(String(w.price), { icon: 'coin' }); uiPos(tag.group, x, -1.85, 3.2); this.root.add(tag.group); this.tags.push(tag); this.wares.push({ ...w, t, tag, x }); });
+      const tag = new Tag(String(w.price), { icon: 'coin' }); uiPos(tag.group, x, -1.85, 3.2); tag.group.scale.setScalar(Math.min(1.3 * readK(1.4), (sp - 0.35) / tag.w)); /* bigger: the price is the point, but never wider than its pedestal slot */ this.root.add(tag.group); this.tags.push(tag); this.wares.push({ ...w, t, tag, x }); });
     this.ownRow();
     this.rem = this.addButton(new Button3D(`Remove a card · ${this.removeCost}g`, () => this.serviceRemove(), { w: 8, h: 1.2, size: 46, color: 'red' }), -5.6, -H + 3.2, 2);
     this.up = this.addButton(new Button3D(`Upgrade a card · ${this.upCost}g`, () => this.serviceUpgrade(), { w: 8, h: 1.2, size: 46, color: 'teal' }), 4.8, -H + 3.2, 2);
-    this.addButton(new Button3D('Leave', () => this.leave(), { w: 4, h: 1.2, size: 56 }), W - 3.2, -H + 1.5, 2);
+    this.leaveB = this.addButton(new Button3D('Leave', () => this.leave(), { w: 4, h: 1.2, size: 56 }), 0, 0, 2); uiPos(this.leaveB.group, W - 0.4 - this.leaveB.w / 2, -H + 0.35 + this.leaveB.h / 2, 2);
+    { const gap = 0.9, k = (40 - 2) / 40, room = 2 * W - 2 * this.leaveB.w - 1.6, s = Math.min(1, room / (this.rem.w + this.up.w + gap)); for (const b of [this.rem, this.up]) b.group.scale.setScalar(s); this.rem.group.position.x = -(gap / 2 + this.rem.w / 2) * k * s; this.up.group.position.x = (gap / 2 + this.up.w / 2) * k * s; } // side by side about the centre, never overlapping
   }
   quip(t) { const W = this.W, H = this.H; this.bubble.show([[[t, '#2a160c']]], -W + 1.2, H - 6.6, 4); const k = 36 / 40; this.bubble.baseScale = k; this.bubble.group.position.set((-W + 0.8 + this.bubble.w / 2) * k, (H - 4.0) * k, 4); this.bubble.kick(0.8); audio.play('paper_rustle', { vol: 0.35 }); }
   // your charms, small, in slot order (they fire left to right); click one twice to sell it for half its price

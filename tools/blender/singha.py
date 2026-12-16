@@ -12,7 +12,7 @@ import kit as K, paint as PA, styles as ST, human as HU
 from kit import V
 
 A = K.args(); K.reset(); NAME = 'singha'
-PART = {'body': 0, 'gold': 1, 'eye': 2, 'fang': 3}
+PART = {'body': 0, 'gold': 1, 'eye': 2, 'fang': 3, 'jewel': 4}
 G = PART['gold']
 J = dict(pelvis=V(0, 0.6, 1.0), spine1=V(0, 0.25, 1.02), spine2=V(0, -0.12, 1.06), spine3=V(0, -0.46, 1.1), neck1=V(0, -0.64, 1.2), neck2=V(0, -0.76, 1.42),
          head=V(0, -0.84, 1.6), jaw=V(0, -0.9, 1.5), farm=V(0.2, -0.5, 0.92), fore=V(0.22, -0.58, 0.5), fpaw=V(0.22, -0.6, 0.13), ftoe=V(0.22, -0.76, 0.04),
@@ -48,7 +48,7 @@ parts += [K.ellipsoid('skull', H + V(0, 0.02, 0.04), (0.2, 0.2, 0.18)), K.ellips
           K.ellipsoid('chin', H + V(0, -0.25, -0.17), (0.06, 0.04, 0.04))]
 parts += HU.mirror(lambda s, L: [K.ellipsoid('cheek', H + V(0.12 * s, -0.12, -0.03), (0.09, 0.09, 0.08)), K.ellipsoid('ear', H + V(0.15 * s, 0.06, 0.17), (0.05, 0.03, 0.06))])
 parts.append(K.loft('tail', TAIL, lambda t: (0.06 - 0.035 * t, 0.06 - 0.035 * t), sides=7, n=14, up=(1, 0, 0)))
-body = K.flesh(parts, NAME, voxel=0.012, smooth=3, smooth_k=0.5, tris=8500)
+body = K.flesh(parts, NAME, voxel=0.0105, smooth=3, smooth_k=0.5, tris=13500)
 
 # ---------------------------------------------------------------- hard parts: the mane of flames, tufts, eyes, fangs, claws
 hard = []
@@ -68,7 +68,7 @@ for s, L in ((1, 'L'), (-1, 'R')):
             hard.append(K.loft('claw', [c, c + V(0, -0.05, -0.03)], lambda t: (0.012 * (1 - t) + 0.002, 0.012 * (1 - t) + 0.002), sides=4, n=3, part=PART['fang'], bone=bone))
 # the mane: four rows of broad kranok locks laid over the head and neck, overlapping like roof tiles, curling back
 NECKC = [H + V(0, 0.05, 0.0), J['neck2'] + V(0, 0.0, 0.02), J['neck1'] + V(0, 0.02, 0.04), J['spine3'] + V(0, 0.0, 0.08)]
-for ring_i, (r, n, size, span) in enumerate(((0.25, 11, 0.3, 250), (0.3, 12, 0.34, 270), (0.31, 12, 0.34, 280), (0.29, 11, 0.3, 270))):
+for ring_i, (r, n, size, span) in enumerate(((0.25, 14, 0.3, 250), (0.3, 15, 0.34, 270), (0.31, 15, 0.34, 280), (0.29, 14, 0.3, 270))):
     c = NECKC[ring_i]; nxt = NECKC[min(3, ring_i + 1)]; back = (nxt - c).normalized() if ring_i < 3 else V(0, 1, -0.2).normalized()
     if ring_i == 0: back = V(0, 1, 0.1).normalized()
     u0 = V(0, 0, 1) - back * back.z; u0.normalize(); w0 = back.cross(u0).normalized()
@@ -79,6 +79,21 @@ for ring_i, (r, n, size, span) in enumerate(((0.25, 11, 0.3, 250), (0.3, 12, 0.3
         bone = 'head' if ring_i == 0 else 'neck2' if ring_i == 1 else 'neck1' if ring_i == 2 else 'spine3'
         hard.append(K.plate('mane', K.kranok_outline(size, size * 0.5, size * 0.28 * (1 if math.sin(a) >= 0 else -1), 1, 8), 0.016, inset=0.3, relief=0.4, part=G, bone=bone,
                             place=K.placer(base, xd, yd, bend=0.0, bow=-0.8)))
+# detail: chest curls under the mane, a gilt collar with bells, incisors, gilded eye rims
+for k in range(5):
+    a = (k - 2) * 0.32; c = V(math.sin(a) * 0.2, -0.82 - 0.04 * math.cos(a), 0.98 - 0.05 * abs(k - 2))
+    hard.append(K.plate('curl', K.kranok_outline(0.18, 0.09, 0.07 * (1 if k % 2 else -1), 1, 8), 0.012, inset=0.3, relief=0.4, part=G, bone='spine3',
+                        place=K.placer(c, V(math.cos(a), math.sin(a) * 0.3, 0), V(math.sin(a) * 0.3, -0.35, -1), bend=0.0, bow=-0.6)))
+nc = J['neck1'] + V(0, -0.02, -0.02); nd_ = (J['neck2'] - J['neck1']).normalized()
+hard.append(HU.ring('collar', nc, nd_, 0.27, 0.05, 0.022, sides=22, part=G, bone='neck1', sx=1.0, sy=1.0, lobes=11, lobe_k=0.12))
+for k in range(5):
+    a = (k - 2) * 0.42; u_ = V(1, 0, 0); w_ = nd_.cross(u_).normalized(); q = nc + (u_ * math.sin(a) + w_ * -math.cos(a)) * 0.29 - nd_ * 0.03
+    hard.append(K.plate('bpend', K.kranok_outline(0.13, 0.07, 0.0, 1, 7), 0.01, inset=0.3, relief=0.5, part=G, bone='neck1', place=K.placer(q, V(math.cos(a), math.sin(a) * 0.3, 0), V(0, -0.3, -1), bend=0.0, bow=-0.6)))
+    hard.append(K.ellipsoid('bgem', q + V(0, -0.012, 0.0), (0.011, 0.011, 0.011), seg=6, rings=4, part=PART['jewel'], bone='neck1'))
+for s in (1, -1):
+    for k in range(2):
+        hard.append(K.loft('incisor', [H + V((0.012 + 0.02 * k) * s, -0.285, -0.095), H + V((0.012 + 0.02 * k) * s, -0.285, -0.12)], lambda t: (0.008 * (1 - t) + 0.002, 0.008 * (1 - t) + 0.002), sides=4, n=2, part=PART['fang'], bone='head'))
+    hard.append(HU.ring('lid', H + V(0.075 * s, -0.19, 0.05), V(0.25 * s, -1, 0.05), 0.04, 0.012, 0.01, sides=12, part=G, bone='head'))
 hard.append(K.plate('tailflame', K.kranok_outline(0.3, 0.14, 0.12, 2, 9), 0.014, part=G, bone='tail4', place=K.placer(TAIL[-1] + V(0, 0.0, -0.02), V(1, 0, 0), V(0, -0.5, 1), bend=0.0)))
 
 # ---------------------------------------------------------------- the rig
@@ -107,6 +122,7 @@ def paint_singha(pt):
     eye = pt.part == PART['eye']
     for s in (1, -1): ST.eye(pt, eye & (P[:, 0] * s > 0), tuple(H + V(0.075 * s, -0.17, 0.05)), (0.25 * s, -1, 0.05), IRIS, iris_r=0.7, pupil_r=0.22, glow=0.25)
     ST.ivory(pt, pt.part == PART['fang'])
+    ST.jewels(pt, pt.part == PART['jewel'])
     g = pt.part == G
     pick = PA.vnoise(pt.P * 4.0, 3.0)
     ST.glass_mosaic(pt, g & pt.inner & (pick > 0.55), colors=('green', 'green', 'mirror'), w=0.02, h=0.015)
@@ -124,7 +140,7 @@ def paint_singha(pt):
     ST.fur(pt, mane, MANE, size=0.05)
     ST.fur(pt, b, FUR, size=0.028)
 
-PA.texture(mesh, NAME, 512, paint_singha, ao_dist=0.25)
+PA.texture(mesh, NAME, 1024, paint_singha, ao_dist=0.25)
 K.limit_weights(mesh)
 if not A['nopng']: K.export(arm, mesh, NAME)
 if A['preview']: K.preview(mesh, NAME, A['out'] or '/tmp/thai', h=1.9, close=[(tuple(H + V(0, -0.1, -0.05)), 1.1, -30), ((0, -0.2, 0.9), 2.2, 50)])

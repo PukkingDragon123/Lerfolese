@@ -479,6 +479,8 @@ const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 /** hanging-cloth folds round a drape (th radians, y metres): -1 a valley .. +1 a ridge */
 const foldF = (th, y, sd = 0) => Math.sin(th * 6 + sd + Math.sin(th * 2 + sd * 1.7) * 0.9 + y * 1.5) * 0.62 + Math.sin(th * 11 + sd * 2.3 - y * 2) * 0.38;
 const KEY = ['#####.', '....#.', '###.#.', '#.#.#.', '#...#.', '######']; // a running Greek key, one 6 x 6 tile
+/** fine bright scratches on worn metal: a short straight stroke in some 16-texel tiles, its own angle each (page space) */
+const scratch = (c) => { const tx = c.px >> 4, ty = c.py >> 4, h = hh(tx, ty, 41); if (h < 0.55) return 1; const a = hh(tx, ty, 43) * Math.PI, x = c.px - tx * 16 - 8, y = c.py - ty * 16 - 8; const across = Math.abs(x * Math.sin(a) - y * Math.cos(a)), along = Math.abs(x * Math.cos(a) + y * Math.sin(a)); return across < 0.6 && along < 3 + h * 6 ? 1.16 : across < 1.4 && along < 3 + h * 6 ? 0.94 : 1; };
 /** the outfit as layers: top (torso and sleeves), legs (trousers), skirt and overfold (draped geometry), belt, straps, fur, leg kinds */
 function wearOf(H) {
   const { outfit, body, P } = H; const kind = (t) => String(t || '').replace(/^c_/, ''); const W = { top: null, legs: null, skirt: null, over: null, belt: null, straps: [], fur: null };
@@ -577,6 +579,11 @@ function basePainters(H, W) {
     else if (MT.rivets && d > 0.0085 && d < 0.0135 && c.px % 14 < 2) f = d < 0.0115 ? 1.36 : 0.72; // rivets just above each seam
     if (c.part === 'torso' && c.y > P.pelvisY && c.y < P.neckBase - 0.03) { if (ax < 0.003) f = 0.52; else if (ax < 0.0062) f *= 1.16; } // the keel seam down the sternum and spine
     const gy = Math.floor(c.y / 0.02), gx = Math.floor((c.x + c.z) / 0.02 + (gy & 1) * 0.5); f *= 0.96 + hh(gx, gy, 23) * 0.08; // hammered facets
+    for (const jy of [P.kneeY, P.elbowY]) { const r = Math.abs(c.y - jy); if (r < 0.034 && (c.part === 'thigh' || c.part === 'calf' || c.part === 'uarm' || c.part === 'farm')) { const ring = (r / 0.0115) % 1; f *= ring < 0.18 ? 0.62 : ring < 0.4 ? 1.22 : 1; } } // knee and elbow cops: stacked rings
+    if ((c.part === 'thigh' || c.part === 'calf' || c.part === 'uarm' || c.part === 'farm') && Math.abs(c.y - P.kneeY) > 0.04 && Math.abs(c.y - P.elbowY) > 0.04 && ad > 0.02) { const lm = ((c.y / 0.058) % 1 + 1) % 1; if (lm < 0.05) f *= 0.68; else if (lm < 0.13) f *= 1.15; } // segmented lames down the limbs, each lapping the one below
+    if (c.part === 'torso' && c.nz > 0.2) { const px = Math.abs(ax - 0.074); if (px < 0.0026 && c.y > P.waistY && c.y < P.neckBase - 0.04) f = 0.55; else if (px < 0.0055 && c.y > P.waistY && c.y < P.neckBase - 0.04) f *= ax > 0.074 ? 1.18 : 0.86; } // the breastplate's panel seams
+    if (c.part === 'torso' && c.nz > 0.35 && Math.abs(c.y - P.bustY - 0.035) < 0.0085 && ax < 0.07) { const row = Math.floor((c.y - P.bustY - 0.035 + 0.0085) / 0.0028); f *= row <= 0 || row >= 5 ? 0.7 : KEY[row][((c.px % 6) + 6) % 6] === '#' ? 0.66 : 1.06; } // an engraved key band across the chest
+    f *= scratch(c);
     if (c.ny > 0.45) f *= 1.1; else if (c.ny < -0.5) f *= 0.84;
     let col = MT.col2 && MT.zone2 && MT.zone2(c, P) ? MT.col2 : MT.col;
     if (MT.patina && ((lowN(c, 11, 4) > 0.66 && f < 1.02) || (ad < 0.012 && lowN(c, 30, 2) > 0.58))) col = mix3(col, [74, 132, 112], 0.45 * MT.patina);
@@ -600,7 +607,8 @@ function basePainters(H, W) {
       const by = c.y / 0.085, row = Math.floor(by), bx = (th + Math.PI) * 2.4 + row * 0.5, cell = Math.floor(bx), fx = bx - cell, fy = by - row, h = hh(cell, row, 11);
       if (h > 0.6 && fx > 0.12 && fx < 0.88 && fy > 0.14 && fy < 0.86) { col = L.patches[Math.floor(hh(cell, row, 4) * L.patches.length) % L.patches.length]; if (fx < 0.18 || fx > 0.82 || fy < 0.2 || fy > 0.8) f = (c.px + c.py) % 3 === 0 ? 1.16 : 0.84; }
     }
-    const tw = (c.px + (c.py << 1)) & 3; f *= tw === 0 ? 0.965 : tw === 2 ? 1.025 : 1; // the weave
+    const tw = (c.px + c.py) & 3; f *= tw === 0 ? 0.93 : 1; if (tw === 2 && hh(c.px >> 2, c.py >> 3, 17) > 0.86) f *= 1.08; // the twill's diagonal ribs, a few lit slubs
+    if (L.hem != null && c.y < L.hem + 0.09 && lowN(c, 16, 2) > 0.42 - (L.hem + 0.09 - c.y) * 4) f *= 0.9; // grime climbing from the hem
     if (tg?.fold) { const v = tg.fold(th, c.y) * Math.min(1, (L.top ?? 9) - c.y > 0 ? ((L.top ?? 9) - c.y) / 0.12 : 1); f *= v < -0.42 ? 0.84 : v < -0.12 ? 0.93 : v > 0.55 ? 1.08 : 1; } else f *= drapeShade(c, L, th);
     if (c.part === 'torso' && Math.abs(c.x) / (Math.hypot(c.x, c.z) || 1) > 0.988) f *= c.py % 3 === 0 ? 1.06 : 0.82; // side seams
     if (d < 0.0028) f *= 1.1; else if (d > 0.0055 && d < 0.008) f *= c.px % 3 === 0 ? 0.8 : 0.95; else if (d > 0.0095 && d < 0.0125) f *= 0.86; // the hem: a worn edge, stitches, the fold line
@@ -612,6 +620,7 @@ function basePainters(H, W) {
   };
   const leatherPx = (c, o, L, d) => {
     let f = 1 + (lowN(c, 45, L.seed || 0) - 0.5) * 0.16 + (lowN(c, 12, 3) - 0.5) * 0.1; let col = L.col;
+    if (Math.sin(c.py * 0.9 + lowN(c, 22, 5) * 9) > 0.94 && d > 0.008) f *= 0.86; else if (lowN(c, 34, 7) > 0.7) f *= 1.09; // flex creases, worn scuffs
     if (d < 0.003) f *= 0.76; else if (d > 0.0048 && d < 0.0072) f *= (c.px + c.py) % 3 === 0 ? 1.22 : 1; // a burnished edge, saddle stitching
     if (L.studs && Math.abs(d - (L.w || 0.03) / 2) < 0.004 && c.px % 12 < 3) { col = L.studs; f = 1.15 + c.ny * 0.1; }
     if (L.buckle && Math.abs(Math.atan2(c.x, c.z)) < 0.16) { col = L.buckle; f = d < 0.004 ? 0.7 : 1.1 + c.ny * 0.1; }
@@ -623,7 +632,8 @@ function basePainters(H, W) {
     const s = 0.024, gy = Math.floor(c.y / s), gx = Math.floor(c.x / s + (gy & 1) * 0.5), gz = Math.floor(c.z / s + (gy & 1) * 0.5);
     let f = 0.9 + hh(gx * 7 + gz, gy, 21) * 0.16 + c.ny * 0.08; if (c.y / s - gy < 0.09) f *= 0.86; // hammered facets, their rims
     if (L.anat && c.part === 'torso') { skinPx(c, T4); f = f * 0.5 + 0.5 * (1 + (lum3(T4) / Math.max(1, lum3(S)) - 1) * 1.6); } // a muscle cuirass: the anatomy beaten into the plate
-    if (d < 0.006) f = 1.3; else if (d < 0.011) f *= 0.8; // a polished rolled edge, the groove behind it
+    f *= scratch(c);
+    if (d < 0.006) f = 1.3; else if (d < 0.011) f *= 0.8; else if (d > 0.013 && d < 0.019 && c.px % 11 < 2) f = d < 0.016 ? 1.34 : 0.7; // a polished rolled edge, the groove behind it, a row of rivets
     let col = L.col; if ((L.patina ?? 1) && lowN(c, 11, 4) > 0.7 && f < 1.05) col = mix3(col, [74, 132, 112], 0.4 * (L.patina ?? 1)); // verdigris in the low places
     set3(o, col, stp(f));
   };

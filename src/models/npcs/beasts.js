@@ -3,7 +3,7 @@
 // Schrodinger's cat (a small grey tabby that may or may not be there). Sculpted, skinned and cel-painted like the
 // battle beasts; built lazily per event.
 import { THREE, K, hex, quadRows, sculptQuad, asset, cageAsset, createGeneric, rigidSkinned, add, fallSide } from '../beasts/kit.js';
-import { quadCage, WOLF_DEF, sweep, PROF, chainWeights, eyePair, eyeMat, eyeGeo, ramp, lowN, mixq, sst, v3 } from '../beasts/wolf.js';
+import { quadCage, WOLF_DEF, sweep, PROF, chainWeights, eyePair, eyeMat, eyeGeo, ramp, lowN, mixq, sst, v3, furDetail, clawParts, clawMat } from '../beasts/wolf.js';
 import { lionTrunk, lionWarp, legT } from '../beasts/chimera.js';
 // (the sphinx's head is now authored loops; the old sculpted human head is no longer imported)
 
@@ -20,7 +20,7 @@ const featherMat = (key, base, mid, tipC) => K.uvMat(key, 32, 128, (u, v, o) => 
 // it into a planar stylised head (stacked faceted loops: a strong brow, recessed eyes, a straight nose ridge, a small
 // chin) under a striped nemes: a cap over the crown, flaps behind the cheeks falling as lappets to the collar, and a queue
 // down the back. A broad gold collar hides the join; folded falcon wings ride the back (covert panels + flight feathers).
-const SL = quadCage({ ...WOLF_DEF, warp: lionWarp, HK: 1.32, trunk: lionTrunk(false).slice(0, 12), nose: [0, 0.76, 0.55], jaw: null, ears: null, eyes: null,
+const SL = quadCage({ ...WOLF_DEF, warp: lionWarp, HK: 1.32, trunk: lionTrunk(false).slice(0, 12), nose: [0, 0.76, 0.55], jaw: null, ears: null, eyes: null, claws: { lat: [-0.027, -0.009, 0.009, 0.027], y: 0.02, sink: 0.006 },
   fore: legT(WOLF_DEF.fore, 1.15, 1.55, 1.35, 1.3), hind: legT(WOLF_DEF.hind, 1.15, 1.35, 1.35, 1.22), legMix: { fr: 0.12, fk: 0.45, hr: 0.14, hk: 0.6 }, chainHw: [0.08, 0.05],
   tailBones: [['tail1', 'pelvis', [0, 0.86, -0.64]], ['tail2', 'tail1', [0, 0.72, -0.84]], ['tail3', 'tail2', [0, 0.42, -0.91]], ['tail4', 'tail3', [0, 0.25, -1.0]]],
   tail: { rows: [[-0.64, 0.86, 0.042], [-0.75, 0.8, 0.034], [-0.85, 0.66, 0.029], [-0.9, 0.5, 0.026], [-0.92, 0.36, 0.025], [-0.97, 0.27, 0.027], [-1.04, 0.24, 0.042], [-1.1, 0.26, 0.052], [-1.15, 0.3, 0.038]], tip: [0, 0.33, -1.17], bones: ['tail1', 'tail2', 'tail3', 'tail4'], n: 8, flute: 0.75, twist: 0.25 } });
@@ -76,7 +76,7 @@ function sphinxPaint(c0, o) {
   else { const belly = -c0.ny + n1 * 0.3; col = belly > 0.45 ? SX.belly : mixq(SX.fur, SX.back, sst(0.5, 0.9, c0.ny + n1 * 0.4), 2); }
   ramp(col, L, o.col);
 }
-const SA = () => cageAsset('npc:sphinx', { bones: SB, build: sphinxBuild, paint: sphinxPaint, atlas: 768, maxChart: 0.025, woundOk: () => false });
+const SA = () => cageAsset('npc:sphinx', { bones: SB, build: sphinxBuild, paint: sphinxPaint, detail: furDetail(SL.GROUP, { size: 0.026, dirt: 0.18, skip: (c, g) => g === 'head' || g === 'neck' || g === 'jaw' || c.b === 'spine3' && c.y > 0.99 || c.b.startsWith('wing') }), atlas: 768, maxChart: 0.025, woundOk: () => false });
 const SPHINX = {
   id: 'sphinx', bones: SB, height: 1.7, asset: SA, impact: 0.5, follow: { head: [16, 0.45], tail2: [7, 0.3], tail3: [6, 0.28], tail4: [5, 0.26] },
   clips: {
@@ -87,6 +87,7 @@ const SPHINX = {
   },
   props(ctx) {
     rigidSkinned(ctx.B, SEYE.map((e) => [eyeGeo(e), 'head']), ctx.own(eyeMat('sphinx', [[30, 80, 60], [80, 170, 130], [58, 138, 106]])), ctx.model);
+    rigidSkinned(ctx.B, clawParts(SL, { len: 0.03, r: 0.0058, down: 0.7, hook: 0.5, outer: 0.02 }), ctx.own(clawMat('sphinx', [40, 30, 24], [204, 186, 150])), ctx.model);
   },
   idle(P, t, st, ctx) {
     const br = Math.sin(t * 1.3), sw = Math.sin(t * 1.1); add(P, 'spine2', br * 0.015); add(P, 'neck2', 0.05 + (ctx.api.lookX ?? 0), Math.sin(t * 0.5) * 0.15 + (ctx.api.lookY ?? 0)); add(P, 'head', 0, Math.sin(t * 0.6) * 0.1);
@@ -147,7 +148,7 @@ function eaglePaint(c, o) {
   const b = c.b, n1 = lowN(c, 9) - 0.5; let col = EX.body, L = 0.5 + c.ny * 0.05 + n1 * 0.05; o.ro = 0.8;
   if (b.startsWith('wing') || (b === 'tail1' && c.z < -0.2)) {
     const f = nearEF(c);
-    if (f) { const [u, v] = f; if (b === 'tail1') { col = v < 0.08 && u < 0.9 ? EX.whiteD : EX.white; } else { col = mixq(EX.flightB, EX.flight, sst(0.2, 0.45, u + n1 * 0.1), 2); if (v < 0.08 && u < 0.92) col = EX.shaft; } }
+    if (f) { const [u, v] = f; if (b === 'tail1') { col = v < 0.08 && u < 0.9 ? EX.whiteD : EX.white; } else { col = mixq(EX.flightB, EX.flight, sst(0.2, 0.45, u + n1 * 0.1), 2); if (v < 0.08 && u < 0.92) col = EX.shaft; } if (v >= 0.08) { if (v > 0.82) L += 0.125; if ((((u * 30 + v * 2.4) % 1) + 1) % 1 < 0.16) L -= 0.125; if (v > 0.5 && Math.abs(((u * 7 + n1 * 2) % 1) - 0.5) < 0.035) L -= 0.25; } } // raked barbs, a split vane
     else { col = c.nz > 0.35 || c.ny > 0.5 ? EX.covEdge : EX.cov; }
   } else if (b === 'jaw') { col = mixq(EX.beak, EX.beakD, sst(0.27, 0.29, c.z), 2); o.ro = 0.4; }
   else if (b === 'head' && c.z > 0.212) { col = c.z < 0.236 ? EX.cere : mixq(EX.beak, EX.beakD, sst(0.29, 0.31, c.z) + sst(0.69, 0.66, c.y) * 0.5, 2); o.ro = 0.4; if (c.z > 0.214 && c.z < 0.24 && Math.hypot(Math.abs(c.x) - 0.022, c.y - 0.733) < 0.006) col = EX.talon; } // cere and nostril, the hooked beak
@@ -156,7 +157,7 @@ function eaglePaint(c, o) {
   else { col = c.ny > 0.4 + n1 * 0.3 || c.nz < -0.5 ? EX.back : EX.body; if (b.startsWith('thigh')) col = mixq(EX.body, EX.back, sst(0.3, 0.15, c.y), 2); }
   ramp(col, L, o.col);
 }
-const EA = () => cageAsset('npc:eagle', { bones: EB, build: eagleBuild, paint: eaglePaint, atlas: 512, maxChart: 0.02, woundOk: () => false });
+const EA = () => cageAsset('npc:eagle', { bones: EB, build: eagleBuild, paint: eaglePaint, detail: furDetail({}, { size: 0.016, stretch: 1.5, w: 0.44, tip: 0.12, root: 0.2, minRo: 0.5, dirs: { body: [0, -0.5, -1] }, skip: (c) => /^(wing|foot|jaw|head)/.test(c.b) || c.b === 'tail1' && c.z < -0.2 }), atlas: 768, maxChart: 0.02, woundOk: () => false });
 const EAGLE = {
   id: 'eagle', bones: EB, height: 0.85, asset: EA, impact: 0.4, follow: { head: [20, 0.4], wing3_L: [12, 0.3], wing3_R: [12, 0.3] },
   clips: { attack: [[0, {}], [0.25, { _pos: [0, 0.3, -0.2], head: [-0.3, 0, 0], jaw: [0.4, 0, 0] }], [0.4, { _pos: [0, -0.1, 0.4], body: [0.5, 0, 0], head: [0.5, 0, 0] }], [0.8, {}]], cast: [[0, {}], [0.3, { head: [-0.5, 0, 0], jaw: [0.5, 0, 0] }], [1, {}]] },

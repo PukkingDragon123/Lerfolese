@@ -13,11 +13,11 @@ export function portraitGuard() {
   const eat = (e) => { if (st.on) { e.preventDefault(); e.stopPropagation(); } };
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'touchstart', 'touchmove', 'wheel']) cv.addEventListener(ev, eat, { passive: false });
   const st = { on: false, t: 0, last: performance.now(), stars: [] };
-  const portrait = () => innerHeight > innerWidth * 1.05;
+  const portrait = () => innerHeight > innerWidth * 1.05 && !window.__loading; // (the loading garden plays in any orientation; the prompt waits for the game proper)
   const check = () => { const on = portrait(); if (on === st.on) return; st.on = on; cv.style.pointerEvents = on ? 'auto' : 'none'; cv.style.opacity = on ? 1 : 0; if (on) { st.t = 0; audio.play('whoosh_soft', { vol: 0.25 }); } };
   addEventListener('resize', check); addEventListener('orientationchange', () => setTimeout(check, 200)); check();
   const frame = () => {
-    requestAnimationFrame(frame); const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000); st.last = now; if (!st.on && cv.style.opacity === '0') return; st.t += dt;
+    requestAnimationFrame(frame); const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000); st.last = now; if ((st.n = (st.n || 0) + 1) % 30 === 0) check(); if (!st.on && cv.style.opacity === '0') return; st.t += dt;
     const dpr = Math.min(3, window.devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; st.stars = Array.from({ length: Math.round(W * H / 9000) }, (_, i) => [Math.random() * W, Math.random() * H, Math.random(), Math.random()]); }
     draw(g, W, H, dpr, st);

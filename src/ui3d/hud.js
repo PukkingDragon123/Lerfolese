@@ -8,11 +8,10 @@ import { Bell, EnemyBoard, roman, giltFrame, letterW, letterRuns, shieldBadge, F
 import { Hourglass, CoinJar, PlateTip } from './instruments.js';
 import { TimeApple } from './timeapple.js';
 import { FloatText } from './floatlabel.js';
-import { Tag } from './worldkit.js';
+import { Tag, readK } from './worldkit.js';
 import { Backpack, SpoilsView } from './backpack.js';
 import { audio } from '../core/audio.js';
 
-const TOUCH_K = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1.15 : 1;
 
 const _v = new THREE.Vector3();
 const plain = (t) => String(t ?? '').replace(/&middot;/g, '·').replace(/&times;/g, '×').replace(/&amp;/g, '&').replace(/<[^>]+>/g, '');
@@ -79,6 +78,12 @@ export class HudTip {
 // thin gilt bead and an ink line (giltFrame). Top left, Isaac's own things in two neat rows: the sand-glass with his Health
 // beside it, the coin jar and the bag under it (no shelf, no box). Top right: the turn. Bottom right: the golden apple.
 const CART = (w, h, seed) => new Tag({ w, h, kind: 'walnut', depth: 0.16, seed });
+// a soft pool of shade falling from a top corner (sx -1 left, 1 right), behind the furniture: no edge, no box, just the
+// painting darkened a little so the cluster sits together and its lettering stays readable over a bright scene
+const SHADE_FS = `uniform float uSx; varying vec2 vUv; void main(){ vec2 q = vec2(uSx < 0.0 ? vUv.x : 1.0 - vUv.x, 1.0 - vUv.y); float d = length(q * vec2(0.85, 1.0));
+  float a = (1.0 - smoothstep(0.05, 1.05, d)) * 0.62; gl_FragColor = vec4(0.04, 0.025, 0.03, a); }`;
+function cornerShade(sx) { const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SHADE_FS, uniforms: { uSx: { value: sx } }, transparent: true, depthWrite: false, toneMapped: false });
+  const g = new THREE.PlaneGeometry(11, 7.5); g.translate(-sx * 5.5, -3.75, 0); const o = new THREE.Mesh(g, m); o.renderOrder = -5; o.raycast = () => {}; o.userData.noInk = true; return o; }
 export class BattleHUD {
   constructor({ area = 'The Mythical Wilderness', floor = 1, kind = 'battle', foes = [], onEnd, onWell, mode = 'battle', sub = null, plain: isPlain = false }) {
     const E = window.__game?.engine; hud.attach(E); this.engine = hud.engine; this.mode = mode; this.onEnd = onEnd; this.onWell = onWell;
@@ -92,6 +97,7 @@ export class BattleHUD {
     const self = this; this.note = { get group() { return self.turnT.group; }, get w() { return self.turnT.w * self.kt; }, get h() { return self.turnT.h * self.kt; } }; // (the boss's rule plaque hangs under it)
     this.pack = new Backpack(); this.root.add(this.pack.group); this.pack.setCount(window.__game?.run?.items?.length || 0); // the bag: click for the run's spoils
     this.tip = new PlateTip({ maxW: 10 });
+    this.shadeL = cornerShade(-1); this.shadeR = cornerShade(1); this.root.add(this.shadeL, this.shadeR); // a soft pool of shade under each corner cluster: one composed piece, readable over any scene
     this.corners = (mode === 'map' ? [[-1, 1, 8.6, 4.4], [1, 1, 4.8, 2.6]] : [[-1, 1, 8.6, 7.9], [1, 1, 4.8, 2.6], [-1, -1, 3.2, 4.6], [1, -1, 3.2, 4.6]]).map(([sx, sy, ax, ay]) => { const C = new FrameCorner(sx, sy, ax, ay); this.root.add(C.group); return C; }); // the gilt frame's corners
     if (mode !== 'map') {
       this.bell = isPlain ? new Bell() : new TimeApple(); this.root.add(this.bell.group); // End Turn: the golden apple that lets time go (plain, the prologue: a wooden bell stand, 'Throw!')
@@ -101,15 +107,17 @@ export class BattleHUD {
     this.plates = new Set(); this.v = {}; this.writeNote(); this.layout(); this.engine.add(this);
   }
   get k() { return Math.max(0.42, Math.min(1, this.engine.uiW / 17)); }
-  get kt() { return this.k * TOUCH_K; } // (phones: the corner furniture a touch larger so its lettering stays legible)
+  get kt() { return this.k * readK(1.5); } // (phones: the corner furniture larger so its lettering stays legible)
   layout() {
     const W = this.engine.uiW, H = this.engine.uiH, k = this.k, kt = this.kt; this._W = W; const at = (o, x, y, z, s) => { uiPos(o, x, y, z); o.scale.setScalar(s * (40 - z) / 40); };
     for (const C of this.corners) at(C.group, C.sx * (W - 0.1 * k), C.sy * (H - 0.1 * k), 0.6, C.sy > 0 ? kt : k);
+    // two neat rows beside the sand-glass on one left edge: Health on top, the jar, the gold and the bag under it
     at(this.gauge.group, -W + 1.55 * kt, H - 2.12 * kt, 1, 0.7 * kt);
     at(this.hpT.group, -W + 4.95 * kt, H - 1.4 * kt, 1.2, kt);
-    at(this.pouch.group, -W + 3.75 * kt, H - 3.15 * kt, 1.1, 0.56 * kt);
-    at(this.goldT.group, -W + 5.4 * kt, H - 3.05 * kt, 1.2, kt);
-    at(this.pack.group, -W + 7.25 * kt, H - 3.0 * kt, 1.3, 0.56 * kt);
+    at(this.pouch.group, -W + 3.62 * kt, H - 3.12 * kt, 1.1, 0.62 * kt);
+    at(this.goldT.group, -W + 5.2 * kt, H - 3.02 * kt, 1.2, kt);
+    at(this.pack.group, -W + 6.75 * kt, H - 3.0 * kt, 1.3, 0.56 * kt);
+    at(this.shadeL, -W, H, 0.2, kt * (this.mode === 'map' ? 0.85 : 1)); at(this.shadeR, W, H, 0.2, kt * 0.7);
     at(this.turnT.group, W - 0.4 * k - (this.turnT.w * kt) / 2, H - 0.4 * k - (this.turnT.h * kt) / 2, 1.2, kt);
     if (this.mode === 'map') return;
     at(this.bell.group, W - 2.75 * k, -H + 3.0 * k, 1.2, 0.85 * k); this.layoutForecast?.();

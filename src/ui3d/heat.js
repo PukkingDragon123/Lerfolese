@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Surf, SurfTex, RAMP, pxTex, wood, brass, inscribe, measure, Body, inkHull, uiPos } from './craft.js';
 import * as INST from './instruments.js'; // PlateTip (brass plates: no clouds in battle), else CloudTip
 import { Spring, tweens } from '../core/tween.js';
+import { readK } from './worldkit.js';
 import { audio } from '../core/audio.js';
 import { Particles } from '../gfx/particles.js';
 import { HEAT, heatTier, hasApple } from '../game/combos.js';
@@ -140,7 +141,7 @@ export class HeatLayer {
     this.E.add(this);
   }
   get B() { return this.S.battle; }
-  get k() { return Math.max(0.42, Math.min(1, this.E.uiW / 17)) * (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1.15 : 1); } // (phones: matches the HUD's corner furniture)
+  get k() { return Math.max(0.42, Math.min(1, this.E.uiW / 17)) * readK(1.5); } // (phones: matches the HUD's corner furniture)
   ray() { const r = new THREE.Raycaster(); r.setFromCamera(this.S.input.ndc, this.E.ui.camera); return r.intersectObject(this.gauge.hit, false)[0]; }
   visible() { const B = this.B; return !!B && B.heatOn() && !this.S.dilemmaOn && !this.S.choosing && (this.S.hudB?.root.visible ?? true); }
   move() {

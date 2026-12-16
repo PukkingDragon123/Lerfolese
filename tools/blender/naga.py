@@ -6,11 +6,11 @@ import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from mathutils import Vector
-import kit as K, paint as PA, styles as ST
+import kit as K, paint as PA, styles as ST, human as HU
 from kit import V
 
 A = K.args(); K.reset()
-PART = {'body': 0, 'gold': 1, 'eye': 2, 'fang': 3, 'mosaic': 4}
+PART = {'body': 0, 'gold': 1, 'eye': 2, 'fang': 3, 'mosaic': 4, 'jewel': 5}
 
 # ---------------------------------------------------------------- the body's centre line: coil, rise, neck, head
 def sstep(a, b, x): x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
@@ -62,7 +62,7 @@ for br, path, hc, fw, s, bone in side:
     flesh_parts.append(K.loft('neck' + bone, path + [hc], lambda t, s=s: ((0.105 - 0.03 * t) * s, (0.085 - 0.02 * t) * s), sides=9, n=8))
     ps, jw, ey, F = head(hc, fw, s, name=bone)
     flesh_parts += ps + [jw]; side_heads.append((bone, ey, F, s))
-body = K.flesh(flesh_parts, 'naga', voxel=0.0105, smooth=3, smooth_k=0.5, tris=7600)
+body = K.flesh(flesh_parts, 'naga', voxel=0.0092, smooth=3, smooth_k=0.5, tris=12500)
 
 # ---------------------------------------------------------------- hard parts: crests, beards, fangs, eyes, mosaic plates
 hard = []
@@ -86,6 +86,13 @@ def beard(F, s, bone):
 
 def fangs(F, s, bone_up, bone_lo):
     P, f, x, u = F; out = []
+    for b in (1, -1):  # a row of small hooked teeth along each jaw, the gilded rim of the eye, a whisker tendril
+        for k in range(4):
+            a = 0.12 + 0.045 * k
+            out.append(K.loft('tooth', [P(a, 0.058 * b, -0.05), P(a + 0.006, 0.056 * b, -0.072)], lambda t: (0.006 * s * (1 - t) + 0.001, 0.006 * s * (1 - t) + 0.001), sides=4, part=PART['fang'], bone=bone_up))
+        out.append(HU.ring('lid', P(0.155, 0.075 * b, 0.052), x * b * 0.9 + f * 0.5 + u * 0.2, 0.034 * s, 0.012 * s, 0.009 * s, sides=10, part=PART['gold'], bone=bone_up))
+        out.append(K.plate('tendril', K.kranok_outline(0.16 * s, 0.05 * s, -0.07 * s * b, 1, 8), 0.007 * s, part=PART['gold'], bone=bone_up,
+                           place=K.placer(P(0.4, 0.035 * b, 0.0), x * b, f * 0.2 + x * b * 0.7 - u * 0.5, bend=0.0, bow=0.6)))
     for b in (1, -1):
         out.append(K.loft('fang', [P(0.3, 0.05 * b, -0.04), P(0.31, 0.05 * b, -0.08), P(0.33, 0.045 * b, -0.11)], lambda t: (0.013 * s * (1 - t) + 0.001, 0.013 * s * (1 - t) + 0.001), sides=5, part=PART['fang'], bone=bone_up))
         out.append(K.loft('fang', [P(0.28, 0.052 * b, -0.075), P(0.29, 0.05 * b, -0.05)], lambda t: (0.008 * s * (1 - t) + 0.001, 0.008 * s * (1 - t) + 0.001), sides=4, part=PART['fang'], bone=bone_lo))
@@ -101,20 +108,29 @@ for bone, ey, F, s in side_heads:
 
 # the dorsal crest: a row of gilded kranok fins down the back of the rising body, curling toward the tail
 Fr = K.rmf(spine); NS = len(spine)
-for k in range(9):
-    i = int(NS * (0.6 + 0.33 * k / 8)); p = spine[i]; t, n, bb = Fr[i]; back = V(0, 1, 0.15).normalized(); back = (back - t * t.dot(back)).normalized()
-    r = body_r(i / (NS - 1)) * 0.92; sz = 0.12 + 0.1 * math.sin(k / 8 * math.pi)
-    bone = ['spine1', 'spine1', 'spine2', 'spine2', 'spine2', 'neck1', 'neck1', 'neck2', 'neck2'][k]
-    hard.append(K.plate('fin', K.kranok_outline(sz, sz * 0.55, sz * 0.3, 1, 8), 0.014, part=PART['gold'], bone=bone, place=K.placer(p + back * r * 0.8 + V(0.007, 0, 0), -t, back, bend=0.0)))
+NF = 13
+for k in range(NF):
+    i = int(NS * (0.6 + 0.33 * k / (NF - 1))); p = spine[i]; t, n, bb = Fr[i]; back = V(0, 1, 0.15).normalized(); back = (back - t * t.dot(back)).normalized()
+    r = body_r(i / (NS - 1)) * 0.92; sz = 0.11 + 0.09 * math.sin(k / (NF - 1) * math.pi)
+    bone = ['spine1', 'spine1', 'spine2', 'spine2', 'spine2', 'neck1', 'neck1', 'neck2', 'neck2'][int(k / (NF - 1) * 8 + 0.5)]
+    hard.append(K.plate('fin', K.kranok_outline(sz, sz * 0.55, sz * 0.3, 1, 9), 0.014, part=PART['gold'], bone=bone, place=K.placer(p + back * r * 0.8 + V(0.007, 0, 0), -t, back, bend=0.0)))
+    if k < NF - 1:  # a gilt-set cabochon on the spine between two fins
+        i2 = int(NS * (0.6 + 0.33 * (k + 0.5) / (NF - 1))); q = spine[i2]; r2 = body_r(i2 / (NS - 1)) * 0.9
+        hard.append(K.ellipsoid('bead', q + back * r2 * 0.98, (0.022, 0.022, 0.014), rot=(0, 0, 0), seg=8, rings=4, part=PART['jewel'], bone=bone))
 # fins along the top of the coil (smaller), toward the tail
-for k in range(7):
-    i = int(NS * (0.12 + 0.44 * k / 6)); p = spine[i]; t, n, bb = Fr[i]; r = body_r(i / (NS - 1)); sz = 0.06 + 0.05 * k / 6
-    tb = 'tail' + str(6 - min(5, int(k / 7 * 6)))
+for k in range(11):
+    i = int(NS * (0.12 + 0.44 * k / 10)); p = spine[i]; t, n, bb = Fr[i]; r = body_r(i / (NS - 1)); sz = 0.055 + 0.05 * k / 10
+    tb = 'tail' + str(6 - min(5, int(k / 11 * 6)))
     hard.append(K.plate('cfin', K.kranok_outline(sz, sz * 0.55, sz * 0.3, 1, 7), 0.01, part=PART['gold'], bone=tb, place=K.placer(p + V(0, 0, r * 0.85), -t, V(0, 0, 1), bend=0.0)))
 # a gilded collar where the five necks meet: a raised band with a fringe of flame pendants set with glass
 ic = int(NS * 0.86); pc = spine[ic]; tc, nc, bc = Fr[ic]; rc = body_r(ic / (NS - 1)) * 1.04
 ring = [pc + (nc * math.cos(a) + bc * math.sin(a)) * rc * (1.0 if math.cos(a) > -2 else 1) for a in np.linspace(0, math.tau, 25)]
 hard.append(K.loft('collar', ring, lambda t: (0.03, 0.016), sides=6, part=PART['gold'], bone='spine2', up=tuple(tc), cap0=False, cap1=False))
+ring2 = [p_ - tc * 0.07 + (p_ - pc).normalized() * -0.004 for p_ in ring]
+hard.append(K.loft('collar2', ring2, lambda t: (0.016, 0.01), sides=5, part=PART['gold'], bone='spine2', up=tuple(tc), cap0=False, cap1=False))
+for a in np.linspace(0, math.tau, 14)[:-1]:  # cabochons round the collar
+    q = pc + (nc * math.cos(a) + bc * math.sin(a)) * (rc + 0.022)
+    hard.append(K.ellipsoid('cab', q, (0.02, 0.02, 0.02), seg=8, rings=4, part=PART['jewel'], bone='spine2'))
 for k in range(-3, 4):
     a = k * 0.36; dirv = (V(0, -1, 0) * math.cos(a) + V(1, 0, 0) * math.sin(a)); dirv = (dirv - tc * tc.dot(dirv)).normalized()
     sz = 0.15 - 0.02 * abs(k)
@@ -166,6 +182,9 @@ def paint_naga(pt):
         near = eye
         ST.eye(pt, near & (np.linalg.norm(pt.P - np.array(c), axis=1) < 0.06), c, fw, IRIS, iris_r=0.85, slit=True, glow=0.35, sclera=PA.ramp('#3a2404', '#8a5a10', '#d49a2a', '#f4d060'))
     ST.ivory(pt, pt.part == PART['fang'])
+    jw = pt.part == PART['jewel']; pick = PA.vnoise(pt.P * 7.0, 8.0)
+    for c, lo, hi in (('red', 0, 0.45), ('green', 0.45, 0.75), ('blue', 0.75, 2)):
+        pt.put(jw & (pick >= lo) & (pick < hi), ST.GLASS[c], 0.35 + pt.wear * 0.5 + (pt.N[:, 2] > 0.6) * 0.3, rough=0.08, metal=0.1)
     ST.glass_mosaic(pt, pt.part == PART['mosaic'], colors=('green', 'blue', 'red', 'mirror', 'green'))
     g = pt.part == PART['gold']
     # the crests: gold leaf, with a mosaic of glass set into the face of the bigger flames
@@ -183,7 +202,7 @@ def paint_naga(pt):
     ST.gold_leaf(pt, lips, sheet=0.02)
     ST.scales(pt, flesh, s, arc, GREEN, rim=ST.GOLD, h=0.042, w=0.05, belly=bel & flesh, belly_R=BELLY)
 
-PA.texture(mesh, 'naga', 512, paint_naga, ao_dist=0.25)
+PA.texture(mesh, 'naga', 1024, paint_naga, ao_dist=0.25)
 K.limit_weights(mesh)
 if not A['nopng']: K.export(arm, mesh, 'naga')
 if A['preview']: K.preview(mesh, 'naga', A['out'] or '/tmp/thai', h=2.3, close=[((0, -0.6, 2.1), 1.1, -30), ((0.2, -0.3, 1.3), 1.6, 40)])

@@ -10,7 +10,7 @@ import { Spring } from '../../core/tween.js';
 import { Sculpt, bake } from './flesh.js';
 import { makeBones, skinned, onBone, skinAttrs, sample, add, apply, battleRig, paintWounds, woundMat, woundTex, rigidSkinned } from './rig.js';
 import { cageAsset } from './kit.js';
-import { sweep, PROF, chainWeights, eyePair, eyeMat, eyeGeo, ramp, lowN, mixq, sst, v3 } from './wolf.js';
+import { sweep, PROF, chainWeights, eyePair, eyeMat, eyeGeo, ramp, lowN, mixq, sst, v3, scaleDetail } from './wolf.js';
 const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 const { hex } = K;
@@ -74,7 +74,7 @@ const spineMat = (P, key) => K.uvMat(key, 32, 64, (u, v, o) => { K.tone(P.spine,
 const clawMat = (P, key) => K.uvMat(key, 16, 32, (u, v, o) => { K.tone(P.claw, K.band(0.55 + Math.cos(u * 6.28) * 0.3 + v * 0.15, 4), o.col); if (v > 0.8) K.mixc(o.col, hex('#d8c8b0'), 0.5); o.ro = 0.3; });
 const curved = (a, dir, len, r, bend = [0, 0, 0], rings = 8, sides = 8) => new K.Loft(rings, sides).set(K.curve([a, [a[0] + dir[0] * len * 0.5 + bend[0] * 0.5, a[1] + dir[1] * len * 0.5 + bend[1] * 0.5, a[2] + dir[2] * len * 0.5 + bend[2] * 0.5], [a[0] + dir[0] * len + bend[0], a[1] + dir[1] * len + bend[1], a[2] + dir[2] * len + bend[2]]]), (t) => r * (1 - t) + 0.003).geo;
 
-const bodyAsset = (elder) => cageAsset(elder ? 'hydra_elder' : 'hydra', { bones: BODY, build: bodyBuild(elder), paint: bodyPainter(elder ? PAL.elder : PAL.base), atlas: 768, maxChart: 0.06, woundScale: 1.6,
+const bodyAsset = (elder) => cageAsset(elder ? 'hydra_elder' : 'hydra', { bones: BODY, build: bodyBuild(elder), paint: bodyPainter(elder ? PAL.elder : PAL.base), detail: scaleDetail({ size: 0.034, seam: 0.055 }), atlas: 1024, maxChart: 0.06, woundScale: 1.6,
   woundOk: (p, b) => !b.startsWith('fhand') && !b.startsWith('hfoot') && p[1] > 0.45 && p[2] > -2.3 });
 
 const BODY_CLIPS = {
@@ -171,16 +171,18 @@ const neckR = (v) => (0.25 - v * 0.1) * (1 + Math.sin(v * Math.PI * 3) * 0.04);
 let HCACHE = null;
 function headAsset() {
   if (HCACHE) return HCACHE;
-  const P = PAL.base; const HA = cageAsset('hydra_head', { bones: HEAD, build: headBuild, paint: headPainter(P), atlas: 512, maxChart: 0.02, woundScale: 0.4, woundOk: (p, b) => b === 'head' && p[2] < 0.3 && p[1] > 0.0 });
+  const P = PAL.base; const HA = cageAsset('hydra_head', { bones: HEAD, build: headBuild, paint: headPainter(P), detail: scaleDetail({ size: 0.016, seam: 0.07, tip: 0.1, skip: (c, o) => o.ro < 0.38 }), atlas: 768, maxChart: 0.02, woundScale: 0.4, woundOk: (p, b) => b === 'head' && p[2] < 0.3 && p[1] > 0.0 });
   // neck: straight rest tube along +Z (dorsal +Y), skinned across the 8 neck bones
   const neck = new K.Loft(32, 16).set((t, p) => p.set(0, 0, t * HL), (t) => [neckR(t) * 1.12, neckR(t)], {});
   skinAttrs(neck.geo, { names: [...Array(NB).keys()].map((i) => 'n' + i) }, (i) => { const v = Math.floor(i / (neck.M + 1)) / (neck.R - 1); const x = Math.min(NB - 1e-3, v * NB); const b = Math.floor(x), f = x - b; if (f < 0.5) return b > 0 ? [['n' + b, 0.5 + f], ['n' + (b - 1), 0.5 - f]] : [['n0', 1]]; return b < NB - 1 ? [['n' + b, 1.5 - f], ['n' + (b + 1), f - 0.5]] : [['n' + b, 1]]; });
-  const neckMat = K.paintedMat(K.paintUV(128, 512, (u, v, o) => {
+  const neckMat = K.paintedMat(K.paintUV(256, 1024, (u, v, o) => {
     const vv = v * 7; const belly = Math.abs(u - 0.5) < 0.15; o.ro = 0.4;
     if (belly) { const pl = (vv * 3.2) % 1; K.tone(P.belly, K.band(0.55 + Math.cos((u - 0.5) * 9) * 0.08 - pl * 0.24 + (pl > 0.88 ? -0.2 : 0), 4), o.col); return; }
     const n1 = K.vnoise(u * 3, vv * 0.8, 5) - 0.5; const dors = Math.abs(u - 0.5) > 0.36 + n1 * 0.06, band = Math.sin(vv * 1.4 + n1 * 2.4) > 0.75;
     let c = dors ? P.top : P.side; if (band && Math.abs(u - 0.5) > 0.22) c = K.mixc([...c], P.dark, 0.6); if (Math.abs(u - 0.5) > 0.47) c = P.dark;
-    K.tone(c, K.band(0.55 + Math.cos(u * Math.PI * 2) * 0.12, 4), o.col);
+    // keeled diamond scales in rows down the neck: a lit rim toward the head, a dark overlap seam behind (UV space: no swimming)
+    const sp = u * 18 + vv * 4.2, sq = u * 18 - vv * 4.2, fp = sp - Math.floor(sp), fq = sq - Math.floor(sq), e = Math.min(fp, 1 - fp, fq, 1 - fq), lb = (fp - fq) / 2, hs = K.vnoise(Math.floor(sp) * 3.1, Math.floor(sq) * 1.7, 2);
+    K.tone(c, K.band(0.55 + Math.cos(u * Math.PI * 2) * 0.12 + (e < 0.07 ? -0.2 : lb > 0.16 ? 0.12 : lb < -0.2 ? -0.08 : 0) + (hs > 0.72 ? 0.06 : 0), 5), o.col);
   }));
   for (const k of ['map', 'emissiveMap']) if (neckMat[k]) neckMat[k].wrapS = neckMat[k].wrapT = THREE.RepeatWrapping;
   const nw = K.paintUV(128, 512, (u, v, o) => { // neck gashes in UV space (u round, v along)

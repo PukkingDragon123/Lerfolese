@@ -13,7 +13,7 @@ import kit as K, paint as PA, styles as ST, human as HU
 from kit import V
 
 A = K.args(); K.reset(); NAME = 'kinnaree'
-PART = {'body': 0, 'gold': 1, 'eye': 2, 'feather': 3, 'talon': 4}
+PART = {'body': 0, 'gold': 1, 'eye': 2, 'feather': 3, 'talon': 4, 'jewel': 5}
 G, FE = PART['gold'], PART['feather']
 J = dict(hips=V(0, 0.05, 1.02), spine=V(0, 0.03, 1.2), chest=V(0, 0.0, 1.4), neck=V(0, 0.02, 1.62), head=V(0, 0.0, 1.71), top=V(0, -0.01, 1.92),
          sh=V(0.17, 0.02, 1.55), el=V(0.3, 0.06, 1.32), wr=V(0.4, 0.0, 1.12), ha=V(0.42, -0.06, 1.03),
@@ -36,7 +36,7 @@ H = J['head']
 parts += [K.ellipsoid('skull', H + V(0, 0.02, 0.06), (0.085, 0.1, 0.1)), K.ellipsoid('face', H + V(0, -0.05, 0.02), (0.075, 0.06, 0.095)),
           K.ellipsoid('nose', H + V(0, -0.1, 0.025), (0.01, 0.014, 0.022)), K.ellipsoid('chin', H + V(0, -0.08, -0.06), (0.04, 0.035, 0.03)),
           K.loft('neck', [J['neck'] - V(0, 0, 0.04), J['head'] + V(0, 0.02, 0.0)], lambda t: (0.042, 0.045), sides=8, n=4, up=(1, 0, 0))]
-body = K.flesh(parts, NAME, voxel=0.0085, smooth=3, smooth_k=0.5, tris=8000)
+body = K.flesh(parts, NAME, voxel=0.0076, smooth=3, smooth_k=0.5, tris=12500)
 
 # ---------------------------------------------------------------- regalia, eyes, fingers, talons, wings, tail plumes
 hard = []
@@ -58,15 +58,24 @@ for s, L in ((1, 'L'), (-1, 'R')):
     # the swan wing: three tiers of feathers on wing1 (the arm of the wing) and long primaries on wing2
     root = V(0.08 * s, 0.12, 1.48); w1 = V(0.4 * s, 0.2, 1.72); w2 = V(0.78 * s, 0.28, 1.98)
     span1 = (w1 - root).normalized(); span2 = (w2 - w1).normalized()
-    for row, (k_n, L0, W0, dz) in enumerate(((9, 0.22, 0.13, 0.0), (8, 0.34, 0.15, -0.05))):
+    for row, (k_n, L0, W0, dz) in enumerate(((11, 0.14, 0.1, 0.03), (9, 0.22, 0.13, 0.0), (8, 0.34, 0.15, -0.05))):
         for k in range(k_n):
             t = k / (k_n - 1); p = root.lerp(w1, t) + V(0, 0.02 + 0.015 * row, dz)
             F = V(0.35 * s, 0.12, -1).normalized(); F = (F - span1 * span1.dot(F)).normalized()
             hard.append(K.plate('covert', K.leaf_outline(L0 + 0.08 * t, W0, 7), 0.008, part=FE, bone='wing1' + L, place=K.placer(p, span1, F, bend=0.0, bow=-0.4)))
-    for k in range(13):
-        t = k / 12; p = w1.lerp(w2, t) + V(0, 0.05 + 0.008 * (k % 2), 0)
+    for k in range(16):
+        t = k / 15; p = w1.lerp(w2, t) + V(0, 0.05 + 0.008 * (k % 2), 0)
         F = V((0.25 + 0.5 * t) * s, 0.15, -1 + 0.55 * t).normalized(); F = (F - span2 * span2.dot(F) * 0.7).normalized()
         hard.append(K.plate('primary', K.leaf_outline(0.5 + 0.3 * t, 0.17, 8, notch=0.25), 0.008, part=FE, bone='wing2' + L, place=K.placer(p, span2, F, bend=0.0, bow=-0.3)))
+# detail: a fringe of pendants under the collar, ear pendants, crown cabochons, tassels from the belt
+JW = PART['jewel']
+hard += ST.pendants(K, lambda t: (V(math.sin((t - 0.5) * 2.3) * 0.15, -math.cos((t - 0.5) * 2.3) * 0.12 + 0.02, 1.56), V(math.cos((t - 0.5) * 2.3), math.sin((t - 0.5) * 2.3), 0), V(0, -0.25, -1)), 9, 0.06, 'chest', G)
+for s in (1, -1):
+    hard.append(K.plate('kundala', K.leaf_outline(0.07, 0.035, 6), 0.008, inset=0.3, relief=0.5, part=G, bone='head', place=K.placer(H + V(0.082 * s, 0.0, 0.0), V(0, -1, 0), V(0, 0, -1), bend=0.0)))
+    hard.append(K.plate('tassel', K.kranok_outline(0.2, 0.07, 0.05 * s, 1, 8), 0.01, inset=0.3, relief=0.4, part=G, bone='hips', place=K.placer(V(0.1 * s, -0.1, 1.06), V(1, 0.2 * s, 0), V(0.15 * s, -0.2, -1), bend=0.0, bow=0.5)))
+for j in range(10):
+    a = j / 10 * math.tau
+    hard.append(K.ellipsoid('cab', V(math.cos(a) * 0.1, math.sin(a) * 0.1, 1.83), (0.01, 0.01, 0.01), seg=6, rings=4, part=JW, bone='head'))
 # collar, breast chains, waist belt, the crown
 hard.append(K.lathe('collar', [(0.05, 0.02), (0.11, 0.0), (0.16, -0.035), (0.165, -0.05), (0.1, -0.025), (0.05, 0.0)], sides=20, c=(0, 0.02, 1.6), part=G, bone='chest', lobe=lambda th, i: 1 + 0.12 * max(0.0, math.cos(10 * th)), sy=0.8))
 for s in (1, -1):
@@ -101,6 +110,7 @@ def paint_kinnaree(pt):
     P = pt.P; z = P[:, 2]; b = pt.part == PART['body']; Hn = np.array(tuple(H))
     ST.eye(pt, pt.part == PART['eye'], tuple(H + V(0.0, -0.1, 0.045)), (0, -1, 0.0), IRIS, iris_r=0.8, pupil_r=0.3, sclera=PA.ramp('#2a1a10', '#5a3a24'))
     ST.ivory(pt, pt.part == PART['talon'], R=TALON)
+    ST.jewels(pt, pt.part == PART['jewel'], colors=('red', 'green', 'red'))
     g = pt.part == G
     ST.glass_mosaic(pt, g & pt.inner, colors=('red', 'green', 'red', 'mirror'), w=0.012, h=0.009)
     ST.gold_leaf(pt, g, sheet=0.025, wear=0.25)
@@ -123,7 +133,7 @@ def paint_kinnaree(pt):
     ST.plumage(pt, b & (z < 1.1), WHITE, tip=PA.ramp('#a4a8b6', '#d6dae2'), size=0.03)
     ST.skin(pt, b, SKIN, age=0.25, pores=False)
 
-PA.texture(mesh, NAME, 512, paint_kinnaree, ao_dist=0.18)
+PA.texture(mesh, NAME, 1024, paint_kinnaree, ao_dist=0.18)
 K.limit_weights(mesh)
 if not A['nopng']: K.export(arm, mesh, NAME)
 if A['preview']: K.preview(mesh, NAME, A['out'] or '/tmp/thai', h=2.3, close=[(tuple(H + V(0, -0.05, 0.05)), 0.6, -25), ((0, 0.1, 1.2), 2.0, 35)])

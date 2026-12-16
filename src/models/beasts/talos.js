@@ -27,14 +27,14 @@ function glowPage(L) {
   });
   const t = new THREE.CanvasTexture(res.em); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
 }
-export const warmTalos = () => void prop('talos-helm', helm, HELM_PAL, { cell: 0.016, target: 1800, atlas: 160 });
+export const warmTalos = () => void prop('talos-helm', helm, HELM_PAL, { cell: 0.016, target: 1800, atlas: 256 });
 export const createTalos = (seed = 1) => limboBeast({
   id: 'talos', height: 3.4, chest: [1.22, 1.06, 1.18], blood: [0.75, 0.28, 0.03], speed: 0.75, sway: 0.4, impact: 0.45,
   app: { skin: 0x8a6436, hair: 0x222222, hairStyle: 'bald', build: 'broad', age: 0.2, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 },
   body: { traps: 0.8, hand: 1.1, arm: 1.1, leg: 1.1, metal: { col: 0x8a6436, patina: 0.7 }, belt: { kind: 'metal', col: 0x6a4a26, y: 1.09, w: 0.04, buckle: null } }, // riveted bronze plates over the anatomy, a bronze girdle
   build(ctx) {
     const { L, sc } = ctx; const m = L.mesh.material; m.metalness = 0.65; m.roughness = 0.42; m.emissiveMap = glowPage(L); m.emissive = new THREE.Color(1, 1, 1); m.emissiveIntensity = 1.1; m.needsUpdate = true;
-    const hm = prop('talos-helm', helm, HELM_PAL, { cell: 0.016, target: 1800, atlas: 160 }); mount(ctx, 'head', K.mesh(hm.geo, hm.mat), { at: [0, -0.02 * sc, 0.0] });
+    const hm = prop('talos-helm', helm, HELM_PAL, { cell: 0.016, target: 1800, atlas: 256 }); mount(ctx, 'head', K.mesh(hm.geo, hm.mat), { at: [0, -0.02 * sc, 0.0] });
   },
   pose(add, t) { const look = Math.round(Math.sin(t * 0.35) * 4) / 4; add('neck', 0.04, look * 0.12); add('head', -0.04, look * 0.14); add('uarmL', 0, 0, 0.12); add('uarmR', 0, 0, -0.12); },
   update(dt, ctx) { if (ctx.st.dead > 0) for (const m of ctx.api.mats) if (m.emissiveMap) m.emissiveIntensity = 1.1 * Math.max(0.04, 1 - ctx.st.deadT / 1.1); },

@@ -54,6 +54,73 @@ export function feather(v, th, bw, c, F, size, stretch = 2.6) {
   return T.r < 0.36 && T.u > -0.8 && T.u < 0.85 ? v + (T.h - 0.5) * bw * 2.4 : v;
 }
 
+// ---------------------------------------------------------------- detail pass helpers (secondary loops, claws, hand-painted locks)
+const crp = (a, b, c, d, t) => a.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t));
+const wList = (w) => (typeof w === 'string' ? [[w, 1]] : w);
+/** an extra loop between each authored pair of a limb's loops (Catmull-Rom through them): cleaner knees and hocks, same silhouette */
+export function densify(R) {
+  const out = [];
+  for (let i = 0; i < R.length; i++) {
+    out.push(R[i]); if (i + 1 >= R.length) break; const a = R[Math.max(0, i - 1)], b = R[i], c = R[i + 1], d = R[Math.min(R.length - 1, i + 2)];
+    const pts = b.pts.map((_, k) => crp(a.pts[k], b.pts[k], c.pts[k], d.pts[k], 0.5));
+    let w = b.w; if (typeof b.w !== 'function' && typeof c.w !== 'function' && b.w !== c.w) { const m = new Map(); for (const [n, x] of [...wList(b.w), ...wList(c.w)]) m.set(n, (m.get(n) || 0) + x * 0.5); w = [...m]; }
+    out.push({ pts, w, c: b.c && c.c ? v3.mul(v3.add(b.c, c.c), 0.5) : undefined });
+  }
+  return out;
+}
+const CLAW_MATS = {};
+/** keratin: a dark quick at the root, a paler worn point, a lit ridge along the top (pixel steps, never a gradient) */
+export function clawMat(key, dark = [30, 26, 26], pale = [150, 138, 118]) {
+  return CLAW_MATS[key] ||= K.uvMat('claw-' + key, 8, 16, (u, v, o) => { const t = Math.round(Math.min(1, Math.max(0, (v - 0.35) / 0.6)) * 3) / 3; const col = [0, 1, 2].map((k) => dark[k] + (pale[k] - dark[k]) * t * t); const ridge = Math.abs(u - 0.25) < 0.13; K.tone(col, K.band(ridge ? 0.72 : u > 0.5 ? 0.38 : 0.55, 3), o.col); o.ro = 0.35; });
+}
+/** rigid claw parts for rigidSkinned from a quadCage's found claw sites: o { len, r, down, splay, hook, flat } (final space) */
+export function clawParts(Q, o = {}) {
+  const len = o.len ?? 0.02, r = o.r ?? 0.0042;
+  return Q.CLAWS.map((c) => { const L = len * (c.fore ? 1 : 0.88) * (Math.abs(c.lat) > (o.outer ?? 0.015) ? 0.85 : 1); const dir = v3.norm([c.s * c.lat * (o.splay ?? 2.5), -(o.down ?? 0.55), 1]);
+    return [curved(c.p, dir, L, r, [0, -L * (o.hook ?? 0.4), 0], 8, 6, o.flat ?? 1.5), c.bone]; });
+}
+const LIT2 = [252, 250, 244], SHD2 = [14, 16, 30];
+const hsh = (n, k) => { const h = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return h - Math.floor(h); };
+/** a per-texel pass after a painter: hand-painted locks over the calm colour masses. Every lock gets a lit crown toward its tip and
+ *  a cool dark root/parting, the odd darker guard lock, and earth on the lower legs. GROUP: bone -> group (quadCage's);
+ *  o: { size, stretch, dirs {group: flow dir}, k {group: size mul}, skip(c, g, out), tip, root, dirt (y), minRo, guard } */
+export function furDetail(GROUP, o = {}) {
+  const dirs = { body: [0, -0.3, -1], neck: [0, -0.6, -1], head: [0, 0.12, -1], jaw: [0, -0.2, -1], ear: [0, 1, 0], leg: [0, -1, -0.12], paw: [0, -1, 0.15], tail: [0, -1, -0.3], ...(o.dirs || {}) };
+  const FL = {}; for (const k in dirs) FL[k] = flow(dirs[k]);
+  const size = o.size ?? 0.022, st = o.stretch ?? 2.2, tipK = o.tip ?? 0.16, rootK = o.root ?? 0.2, dirtY = o.dirt ?? 0, minRo = o.minRo ?? 0.8, guard = o.guard ?? 0.9, Q = [0, 0, 0];
+  return (c, out) => {
+    if (out.ro < minRo || out.em) return; const g = GROUP[c.b] || 'body'; if (o.skip?.(c, g, out)) return;
+    const F = FL[g] || FL.body, sz = size * (o.k?.[g] ?? 1), q = out.col; Q[0] = q[0]; Q[1] = q[1]; Q[2] = q[2];
+    // staggered rows of pointed locks along the flow (a fixed across-axis per region, so the pattern never swims): each lock's
+    // tapering tip catches the light, a thin cool shadow tucks its root under the lock before it
+    const [f, s1, s2] = F; const ac = Math.abs(c.nx * s1[0] + c.ny * s1[1] + c.nz * s1[2]) < Math.abs(c.nx * s2[0] + c.ny * s2[1] + c.nz * s2[2]) ? s1 : s2;
+    const B = (c.x * ac[0] + c.y * ac[1] + c.z * ac[2]) / sz, row = Math.floor(B), fb = B - row - 0.5, hr = hsh(row, 7.1);
+    const a = (c.x * f[0] + c.y * f[1] + c.z * f[2]) / (sz * st) + (row & 1) * 0.5 + hr * 0.35, li = Math.floor(a), t = a - li, h = hsh(row * 31 + li, 3.3), af = Math.abs(fb + (h - 0.5) * 0.25);
+    // irregular like a painter's: each lock its own width and length, some left unpainted, and the strokes gathered in clumps (calm gaps between)
+    const h2 = hsh(row * 17 + li, 9.7), w0 = (o.w ?? 0.36) * (0.65 + h2 * 0.6), tl = 0.28 + h * 0.3, clump = lowN(c, o.clump ?? 9, 3) > 0.36;
+    let d = 0; if (t > tl && af < w0 * (1 - t) / (1 - tl)) d = h > guard || h2 < 0.22 || !clump ? 0 : 1; else if (t < 0.12 && af < w0 * 0.85 && h2 > 0.3) d = -1;
+    const lum = (Q[0] * 0.3 + Q[1] * 0.59 + Q[2] * 0.11) / 255;
+    if (d > 0) for (let k = 0; k < 3; k++) Q[k] += (LIT2[k] - Q[k]) * tipK * (1.25 - lum * 0.6); else if (d < 0) for (let k = 0; k < 3; k++) Q[k] += (SHD2[k] - Q[k]) * rootK * (1.05 - lum * 0.75);
+    if (dirtY && c.y < dirtY && (g === 'leg' || g === 'paw')) { const t = Math.round(Math.min(1, (dirtY - c.y) / dirtY + (lowN(c, 22) - 0.5) * 0.9) * 2) / 2; if (t > 0) for (let k = 0; k < 3; k++) Q[k] += ([70, 58, 46][k] - Q[k]) * 0.3 * t; }
+    out.col = Q;
+  };
+}
+
+/** a per-texel pass for hides: hand-placed scales (or chitin granules, amphibian pores). Each scale has a lit leading rim, a shaded
+ *  lower lip and a thin dark seam where the next overlaps it; a few scales sit a shade off. o: { size, sy (vertical squash),
+ *  seam, tip, root, skip(c, out), kind: 'scale' | 'pits' (sparse dark pits with a lit lower rim: chitin, glossy amphibian skin) } */
+export function scaleDetail(o = {}) {
+  const size = o.size ?? 0.018, sy = o.sy ?? 0.8, seam = o.seam ?? 0.06, tipK = o.tip ?? 0.13, rootK = o.root ?? 0.26, Q = [0, 0, 0];
+  return (c, out) => {
+    if (out.em || out.me > 0.3 || o.skip?.(c, out)) return; const q = out.col; Q[0] = q[0]; Q[1] = q[1]; Q[2] = q[2];
+    const C = K.cells3(c.x / size, c.y / (size * sy), c.z / size), e = C[1] - C[0], dy = c.y / (size * sy) - C[3]; let lit = 0, dk = 0;
+    if (o.kind === 'pits') { if (C[5] < (o.dens ?? 0.35) && C[0] < 0.2) { if (dy > -0.05) dk = rootK; else lit = tipK; } }
+    else { if (e < seam) dk = rootK * (dy < 0 ? 1 : 0.6); else if (dy > 0.16 && C[0] < 0.45) lit = tipK; else if (dy < -0.26) dk = rootK * 0.4; if (!dk && !lit) { if (C[5] > 0.86) lit = tipK * 0.5; else if (C[5] < 0.1) dk = rootK * 0.3; } }
+    if (lit) for (let k = 0; k < 3; k++) Q[k] += (LIT2[k] - Q[k]) * lit; else if (dk) for (let k = 0; k < 3; k++) Q[k] += (SHD2[k] - Q[k]) * dk;
+    out.col = Q;
+  };
+}
+
 // ---------------------------------------------------------------- the shared quadruped cage
 /** D: { bones(hx) -> rows (authored), tailBones rows (final space), HK, HJ (head scale about the head joint), warp(p) (optional
  *  final-shape warp), chain, chainHw [body, neck], legMix {fr, fk, hr, hk}, trunk rows [A, B, W8, jag], hxFrom, lipFrom, dense,
@@ -95,7 +162,7 @@ export function quadCage(D) {
   for (const n of CHAIN) GROUP[n] = n === 'head' ? 'head' : n.startsWith('neck') ? 'neck' : 'body';
   for (const L of ['_L', '_R']) { for (const n of ['farm', 'fore', 'thigh', 'shin']) GROUP[n + L] = 'leg'; GROUP['fpaw' + L] = 'paw'; GROUP['hock' + L] = 'paw'; }
   for (const n of D.tail.bones) GROUP[n] = 'tail';
-  const EYES = [], EARS = [];
+  const EYES = [], EARS = [], CLAWS = [];
   function build(C) {
     const hxFrom = D.hxFrom ?? 99, lipFrom = D.lipFrom ?? 99;
     // trunk + neck + head + muzzle: one tube
@@ -107,8 +174,19 @@ export function quadCage(D) {
     // the trunk gets an extra loop between each authored pair (Catmull-Rom through the loops), for a cleaner back and belly line
     const cr = (a, b, c, d, t) => a.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t));
     const dense = []; for (let i = 0; i < rings.length; i++) { dense.push(rings[i]); if (i < (D.dense ?? 10)) { const a = rings[Math.max(0, i - 1)], b = rings[i], c = rings[i + 1], d = rings[Math.min(rings.length - 1, i + 2)]; const pts = b.pts.map((_, k) => cr(a.pts[k], b.pts[k], c.pts[k], d.pts[k], 0.5)); const m = pts.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0]).map((v) => v / pts.length); dense.push({ pts, w: legMix(chainW(m[2], m[1])) }); } }
-    rings = dense;
+    const AUTH = rings; rings = dense;
     C.loft(rings, { start: W(D.trunkStart), end: W(hx(D.nose)) });
+    // fur fringe: flat clumps hanging from the chest and belly line, raked back (open at the root, inside the hide; painted with the body)
+    const FR = D.fringe;
+    if (FR) for (let i = 1; i + 1 < AUTH.length; i++) {
+      const zc = (D.trunk[i][0][0] + D.trunk[i][1][0]) / 2; if (zc < FR.z0 || zc > FR.z1) continue; const R = AUTH[i], P = R.pts, n = P.length, cen = v3.mul(P.reduce((q, x) => v3.add(q, x), [0, 0, 0]), 1 / n);
+      for (const k of FR.k || [7, 8, 9, 10, 11]) {
+        const p = P[k], tg = v3.norm(v3.sub(P[(k + 1) % n], P[(k + n - 1) % n])), ax = v3.norm(v3.sub(AUTH[i + 1].pts[k], AUTH[i - 1].pts[k])), nr = v3.norm(v3.sub(p, cen));
+        const h = hsh(i * 13 + k, 5.1), len = (FR.len ?? 0.03) * (0.7 + h * 0.6), wa = (FR.w ?? 0.022) * (0.8 + h * 0.4), q = v3.add(p, v3.mul(nr, -0.004));
+        const base = [v3.add(q, v3.mul(ax, wa)), v3.add(q, v3.mul(ax, -wa * 0.6), v3.mul(tg, wa * 0.5)), v3.add(q, v3.mul(ax, -wa * 0.6), v3.mul(tg, -wa * 0.5))];
+        C.loft([{ pts: base, w: R.w, c: v3.add(q, v3.mul(nr, -0.01)) }], { end: v3.add(p, v3.mul(v3.norm(v3.add(v3.mul(nr, 0.6), FR.dir || [0, -1, -0.7])), len)) });
+      }
+    }
     // lower jaw
     if (D.jaw) C.loft(D.jaw.rows.map(([A, B, Wd]) => ({ pts: loop(A, B, 0, F3, Wd).map((p) => W(hx(p))), w: 'jaw' })), { start: 'flat', end: W(hx(D.jaw.chin)) });
     // legs (built on the left, mirrored to the right)
@@ -117,8 +195,14 @@ export function quadCage(D) {
       for (const T of [D.fore, D.hind]) {
         const R = T.map(([A, B, cx, Wd, w]) => { const pts = loop(A, B, cx, F4, Wd).map(W); return { pts: s > 0 ? pts : mir(pts), w: typeof w === 'string' ? (keep(w) ? w : w + L) : w.map(([b, x]) => [keep(b) ? b : b + L, x]) }; });
         const last = R[R.length - 1].pts; const cap = v3.mul(last.reduce((a, p) => v3.add(a, p), [0, 0, 0]), 1 / last.length); cap[1] = 0.001;
-        C.loft(R, { start: 'flat', end: cap });
+        C.loft(D.legDense === false ? R : densify(R), { start: 'flat', end: cap });
       }
+    }
+    // claws: found on the toes by casting forward from inside each foot at claw height (rigid keratin, built in props by clawParts)
+    const CW = D.claws;
+    if (CW) for (const [s, L] of [[1, '_L'], [-1, '_R']]) for (const [T, pb] of [[D.fore, 'fpaw'], [D.hind, 'hock']]) {
+      const [A, B, cx] = T[T.length - 1]; const zm = (A[0] + B[0]) / 2;
+      for (const lat of CW.lat) { const o = W([s * (cx + lat), CW.y, zm]); const t = C.ray(o, [0, 0, 1]); if (!(t < 0.12)) continue; CLAWS.push({ p: v3.add(o, [0, 0, t - (CW.sink ?? 0.003)]), s, lat, bone: pb + L, fore: pb === 'fpaw' }); }
     }
     // tail (final space): fluted loops (alternate points pulled in) twisting a little, so the facets read as locks of fur
     const TL = D.tail, TR = TL.rows, TB = TL.bones, nP = TL.n ?? 10;
@@ -148,7 +232,7 @@ export function quadCage(D) {
       const a = v3.norm(v3.sub(Y.up, v3.mul(n, v3.dot(Y.up, n)))); const b = v3.mul(v3.cross(n, a), s); const ci = hxi(unW({ x: c[0], y: c[1], z: c[2] })); EYES.push({ c, n, a, b, s, ca: [ci.x, ci.y, ci.z], size: Y.size });
     }
   }
-  return { BONES, J, hx, hxi, W, unW, build, EYES, EARS, GROUP, place, HK };
+  return { BONES, J, hx, hxi, W, unW, build, EYES, EARS, CLAWS, GROUP, place, HK, D };
 }
 
 // ---------------------------------------------------------------- free sweeps (crab legs, bird necks, serpent necks, sprawled limbs)
@@ -208,7 +292,7 @@ export function eyeMat(key, iris = [[104, 62, 20], [232, 172, 64], [204, 140, 44
     const p = (y * W + x) * 4; im.data[p] = c[0]; im.data[p + 1] = c[1]; im.data[p + 2] = c[2]; im.data[p + 3] = 255;
   }
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  return (EYE_MATS[key] = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color(0.5, 0.42, 0.3), emissiveIntensity: 0.3, roughness: 0.25, metalness: 0, flatShading: true }));
+  return (EYE_MATS[key] = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color(0.5, 0.42, 0.3), emissiveIntensity: 0.42, roughness: 0.25, metalness: 0, flatShading: true }));
 }
 export function eyeGeo(e, HK = 1) {
   const R = [[-1, -0.05], [-0.5, 0.72], [0.3, 0.92], [1, 0.24], [0.42, -0.7], [-0.42, -0.74]]; const hl = e.size[0] * HK, hh = e.size[1] * HK;
@@ -303,6 +387,8 @@ export const WOLF_DEF = {
   tail: { rows: TAIL, tip: [0, 0.248, -0.597], bones: ['tail1', 'tail2', 'tail3', 'tail4'] },
   ears: { o: [0.052, 0.996, 0.674], up: [0.42, 1, -0.16], fw: [0.34, 0, 1], base: [[0.034, 0.0135], [0.003, -0.0014], [-0.029, 0.0135], [-0.026, -0.0176], [0, -0.0324], [0.03, -0.0189]], H: [[0, 1.05, 1], [0.031, 0.98, 0.92], [0.057, 0.68, 0.66], [0.077, 0.34, 0.36]], tip: 0.095, depth: 0.017 },
   eyes: { from: [0, 0.99, 0.765], dir: [1, 0.02, 0.32], n: [0.86, 0.14, 0.5], up: [0, 0.36, -1], size: [0.0158, 0.0088] },
+  claws: { lat: [-0.019, -0.0065, 0.0065, 0.019], y: 0.016, sink: 0.004 },
+  fringe: { z0: -0.05, z1: 0.48, len: 0.032, w: 0.02 },
 };
 /** the upper lip line [z, y] and the jaw's top line, for painters working in authored head space */
 export const lipY = (z) => { const LIP = TRUNK.slice(16).map(([, B]) => B); for (let i = 0; i + 1 < LIP.length; i++) { const [z0, y0] = LIP[i], [z1, y1] = LIP[i + 1]; if (z <= z1 || i + 2 === LIP.length) return y0 + (y1 - y0) * Math.max(0, Math.min(1, (z - z0) / (z1 - z0))); } return 0.9; };
@@ -312,8 +398,8 @@ const BONES = WI.BONES;
 
 // ---------------------------------------------------------------- the pixel painter: calm masses, soft steps, locks only at the borders
 const C_ = {
-  grey: hex('#9c9994'), side: hex('#a29d95'), buff: hex('#b5a690'), cream: hex('#e0d9cb'), dark: hex('#2c2c31'), mid: hex('#6d6c6b'), tawny: hex('#a38c70'), black: hex('#18171b'), saddle: hex('#47484f'),
-  nose: hex('#151518'), mouth: hex('#4c1a20'), tongue: hex('#9a4a52'), pad: hex('#28252a'), earIn: hex('#d6cfc2'), tan: hex('#b09674'), legGrey: hex('#a19e99'), paw: hex('#b2ada5'), pawIn: hex('#c4b39a'),
+  grey: hex('#6e6b69'), side: hex('#7a746c'), buff: hex('#8e7a60'), cream: hex('#b8ad99'), dark: hex('#232328'), mid: hex('#56544f'), tawny: hex('#8d7257'), black: hex('#141317'), saddle: hex('#34353c'),
+  nose: hex('#151518'), mouth: hex('#4c1a20'), tongue: hex('#9a4a52'), pad: hex('#28252a'), earIn: hex('#b2a898'), tan: hex('#8c6e4e'), legGrey: hex('#7c7874'), paw: hex('#8a847b'), pawIn: hex('#9c8a72'),
   jaw: hex('#232226'), chin: hex('#3d3c42'), stripe: hex('#3b3633'), silver: hex('#b9c2ce'),
 };
 const FLOW = { body: flow([0, -0.3, -1]), neck: flow([0, -0.6, -1]), tail: flow([0, -1, -0.2]) };
@@ -370,7 +456,7 @@ function paint(c0, o) {
   ramp(col, L, o.col);
 }
 
-const A = () => cageAsset('wolf', { bones: BONES, build: WI.build, paint, atlas: 512, maxChart: 0.02, woundScale: 0.8, woundOk: (p, b) => !['head', 'jaw', 'ear_L', 'ear_R', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.14 });
+const A = () => cageAsset('wolf', { bones: BONES, build: WI.build, paint, detail: furDetail(WI.GROUP, { size: 0.021, dirt: 0.16, skip: (c, g) => g === 'jaw' || g === 'head' || g === 'ear' }), atlas: 768, maxChart: 0.02, woundScale: 0.8, woundOk: (p, b) => !['head', 'jaw', 'ear_L', 'ear_R', 'fpaw_L', 'fpaw_R', 'hock_L', 'hock_R'].includes(b) && p[1] > 0.14 });
 
 // ---------------------------------------------------------------- motion
 const CLIPS = {
@@ -402,6 +488,7 @@ const SPEC = {
     }
     rigidSkinned(ctx.B, parts, ctx.own(fang), ctx.model);
     rigidSkinned(ctx.B, WI.EYES.map((e) => [eyeGeo(e, HK), 'head']), ctx.own(eyeMat('wolf')), ctx.model);
+    rigidSkinned(ctx.B, clawParts(WI, { len: 0.021, r: 0.0042 }), ctx.own(clawMat('wolf')), ctx.model);
   },
   idle(P, t, st) {
     const br = Math.sin(t * 2.1), sw = Math.sin(t * 0.55), shift = Math.sin(t * 0.37);

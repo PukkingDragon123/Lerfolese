@@ -51,6 +51,7 @@ def palette_png(raw):
 def slim(path):
     js, bin_ = read(path); before = len(open(path, 'rb').read())
     blobs = []  # new bufferViews: (bytes, target)
+    quant = False
     remap = {}
 
     def add(data, target=None):
@@ -61,12 +62,22 @@ def slim(path):
         for p in m['primitives']:
             at = p['attributes']
             if 'NORMAL' in at: dropped.add(at.pop('NORMAL'))
+            for k in [k for k in at if k.startswith('TEXCOORD_')]:  # UVs as normalized uint16 (KHR_mesh_quantization)
+                a = js['accessors'][at[k]]
+                if a['componentType'] == 5126:
+                    uv = acc_array(js, bin_, a).astype(np.float64)
+                    if uv.min() >= -1e-4 and uv.max() <= 1 + 1e-4:
+                        a['componentType'] = 5123; a['normalized'] = True; a['_data'] = np.floor(uv.clip(0, 1) * 65535 + 0.5).astype(np.uint16).tobytes(); a.pop('byteOffset', None)
+                        a.pop('min', None); a.pop('max', None); quant = True
             for k in [k for k in at if k.startswith('WEIGHTS_')]:
                 a = js['accessors'][at[k]]
                 if a['componentType'] == 5126:
                     w = acc_array(js, bin_, a).astype(np.float64); s = w.sum(1, keepdims=True); s[s == 0] = 1; w /= s
                     q = np.floor(w * 255 + 0.5).astype(np.int32); err = 255 - q.sum(1); q[np.arange(len(q)), w.argmax(1)] += err
                     a['componentType'] = 5121; a['normalized'] = True; a['_data'] = q.clip(0, 255).astype(np.uint8).tobytes(); a.pop('byteOffset', None)
+    if quant:
+        for key in ('extensionsUsed', 'extensionsRequired'):
+            if 'KHR_mesh_quantization' not in js.setdefault(key, []): js[key].append('KHR_mesh_quantization')
     # rebuild accessor storage
     new_acc = []; amap = {}
     for i, a in enumerate(js['accessors']):
@@ -112,14 +123,19 @@ def slim(path):
     print(f'  slim {path}: {before // 1024} KB -> {total // 1024} KB')
 
 
-def pack(folder):
+def pack(folder, second=()):
+    """pack.b64.json = every .glb of the folder; the names in `second` go to pack2.b64.json instead (binfetch.js reads
+    pack2 when a file is not in the first: the hosted build keeps each file under its size limit)"""
     import base64, os
-    out = {f: base64.b64encode(open(os.path.join(folder, f), 'rb').read()).decode() for f in sorted(os.listdir(folder)) if f.endswith('.glb')}
-    with open(os.path.join(folder, 'pack.b64.json'), 'w') as f: json.dump(out, f, separators=(',', ':'))
-    print(f'  pack {folder}: {len(out)} glb -> {os.path.getsize(os.path.join(folder, "pack.b64.json")) // 1024} KB')
+    files = [f for f in sorted(os.listdir(folder)) if f.endswith('.glb')]
+    for name, sel in (('pack.b64.json', [f for f in files if f[:-4] not in second]), ('pack2.b64.json', [f for f in files if f[:-4] in second])):
+        if not sel: continue
+        out = {f: base64.b64encode(open(os.path.join(folder, f), 'rb').read()).decode() for f in sel}
+        with open(os.path.join(folder, name), 'w') as f: json.dump(out, f, separators=(',', ':'))
+        print(f'  {name} {folder}: {len(out)} glb -> {os.path.getsize(os.path.join(folder, name)) // 1024} KB')
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--pack']: pack(sys.argv[2])
+    if sys.argv[1:2] == ['--pack']: pack(sys.argv[2], tuple(x for a in sys.argv[3:] if a.startswith('--second=') for x in a.split('=', 1)[1].split(',')))
     else:
         for p in sys.argv[1:]: slim(p)

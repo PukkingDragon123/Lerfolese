@@ -253,8 +253,9 @@ export class Cage {
 }
 /** cached authored-cage asset: build(C) places the loops, paint(c, o) is the pixel painter over the baked page;
  *  wound sites land on vertices that woundOk(p, bone) accepts */
-export function cageAsset(key, { bones, build, paint, atlas = 512, maxChart = 0.02, wounds = 12, woundScale = 1, woundOk = () => true }) {
+export function cageAsset(key, { bones, build, paint: paint0, detail = null, atlas = 512, maxChart = 0.02, wounds = 12, woundScale = 1, woundOk = () => true }) {
   if (CACHE.has(key)) return CACHE.get(key);
+  const paint = detail ? (c, o) => { paint0(c, o); detail(c, o); } : paint0; // (detail: a hand-painted pass over the painter's masses, wolf.js furDetail)
   const C = new Cage(bones); build(C); const geo = C.build({ atlas, maxChart }); const names = C.names; const surf = bake(geo, atlas, names);
   const mat = K.paintedMat(K.paintSurface(surf, paint)); let w = null;
   if (wounds) {

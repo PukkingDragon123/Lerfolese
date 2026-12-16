@@ -69,9 +69,9 @@ export class MapScene extends UIScreen {
     const W = this.W, H = this.H; const r = this.run;
     const A = AREAS[r.area] || AREAS.wilderness; this.runHud = new BattleHUD({ mode: 'map', sub: `LOOP ${roman(r.loop)} &middot; ${A.chapter.toUpperCase()} &middot; ${Math.max(0, (r.pos ? this.map.nodes[r.pos]?.row ?? -1 : -1) + 1)}/${this.map.rows}` }); this.runHud.setVitals(r.player.hp, r.player.maxHp, 0, r.gold);
     this.items = []; // (UI remake) the curios ride in the backpack on the HUD (click it for the spoils view)
-    this.addButton(new Button3D('Journal', () => this.openJournal(), { w: 3.6, h: 1.1, size: 50, color: 'purple' }), W - 3.9, H - 4.4, 2); // clouds need more air between them
-    this.addButton(new Button3D(`Deck (${r.deck.length})`, () => this.openDeck(), { w: 3.6, h: 1.1, size: 46 }), W - 3.9, H - 6.5, 2);
-    this.addButton(new Button3D('Menu', () => this.game.toMenu(), { w: 3.6, h: 1.1, size: 50, color: 'red' }), W - 3.9, H - 8.6, 2);
+    // three slim engraved brass keys in a column under the chapter cartouche, right edges aligned, sized to their words
+    this.mapBtns = [new Button3D('Journal', () => this.openJournal(), { w: 2.4, h: 0.92, color: 'purple' }), new Button3D(`Deck · ${r.deck.length}`, () => this.openDeck(), { w: 2.4, h: 0.92 }), new Button3D('Menu', () => this.game.toMenu(), { w: 2.4, h: 0.92, color: 'red' })];
+    for (const b of this.mapBtns) this.addButton(b, W - 2, H - 4, 2); this.layoutMapBtns();
     this.hint = new Strip([this.input.isTouch ? 'Drag to pan · pinch to zoom · tap a glowing piece to travel · hold one to read it' : 'Drag to pan · wheel to scroll · right-drag to turn · click a glowing piece to travel'], { maxW: 22, font: 'handS', tone: 3 }); uiPos(this.hint.group, 0, -H + 0.8, 2); this.root.add(this.hint.group);
   }
   async openJournal() { const { Journal } = await import('./journal.js'); if (!this.journal) { this.journal = new Journal(this.game, this.root); } this.journal.open(); }
@@ -133,7 +133,10 @@ export class MapScene extends UIScreen {
     this.game.enterNode(nd.id);
   }
 
+  layoutMapBtns() { const W = this.W, H = this.H, kt = this.runHud?.kt ?? 1; let y = H - 0.55 - 1.36 * kt - 0.4; const bw = Math.max(...this.mapBtns.map((b) => b.w)); // (their lettering already keeps its size on phones)
+    for (const b of this.mapBtns) { if (b.w < bw) b.resize(bw, b.h); uiPos(b.group, W - 0.3 - bw / 2, y - b.h / 2, 2); y -= b.h + 0.26; } this._btnW = W; }
   update(dt, t) {
+    if (this.mapBtns && this._btnW !== this.W) this.layoutMapBtns();
     // the diorama: camera rig, node scenes, fog, water, VFX (mapsheet.js)
     for (const sp of [this.fx, this.fz, this.yaw, this.pitch, this.dist]) sp.update(dt);
     this.sheet.update(dt, t, { fx: this.fx.value, fz: this.fz.value, yaw: this.yaw.value, pitch: this.pitch.value, dist: this.dist.value, ndc: this.input.ndc }); this.pawn.update(dt);

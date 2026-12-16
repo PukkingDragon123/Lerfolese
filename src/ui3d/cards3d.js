@@ -56,7 +56,11 @@ const FACE_FS = `uniform sampler2D map, pic, bmap, mask; uniform vec3 diffuse; u
       p = clamp(floor(p * 7.0 + 0.5 + bay(cq)) / 7.0, 0.0, 1.0); // seven steps a channel, ordered dither
       float ec = min(min(cq.x, picCells.x - 1.0 - cq.x), min(cq.y, picCells.y - 1.0 - cq.y));
       p = mix(p, vec3(0.06, 0.04, 0.05), ec < 1.0 ? 0.6 : ec < 2.0 ? 0.36 : ec < 3.0 ? (bay(cq) > 0.0 ? 0.3 : 0.08) : 0.0); // the inked vignette (stepped, pixel-true)
-      vec3 ph = vec3(0.36, 0.37, 0.42) + (bay(cq) > 0.1 ? 0.04 : 0.0); // an unexposed plate while the scene warms up
+      // while the living scene warms up: an old sepia plate developing (an aged wash with pixel hatching, inked at its edge,
+      // a slow sheen sweeping across), never a flat grey slab
+      float hy = (cq.y + 0.5) / picCells.y; vec3 ph = mix(vec3(0.27, 0.2, 0.14), vec3(0.5, 0.4, 0.28), hy) * (1.0 - step(2.5, mod(cq.x + cq.y, 4.0)) * 0.12) + (bay(cq) > 0.1 ? 0.02 : 0.0);
+      float swp = fract(time * 0.32) * 1.5 - 0.25, band = 1.0 - smoothstep(0.0, 0.1, abs((cq.x + cq.y * 0.6) / (picCells.x + picCells.y * 0.6) - swp)); ph += vec3(0.15, 0.12, 0.07) * band;
+      ph = mix(ph, vec3(0.06, 0.04, 0.05), ec < 1.0 ? 0.6 : ec < 2.0 ? 0.36 : 0.0);
       t = vec4(pow(mix(ph, p, picK), vec3(2.2)), 1.0); }
     if (t.a < 0.5) discard; vec3 c = t.rgb * diffuse;
     // ---- the enchantment (mask: R gilt, G path order, B 64 star / 128 script / 255 rune)
