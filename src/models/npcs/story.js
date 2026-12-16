@@ -40,7 +40,7 @@ function storyHuman({ app, outfit, height, headScale = 1, hook = null, overrides
   const L = new LimboBody(app, outfit, { hook, overrides, lowpoly: true }); L.mesh.material = material || limboMat(L.tex);
   const sc = height / L.P.crown; L.root.scale.setScalar(sc); body.add(L.root);
   const B = L.bones; if (headScale !== 1) { B.head.scale.setScalar(headScale); B.neck.scale.setScalar(1 + (headScale - 1) * 0.25); }
-  const anim = new LimboAnim(L, { sway });
+  const anim = new LimboAnim(L, { sway, life: 0 }); // (story people keep their own gaze, gestures and seated poses)
   const head = new THREE.Group(); B.head.add(head); head.position.set(0, 0.11, 0.03);
   const hands = [new THREE.Group(), new THREE.Group()]; B.handL.add(hands[0]); B.handR.add(hands[1]); for (const h of hands) h.position.set(0, -0.08, 0.02);
   const st = { gest: null, gt: 0, look: null, yaw: 0, pitch: 0, target: null, speed: 1, arrive: null, ph: 0, walk: 0, run: 0, v: 0, expr: 'smile', hold: 0, lean: 0, sit: 0, sitT: 0, seatH: 0.45, tremble: 0, read: 0, readT: 0 };

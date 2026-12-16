@@ -138,12 +138,14 @@ export function sculptQuad(S, J, o, m = {}) {
 const tmpE = [0, 0, 0];
 // pixel-art surface detail: a hash per cell of a 3D grid -> clustered, hard-edged tone steps (consistent across UV seams)
 const qh = (x, y, z, g) => { const h = Math.sin(Math.floor(x / g) * 127.1 + Math.floor(y / g) * 311.7 + Math.floor(z / g) * 74.7) * 43758.5453; return h - Math.floor(h); };
+/** per-style surface response (roughness): skin and scale carry a soft sheen, horn and claw a hard one, fur and cloth stay matte */
+const RO = { skin: 0.64, scale: 0.5, keratin: 0.42, bone: 0.58, leather: 0.7, fur: 0.93, feather: 0.82, cloth: 0.96, rock: 0.95, wood: 0.84, hair: 0.74, dark: 0.7 };
 /** PAL: tag -> { s: style, c: colour, ... }. Styles: skin fur scale feather bone metal wood rock cloth leather keratin eye dark flat */
 export function painter(S, PAL) {
   const Q = {};
   return (c, o) => {
     const q = S.query(c.x, c.y, c.z, Q); const p = PAL[q.tag] || PAL.default; const cav = S.cavity(c, p.cav ?? 0.035);
-    let L = 0.5 + c.ny * 0.09 + c.nz * 0.03 - (1 - cav) * (p.cavK ?? 0.7) * 0.75 + (p.L ?? 0); let col = p.c; o.ro = p.ro ?? 0.85; o.me = p.me ?? 0;
+    let L = 0.5 + c.ny * 0.09 + c.nz * 0.03 - (1 - cav) * (p.cavK ?? 0.7) * 0.75 + (p.L ?? 0); let col = p.c; o.ro = (p.ro ?? RO[p.s] ?? 0.85) + (cav < 0.85 ? 0.08 : 0); o.me = p.me ?? 0; // creases stay matte
     if (p.belly && c.ny < (p.bellyY ?? -0.3)) col = p.belly; if (p.back && c.ny > (p.backY ?? 0.7)) col = p.back;
     switch (p.s) {
       case 'eye': {
@@ -216,7 +218,8 @@ export function createGeneric(spec, seed = 1) {
   const api = battleRig(root, spec.height * sc); const B = makeBones(spec.bones); const st = api.st;
   const bm = api.own(A.mat); if (A.wound) woundMat(bm, A.wound, spec.blood || [0.12, 0.004, 0.006]); const body = skinned(A.geo, bm, B, model);
   const ctx = { B, api, model, root, body, seed, sc, own: (m) => api.own(m), J: joints(spec.bones), st, vars: {}, spec_h: spec.height, spec };
-  spec.props?.(ctx);
+  spec.props?.(ctx); if (spec.claws) pawClaws(ctx, spec.claws);
+  const LF = spec.life === false || A.wound === null ? null : lifeRig(spec, B); // (the Blender glb rigs keep their own idle)
   for (const m of [...model.children]) m.traverse((o) => { if (o.isMesh && !o.userData.keepMat && api.mats.indexOf(o.material) < 0 && o.material.map) o.material = api.own(o.material); });
   const clips = spec.clips || {}; const holdOf = (m) => (clips[m] ? clips[m][clips[m].length - 1][0] : 1.3);
   api.impactTime = spec.impact ?? 0.4; api.attackTime = holdOf('attack'); api.head = B.map.head || B.bones[1]; api.bones = B.map;
@@ -229,7 +232,7 @@ export function createGeneric(spec, seed = 1) {
     if (!impactDone && st.mode === 'attack' && st.modeT >= api.impactTime) { impactDone = true; spec.onImpact?.(ctx); api.onImpact?.(); }
     const x = api.root.position.x; const v = lastX === null || dt <= 0 ? 0 : (x - lastX) / dt; lastX = x; moving += (Math.min(1, Math.abs(v) / 4) - moving) * Math.min(1, dt * 8); gait += dt * (5 + Math.abs(v)) * moving;
     for (const k in P) delete P[k];
-    spec.idle?.(P, t, st, ctx);
+    spec.idle?.(P, t, st, ctx); if (LF) life(P, t, dt, st, LF, api.impactTime);
     const clip = st.dead > 0 ? 'die' : clips[st.mode] ? st.mode : null; if (clip && clips[clip]) sample(clips[clip], st.dead > 0 ? st.deadT : st.modeT, P);
     if (moving > 0.02 && !st.dead) spec.gait?.(P, gait, moving, ctx);
     for (const [n, S] of Object.entries(SPR)) { const own = P[n] || [0, 0, 0]; const base = [0, 0, 0]; for (const a of S.anc) { const p = P[a]; if (p) { base[0] += p[0]; base[1] += p[1]; base[2] += p[2]; } } const o = (P[n] = [0, 0, 0]); for (let j = 0; j < 3; j++) { S.s[j].target = base[j] + own[j]; S.s[j].update(dt); o[j] = S.s[j].value - base[j]; } }
@@ -239,6 +242,44 @@ export function createGeneric(spec, seed = 1) {
     spec.after?.(dt, t, ctx);
   };
   return api;
+}
+// ---------------------------------------------------------------- shared LIFE for every sculpted beast (additive)
+// A weighted sway that dwells on one side then shifts across (legs counter it, feet stay planted), glances that snap to a
+// new look and hold, independent ear flicks, an occasional lazy tail swish; ears pinned and tail raised for the wind-up,
+// a coiled tremble just before the strike; after a blow the ears flatten, the tail tucks and the body shudders.
+function lifeRig(spec, B) {
+  const has = (n) => !!B.map[n]; const pick = (...a) => a.find(has);
+  return { k: spec.lifeK ?? 1, pelvis: pick('pelvis', 'hips'), chest: pick('spine3', 'spine2', 'chest'), spine: pick('spine1', 'spine'), neck: pick('neck2', 'neck1', 'neck'), head: pick('head'),
+    ears: ['ear_L', 'ear_R'].filter(has), tail: B.names.filter((n) => /^tail\d+$/.test(n)), legs: ['thigh_L', 'thigh_R'].filter(has),
+    G: { y: 0, p: 0, ty: 0, tp: 0, next: 1 + Math.random() * 2 }, ear: [-9, -9], earS: [1, 1], earNext: 0.8 + Math.random() * 2.5, sw: -9, swS: 1, swNext: 2 + Math.random() * 4 };
+}
+function life(P, t, dt, st, F, impact) {
+  if (st.dead > 0) return; const k = F.k;
+  const ws = Math.tanh((Math.sin(t * 0.29 + F.k) * 0.8 + Math.sin(t * 0.53 + 1.7) * 0.35) * 2.2) * k;
+  if (F.pelvis) add(P, F.pelvis, 0, ws * 0.035, ws * 0.03); if (F.chest) add(P, F.chest, 0, -ws * 0.03, -ws * 0.022); for (const n of F.legs) add(P, n, 0, 0, -ws * 0.03);
+  const G = F.G; if (t > G.next) { G.ty = (Math.random() - 0.5) * 0.5; G.tp = (Math.random() - 0.45) * 0.16; G.next = t + 1.8 + Math.random() * 3.2; }
+  const ge = 1 - Math.exp(-dt * 7); G.y += (G.ty - G.y) * ge; G.p += (G.tp - G.p) * ge; const calm = st.mode === 'idle' ? 1 : 0.3;
+  if (F.head) add(P, F.head, G.p * 0.55 * k * calm, G.y * 0.5 * k * calm); if (F.neck) add(P, F.neck, G.p * 0.35 * k * calm, G.y * 0.3 * k * calm);
+  const wind = st.mode === 'attack' ? Math.min(1, st.modeT / Math.max(0.1, impact)) * Math.exp(-Math.max(0, st.modeT - impact) * 5) : 0;
+  const hurt = st.mode === 'hurt' ? Math.min(1, st.modeT * 12) * Math.exp(-st.modeT * 2.6) : 0;
+  if (wind > 0 && st.modeT < impact) { const tr = Math.sin(t * 47) * 0.014 * wind; if (F.chest) add(P, F.chest, tr, tr * 0.6); if (F.neck) add(P, F.neck, -tr); } // coiled, trembling
+  if (hurt > 0) { const sh = hurt * 0.05; if (F.spine) add(P, F.spine, Math.sin(t * 38) * sh, 0, Math.sin(t * 31) * sh * 0.6); if (F.neck) add(P, F.neck, 0, Math.sin(t * 34 + 1) * sh, 0); } // a shudder through the body
+  if (t > F.earNext) { const i = Math.random() < 0.5 ? 0 : 1; F.ear[i] = t; F.earS[i] = Math.random() < 0.5 ? -1 : 1; F.earNext = t + 1.1 + Math.random() * 3; }
+  F.ears.forEach((n, i) => { const u = t - F.ear[i], f = u < 0.6 ? Math.sin(u * 30) * Math.exp(-u * 9) : 0, s = n.endsWith('_L') ? 1 : -1, pin = Math.max(wind, hurt) * k; add(P, n, -0.6 * pin + f * 0.35, f * 0.5 * F.earS[i] * s, -0.3 * pin * s); });
+  if (t > F.swNext) { F.sw = t; F.swS = Math.random() < 0.5 ? -1 : 1; F.swNext = t + 3 + Math.random() * 5; }
+  F.tail.forEach((n, i) => { const u = t - F.sw - i * 0.07, sw = u > 0 && u < 1.6 ? Math.sin(u * 6.5) * Math.exp(-u * 2) * 0.3 * F.swS : 0; add(P, n, (0.16 * wind - 0.28 * hurt) * (i ? 0.5 : 1), sw * (0.6 + i * 0.25) * k); });
+}
+/** small keratin claws on every toe of a sculptQuad paw (placed exactly where its toes are): c = { O, legR, col, len, front, hind } */
+export function pawClaws(ctx, c) {
+  const O = c.O, Hw = O.Hw, lr = (c.legR ?? 1) * Hw, J = ctx.J; const col = hex(c.col || '#2c2622');
+  const mat = K.uvMat('claw:' + (c.col || 'dk'), 16, 32, (u, v, o) => { K.tone(col, K.band(0.5 + Math.cos(u * 6.28) * 0.24 - v * 0.1 + (v > 0.72 ? 0.14 : 0), 3), o.col); o.ro = 0.38; }); // a lit ridge, a paler worn tip
+  const parts = [];
+  for (const L of ['_L', '_R']) for (const [bone, fr] of [['fpaw' + L, 1], ['hock' + L, 0]]) {
+    if (!J[bone] || (fr ? c.front === false : c.hind === false)) continue; const top = J[bone], fz = top[2] + (fr ? 0.04 : 0.1) * Hw;
+    for (let i = 0; i < 4; i++) { const x = top[0] + (i - 1.5) * lr * 0.035, z = fz + lr * 0.07 - Math.abs(i - 1.5) * lr * 0.012 + lr * 0.014; const cl = c.len ?? 1; // short, thick, hooked down: only the tip shows past the toe
+      parts.push([curved([x, Hw * 0.036, z], [0, -0.55, 1], lr * 0.03 * cl, lr * 0.0115 * cl, [0, -lr * 0.012 * cl, 0], 4, 5), bone]); }
+  }
+  if (parts.length) rigidSkinned(ctx.B, parts, ctx.own(mat), ctx.model);
 }
 /** default weighted death: buckle, topple to the side, slam, one bounce, settle */
 export function fallSide(T, model, ctx, o = {}) {

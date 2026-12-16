@@ -72,7 +72,7 @@ const CLIPS = {
     [0.9, { farm_L: [-0.4, 0, 0.6], farm_R: [0.3, 0, -0.5], fore_L: [-0.5, 0, 0], thigh_L: [-0.3, 0, 0.5], thigh_R: [0.3, 0, -0.4], neck1: [-0.2, 0.4, 0], head: [0.1, 0.4, 0.3], jaw: [0.5, 0, 0], tail1: [0.5, 0, 0], tail2: [0.4, 0, 0] }]],
 };
 const SPEC = {
-  id: 'raccoon', bones: BONES, height: 0.56, asset: A, clips: CLIPS, impact: 0.42, lungeK: 0.05,
+  id: 'raccoon', bones: BONES, height: 0.56, asset: A, clips: CLIPS, impact: 0.42, lungeK: 0.05, claws: { O, legR: 0.95, col: '#1c1816', len: 0.9 },
   follow: { neck2: [24, 0.5], head: [20, 0.42], ear_L: [12, 0.25], ear_R: [12, 0.25], jaw: [18, 0.3], tail1: [7, 0.32], tail2: [6.5, 0.3], tail3: [6, 0.28], tail4: [5.5, 0.26], tail5: [5, 0.25], spine2: [14, 0.35] },
   idle(P, t, st) {
     const br = Math.sin(t * 2.4), sniff = Math.max(0, Math.sin(t * 0.9)) ** 6;

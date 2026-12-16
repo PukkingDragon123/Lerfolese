@@ -63,7 +63,7 @@ const CLIPS = {
     [0.85, { farm_L: [-0.3, 0, 0.3], farm_R: [0.3, 0, -0.3], thigh_L: [-0.3, 0, 0.3], thigh_R: [0.3, 0, -0.3], neck1: [-0.2, 0.4, 0], head: [0.1, 0.3, 0.3], jaw: [0.6, 0, 0], gneck1: [0.6, 0.5, 0.4], ghead: [0.4, 0, 0], tail2: [0.4, 0.3, 0], tail3: [0.4, 0.3, 0], tail4: [0.3, 0.3, 0] }]],
 };
 const SPEC = {
-  id: 'chimera', bones: BONES, height: 1.9, asset: A, clips: CLIPS, impact: 0.45, lungeK: 0.06,
+  id: 'chimera', bones: BONES, height: 1.9, asset: A, clips: CLIPS, impact: 0.45, lungeK: 0.06, claws: { O, col: '#2a221c', len: 1.25 },
   follow: { neck2: [24, 0.5], head: [20, 0.42], jaw: [16, 0.3], gneck2: [16, 0.4], ghead: [14, 0.38], tail2: [9, 0.3], tail3: [8, 0.28], tail4: [7, 0.26], tail5: [6.5, 0.25], tail6: [6, 0.25], shead: [7, 0.3] },
   props(ctx) {
     const ivory = K.uvMat('chim-fang', 16, 32, (u, v, o) => K.tone(hex('#f2e8d0'), K.band(0.62 + Math.cos(u * 6.28) * 0.2 - v * 0.15, 3), o.col));

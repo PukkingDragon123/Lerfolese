@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as CK from '../charkit.js';
 
 /** global low-poly budget: triangle targets, sculpt cell size, atlas size, loft rings/sides, UV-painted page size */
-export const LOW = { tri: 0.3, cell: 1.45, atlas: 0.36, loftR: 0.5, loftS: 0.6, uv: 0.5 };
+export const LOW = { tri: 0.42, cell: 1.3, atlas: 0.5, loftR: 0.6, loftS: 0.7, uv: 0.65 }; // (detail pass: ~1.4x triangles, finer texels)
 export const lowAtlas = (a) => Math.max(96, Math.round((a * LOW.atlas) / 16) * 16);
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const SH = [16, 18, 26], LT = [255, 238, 212];
@@ -46,7 +46,12 @@ export const skinnedLoft = (rings, sides, ...rest) => CK.skinnedLoft(Math.max(3,
 /** charkit with the realistic low-poly pixel-art parts swapped in */
 export const K = { ...CK, tone, band, paintedMat, paintUV, uvMat, fur3, fur2, Loft, skinnedLoft };
 /** flat-shaded realistic material for a Limbo body page (nearest-filtered pixel art) */
-export function limboMat(tex) { tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true; const m = new THREE.MeshStandardMaterial({ map: tex, flatShading: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.35 }); m.userData.tint = new THREE.Color(0.74, 0.72, 0.72); m.color.copy(m.userData.tint); return m; } // the engine page is painted bright for toon light; settle it for physical light
+export function limboMat(tex) { tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true; const m = new THREE.MeshStandardMaterial({ map: tex, flatShading: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.35 }); m.userData.tint = new THREE.Color(0.74, 0.72, 0.72); m.color.copy(m.userData.tint);
+  // richer values in the shader (the face block repaints live, so the page itself is left as painted): a little more
+  // colour, deeper darks and a matte/sheen split by value (pale cloth and skin stay soft, dark leather and metal catch light)
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { float lu = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = max(vec3(0.0), mix(vec3(lu), diffuseColor.rgb, 1.16)) * mix(0.84, 1.0, smoothstep(0.015, 0.3, lu)); roughnessFactor = mix(0.66, 0.9, smoothstep(0.04, 0.4, lu)); }`); };
+  m.customProgramCacheKey = () => 'limbo-rich'; return m; } // the engine page is painted bright for toon light; settle it for physical light
 
 // ---------------------------------------------------------------- weathering: lived-in surfaces (scars, wrinkles, warts,
 // mottling, patchy fur, chips) as painted pixel detail. All are functions of the bind-pose point, so they stay put on

@@ -16,6 +16,15 @@ blender -b --factory-startup --python tools/blender/<creature>.py [-- --preview 
 | `singha.py` | `singha.glb` | quadruped names (farm/fore/fpaw, thigh/shin/hock, tail1-4, ear_L/R, jaw) | temple lion; also used by the boss's gate lions |
 | `kinnaree.py` | `kinnaree.glb` | Limbo human names + wing1/wing2 L/R + tail1-2 | swan-maiden dancer |
 | `garuda.py` | `garuda.glb` | Limbo human names + jaw (lower beak) + wing1/wing2 L/R + tail1 | the elite: red bird-man with vast wings |
+| `krasue.py` | `krasue.glb` | root, pelvis, spine, head, jaw, hair, tail1-5 (the hanging viscera) | the floating lantern-head with her heart, lungs and gut |
+| `hera.py` | `hera.glb` | quadruped names (as `singha`) + tail1-5, jaw | crocodile-naga, sprawled, osteoderm back and gilt fins |
+| `ratchasi.py` | `ratchasi.glb` | Limbo human names + jaw, hair | the ogress: blue-violet skin, gilt nail-claws, chada crown |
+| `maeng_bong.py` | `maeng_bong.glb` | root, pelvis, spine, head, mandL/R, antL/R, elyL/R, leg{1-3}{a,b}{L,R} | giant jewel beetle, gilt-rimmed elytra |
+| `suvannamaccha.py` | `suvannamaccha.glb` | Limbo upper-body names + tail1-6 | the golden mermaid |
+| `gajasiha.py` | `gajasiha.glb` | quadruped names + trunk1-3, ear_L/R, jaw | elite: elephant-headed lion under a red-gold caparison |
+| `hasadiling.py` | `hasadiling.glb` | hips, spine, chest, neck, head, jaw, trunk1-3, ear_L/R, wing1/wing2 L/R, tail1, thigh/shin/foot L/R | elite: the elephant-headed bird |
+| `wanon.py` | `wanon.glb` | Limbo human names + jaw, tail1-3 | the monkey soldier |
+| `himma.py` | (library) | | shared builders for the eight above: quadruped rows, elephant head, wings, chada, fin rows, claws, teeth, body coordinates |
 | `arena.py` | `arena.glb` | none (static) | the Act II battle stone: prang, chedi, broken stupa, naga-balustrade stairs, lotus throne, laterite wall, vihara pillar, lotus pad/leaf/flower/bud, flagstones; one atlas per prop. Uses `arch.py` (Khmer redented plans, stacked tiers, block/brick/stucco/carved/bronze painters). `--only=prang,stairs` writes `arena_part.glb`. About 7 minutes |
 
 Flags (after `--`):
@@ -28,9 +37,10 @@ To check a model, render a turnaround sheet (one .glb per run): `blender -b --fa
 Each export runs `slim.py` on the new .glb. To rebuild everything and the hosted pack:
 
 ```
-for s in naga yaksha singha kinnaree garuda arena; do blender -b --factory-startup --python tools/blender/$s.py; done
+for s in naga yaksha singha kinnaree garuda arena krasue hera ratchasi maeng_bong suvannamaccha gajasiha hasadiling wanon; do blender -b --factory-startup --python tools/blender/$s.py; done
 blender -b --factory-startup --python tools/blender/yaksha.py -- --rook
-python3 tools/blender/slim.py --pack assets/models/thai     # writes pack.b64.json for the hosted build
+# pack.b64.json (the first six + arena) and pack2.b64.json (the eight newer ones): each file stays under the hosted size limit
+python3 tools/blender/slim.py --pack assets/models/thai --second=krasue,hera,ratchasi,maeng_bong,suvannamaccha,gajasiha,hasadiling,wanon
 ```
 
 ## How a model is made (`kit.py`, `human.py`)
@@ -72,5 +82,5 @@ python3 tools/blender/slim.py --pack assets/models/thai     # writes pack.b64.js
 * `acting.js` (approach, lunge, strike styles incl. `stomp`) and `ragdoll.js` (hit springs, the ragdoll
   death) then drive it like every other beast.
 * The ink outlines come from the global screen-space pass (`src/core/ink.js`).
-* The hosted build reads `assets/models/thai/pack.b64.json` through `src/core/binfetch.js` when the .glb files
+* The hosted build reads `assets/models/thai/pack.b64.json` (then `pack2.b64.json` for a name not in it) through `src/core/binfetch.js` when the .glb files
   cannot be served.

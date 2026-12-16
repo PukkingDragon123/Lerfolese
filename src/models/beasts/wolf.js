@@ -48,7 +48,7 @@ const CLIPS = {
     [0.8, { farm_L: [-0.3, 0, 0.3], farm_R: [0.3, 0, -0.3], fore_L: [-0.4, 0, 0], thigh_L: [-0.3, 0, 0.3], thigh_R: [0.3, 0, -0.3], neck1: [-0.2, 0.4, 0], head: [0.1, 0.3, 0.3], jaw: [0.4, 0, 0], tail1: [0.4, 0, 0], tail2: [0.3, 0, 0] }]],
 };
 const SPEC = {
-  id: 'wolf', bones: BONES, height: 1.2, asset: A, clips: CLIPS, impact: 0.42, lungeK: 0.06,
+  id: 'wolf', bones: BONES, height: 1.2, asset: A, clips: CLIPS, claws: { O, col: '#26221f' }, impact: 0.42, lungeK: 0.06,
   follow: { neck2: [26, 0.5], head: [22, 0.42], ear_L: [10, 0.25], ear_R: [10, 0.25], jaw: [18, 0.3], tail1: [8, 0.3], tail2: [7, 0.28], tail3: [6, 0.26], tail4: [5.5, 0.25] },
   props(ctx) {
     const fang = K.uvMat('wolf-fang', 16, 32, (u, v, o) => K.tone(hex('#f2ead6'), K.band(0.62 + Math.cos(u * 6.28) * 0.2 - v * 0.15, 3), o.col));

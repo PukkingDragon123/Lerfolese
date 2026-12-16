@@ -39,7 +39,7 @@ const REACH = { bite: 0.15, claw: 0.3, club: 0.45, stab: 0.6, kick: 0.3, rear: 0
 
 // ---------------------------------------------------------------- bones by role (Limbo base names, then the beasts kit)
 const NAMES = {
-  pelvis: ['hips', 'pelvis'], spine: ['spine', 'spine1', 'back1'], chest: ['chest', 'spine3', 'withers', 'spine2'], neck: ['neck', 'neck1', 'n3'], neck2: ['neck2', 'n5'], head: ['head'], jaw: ['jaw'],
+  earL: ['ear_L'], earR: ['ear_R'], pelvis: ['hips', 'pelvis'], spine: ['spine', 'spine1', 'back1'], chest: ['chest', 'spine3', 'withers', 'spine2'], neck: ['neck', 'neck1', 'n3'], neck2: ['neck2', 'n5'], head: ['head'], jaw: ['jaw'],
   uarmR: ['uarmR'], farmR: ['farmR'], handR: ['handR'], uarmL: ['uarmL'], farmL: ['farmL'], handL: ['handL'],
   thighL: ['thighL'], shinL: ['shinL'], footL: ['footL'], thighR: ['thighR'], shinR: ['shinR'], footR: ['footR'],
   fLegR: ['farm_R'], fKneeR: ['fore_R'], fLegL: ['farm_L'], fKneeL: ['fore_L'], hLegR: ['thigh_R'], hKneeR: ['shin_R'], hLegL: ['thigh_L'], hKneeL: ['shin_L'],
@@ -156,6 +156,7 @@ export class Performer {
   flinch(dmg, frac, dir) {
     if (this.dead || this.static) return; const C = this.c; const k = clamp(frac * 3.2 + dmg / 60, 0.15, 1.3);
     C.headP.kick(-9 * k); C.lean.kick(-7 * k); C.crouch.kick(5 * k); this.knock(dir, 0.6 * k);
+    const ry = this.root.rotation.y, lx = dir.x * Math.cos(ry) - dir.z * Math.sin(ry); C.lookY.kick(clamp(lx * 9, -9, 9) * k); this.shud = Math.max(this.shud || 0, k); // the head whips away from the blow; a shudder runs through the body
     if (k > 0.55 && !this.active) { // stagger: a step back on its own feet, then a step forward again
       this.cancel(); const gen = this.gen; this.active = true; const p0 = this.off.clone(), p1 = p0.clone().addScaledVector(_v.copy(dir).setY(0).normalize(), 0.35 + 0.35 * k);
       this.during(0.32, (q) => { this.off.lerpVectors(p0, p1, 1 - (1 - q) ** 2); }).then((ok) => { if (ok !== false && gen === this.gen) this.holdT = 0.35; });
@@ -171,7 +172,7 @@ export class Performer {
     for (const k in C) C[k].update(dt);
     for (let i = this.jobs.length - 1; i >= 0; i--) { const j = this.jobs[i]; if (j.gen !== this.gen) { this.jobs.splice(i, 1); j.res(false); continue; } j.t += dt; j.fn(Math.min(1, j.t / j.sec), dt); if (j.t >= j.sec) { this.jobs.splice(i, 1); j.res(true); } }
     if (this.holdT > 0 && !this.jobs.length) { this.holdT -= dt; if (this.holdT <= 0) this.recover(); }
-    C.exert.target = Math.max(0, C.exert.target - dt * 0.15);
+    C.exert.target = Math.max(0, C.exert.target - dt * 0.15); this.shud = (this.shud || 0) * Math.exp(-dt * 3.5);
     // root: base + offset + knockback (only while performing; otherwise the slot stays free for cinematics)
     const kbx = C.kb.value * 0.1, kbz = C.kbz.value * 0.1; const live = this.active || Math.abs(kbx) + Math.abs(kbz) > 0.002 || this.off.lengthSq() > 1e-6;
     const ry = this.root.rotation.y; const crouchY = -C.crouch.value * 0.07 * this.h * (this.flying ? 0 : 1);
@@ -205,6 +206,9 @@ export class Performer {
       add(R.footL, (-0.28 * sw(cL) + 0.2 * sL) * gk); add(R.footR, (-0.28 * sw(-cL) - 0.2 * sL) * gk); const arms = gk * (1 - Math.max(w, s));
       add(R.uarmL, 0.45 * sL * arms); add(R.uarmR, -0.45 * sL * arms); add(R.farmL, -0.4 * runK * arms); add(R.farmR, -0.4 * runK * arms); add(R.chest, 0.08 * runK * gk, 0.12 * sL * gk); }
     if (R.quad && gk > 0.01) add(R.chest, 0, 0.05 * Math.sin(this.gaitPh) * gk);
+    const sh = this.shud || 0; if (sh > 0.01) { add(R.chest, Math.sin(t * 41) * 0.035 * sh, Math.sin(t * 33) * 0.03 * sh); add(R.neck, 0, 0, Math.sin(t * 37) * 0.045 * sh); add(R.spine, Math.sin(t * 29 + 1) * 0.02 * sh); }
+    if (w > 0.02 && s < 0.1) { const tr = Math.sin(t * 52) * 0.012 * w; add(R.chest, tr); add(R.neck, -tr, tr * 0.5); } // coiled: a fine tremble while it gathers itself
+    const pin = Math.max(w * (1 - s * 0.5), Math.min(1, sh)) * 0.5; add(R.earL, -0.6 * pin, 0, -0.3 * pin); add(R.earR, -0.6 * pin, 0, 0.3 * pin); // ears flatten for the attack and after a blow
     for (let i = 0; i < R.tail.length; i++) add(R.tail[i], -0.12 * w + 0.1 * s, Math.sin(t * 2.2 - i * 0.7) * (0.05 + 0.1 * ex) * (1 + i * 0.2) + 0.25 * s * Math.sin(t * 9 - i));
     // the move set's accent: w = the wind-up, s = the strike
     const st = this.active ? this.style : null; const a = w * (1 - s);

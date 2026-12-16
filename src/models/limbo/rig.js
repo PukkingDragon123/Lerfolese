@@ -88,17 +88,31 @@ const DUR = { attack: 1.0, strike: 1.0, throw: 0.8, hit: 0.75, cast: 1.1, cheer:
 export const IMPACT = 0.45;
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export class LimboAnim {
-  constructor(L, { sway = 1, speed = 1, fall = true } = {}) { this.fall = fall; this.L = L; this.t = Math.random() * 10; this.mode = 'idle'; this.mt = 0; this.hold = false; this.sway = sway; this.speed = speed; this.dead = 0; this.extra = null; }
-  play(mode, { hold = false } = {}) { this.mode = mode; this.mt = 0; this.hold = hold; }
+  constructor(L, { sway = 1, speed = 1, fall = true, life = 1 } = {}) { this.fall = fall; this.L = L; this.t = Math.random() * 10; this.mode = 'idle'; this.mt = 0; this.hold = false; this.sway = sway; this.speed = speed; this.dead = 0; this.extra = null;
+    this.life = life; this.ph = Math.random() * 9; this.gl = { y: 0, p: 0, ty: 0, tp: 0, next: 1 + Math.random() * 2 }; this.hitSide = 1; this.shift = 0; }
+  play(mode, { hold = false } = {}) { this.mode = mode; this.mt = 0; this.hold = hold; if (mode === 'hit') this.hitSide = Math.random() < 0.5 ? -1 : 1; }
   /** pose = { joint: [x, y, z] } accumulated; extra(pose, t) may add per-character offsets */
   update(dt) {
     const B = this.L.bones; this.t += dt * this.speed; this.mt += dt; const t = this.t, sw = this.sway;
     const P = {}; const add = (j, x = 0, y = 0, z = 0) => { const p = (P[j] ||= [0, 0, 0]); p[0] += x; p[1] += y; p[2] += z; };
-    // idle: breathing, weight shift, relaxed arms
-    add('chest', Math.sin(t * 1.6) * 0.02); add('spine', 0, Math.sin(t * 0.7) * 0.04 * sw, Math.sin(t * 0.9) * 0.025 * sw); add('hips', 0, 0, -Math.sin(t * 0.9) * 0.02 * sw);
-    add('head', Math.sin(t * 1.3) * 0.03, Math.sin(t * 0.5) * 0.1 * sw, 0);
-    add('uarmL', -0.05 + Math.sin(t * 1.6) * 0.03, 0, 0.1); add('uarmR', -0.05 + Math.sin(t * 1.6 + 1) * 0.03, 0, -0.1); add('farmL', -0.25); add('farmR', -0.25);
-    add('fing1L', 0, 0, -0.5); add('fing1R', 0, 0, 0.5); add('fing2L', 0, 0, -0.6); add('fing2R', 0, 0, 0.6);
+    // idle: breathing (chest, shoulders, a little neck), relaxed arms
+    const br = Math.sin(t * 1.6), lf = this.life * (this.mode === 'death' ? 0 : 1);
+    add('chest', br * 0.02); add('neck', -br * 0.008); add('spine', 0, Math.sin(t * 0.7) * 0.04 * sw * (1 - lf * 0.6), Math.sin(t * 0.9) * 0.025 * sw * (1 - lf));
+    add('head', Math.sin(t * 1.3) * 0.03 * (1 - lf * 0.5), Math.sin(t * 0.5) * 0.1 * sw * (1 - lf * 0.6), 0);
+    add('uarmL', -0.05 + Math.sin(t * 1.6) * 0.03, 0, 0.1 + br * 0.012 * lf); add('uarmR', -0.05 + Math.sin(t * 1.6 + 1) * 0.03, 0, -0.1 - br * 0.012 * lf); add('farmL', -0.25); add('farmR', -0.25);
+    add('fing1L', 0, 0, -0.5 - br * 0.06 * lf); add('fing1R', 0, 0, 0.5 + br * 0.06 * lf); add('fing2L', 0, 0, -0.6 - br * 0.08 * lf); add('fing2R', 0, 0, 0.6 + br * 0.08 * lf);
+    // LIFE: a weighted contrapposto that dwells on one leg, then shifts across (the loaded hip rides up and over the
+    // planted foot, the free knee softens, the chest and head counter it), plus glances that snap to a look and hold
+    if (lf > 0) {
+      const ws = Math.tanh((Math.sin(t * 0.31 + this.ph) * 0.75 + Math.sin(t * 0.57 + this.ph * 2.3) * 0.35) * 2.4) * Math.min(1, sw) * lf; const roll = ws * 0.045, hipH = this.L.dims.off.hips[1];
+      this.shift = ws * 0.028 * hipH; const lean = roll + (this.shift / (0.9 * hipH));
+      add('hips', 0, ws * 0.05, roll); add('spine', 0, -ws * 0.025, -roll * 0.45); add('chest', 0, -ws * 0.02, -roll * 0.35); add('head', 0, 0, -roll * 0.3);
+      add('thighL', 0, 0, -lean); add('thighR', 0, 0, -lean); const fr = Math.max(0, -ws), fl = Math.max(0, ws); // the free leg: the knee softens, the foot turns out
+      add('thighL', -0.1 * fr, 0.08 * fr); add('shinL', 0.2 * fr); add('footL', -0.1 * fr); add('thighR', -0.1 * fl, -0.08 * fl); add('shinR', 0.2 * fl); add('footR', -0.1 * fl);
+      add('uarmL', 0, 0, -roll * 0.2); add('uarmR', 0, 0, -roll * 0.2); // arms keep hanging plumb
+      const G = this.gl; if (t > G.next) { G.ty = (Math.random() - 0.5) * 0.6; G.tp = (Math.random() - 0.4) * 0.16; G.next = t + 1.8 + Math.random() * 3.4; }
+      const ge = 1 - Math.exp(-dt * 7); G.y += (G.ty - G.y) * ge; G.p += (G.tp - G.p) * ge; add('head', G.p * 0.65 * lf, G.y * 0.6 * lf); add('neck', G.p * 0.35 * lf, G.y * 0.3 * lf);
+    } else this.shift = 0;
     const d = DUR[this.mode] || 1; const p = this.mt / d; const e = Math.sin(Math.min(1, p) * Math.PI); this.drop = 0; this.fwd = 0;
     switch (this.mode) {
       case 'attack': case 'punch': { // anticipation (wind back + crouch) -> strike (step in, twist through) -> follow-through -> recover
@@ -107,7 +121,10 @@ export class LimboAnim {
         add('chest', -0.12 * a + 0.32 * k, -0.55 * a + 0.5 * k); add('spine', -0.05 * a + 0.2 * k, -0.2 * a + 0.2 * k); add('head', 0.12 * a - 0.12 * k, 0.3 * a - 0.2 * k);
         add('uarmL', -0.45 * a + 0.35 * k, 0, 0.35 * a + 0.2 * k); add('farmL', -0.8 * a - 0.3 * k);
         add('thighL', -0.3 * a - 0.55 * k); add('shinL', 0.55 * a + 0.35 * k); add('thighR', 0.1 * a + 0.35 * k); add('shinR', 0.5 * a + 0.25 * k); add('footL', -0.2 * a); add('footR', -0.2 * a);
-        this.drop = 0.07 * a + 0.04 * k; this.fwd = -0.05 * a + 0.13 * k; break; }
+        // follow-through: the swing carries on past the target, the body rides after it, then a settling wobble
+        const o = ss(0.47, 0.58, p) * (1 - ss(0.58, 0.95, p)), wb = p > 0.5 ? Math.sin((p - 0.5) * 26) * Math.exp(-(p - 0.5) * 7) : 0;
+        add('chest', 0.08 * o + 0.03 * wb, 0.22 * o); add('spine', 0.05 * o, 0.1 * o); add('uarmR', -0.3 * o, 0.2 * o, 0.2 * o); add('farmR', 0.15 * o); add('head', -0.06 * o + 0.04 * wb, -0.14 * o);
+        this.drop = 0.07 * a + 0.04 * k + 0.02 * o; this.fwd = -0.05 * a + 0.13 * k + 0.04 * o; break; }
       case 'strike': { // serpent strike: coil back, lash forward with both claws
         const a = ss(0, 0.4, p) * (1 - ss(0.4, 0.5, p)), k = ss(0.4, 0.5, p) * (1 - ss(0.7, 1.0, p));
         add('spine', -0.35 * a + 0.45 * k); add('chest', -0.3 * a + 0.4 * k); add('neck', -0.2 * a + 0.2 * k); add('head', -0.25 * a - 0.1 * k);
@@ -115,8 +132,8 @@ export class LimboAnim {
         this.drop = 0.05 * a; this.fwd = -0.08 * a + 0.16 * k; break; }
       case 'throw': { const w = p < 0.4 ? ss(0, 0.4, p) : 1 - ss(0.4, 0.65, p) * 2; add('uarmR', -1.2 * Math.max(0, w) + (p > 0.4 ? -1.6 * e : -1.2 * e), 0, -0.3 * e); add('farmR', -1.0 * e); add('chest', -0.1 * w + 0.15 * e, 0.3 * w); break; }
       case 'hit': { // stagger: snap back, a step back on one leg, arms flung, recover
-        const k = ss(0, 0.1, p) * (1 - ss(0.35, 1, p)); const w = Math.sin(p * 18) * 0.06 * k;
-        add('spine', -0.38 * k); add('chest', -0.25 * k, 0.18 * k + w); add('head', -0.45 * k, 0.25 * k);
+        const k = ss(0, 0.1, p) * (1 - ss(0.35, 1, p)); const w = Math.sin(p * 18) * 0.06 * k, sd = this.hitSide; const wb = p > 0.08 ? Math.sin((p - 0.08) * 24) * Math.exp(-(p - 0.08) * 6) * 0.08 : 0; // the head whips, rebounds, wobbles out
+        add('spine', -0.38 * k + wb * 0.4); add('chest', -0.25 * k, (0.18 * k + w) * sd); add('head', -0.45 * k + wb, (0.25 * k) * sd + wb * 0.6 * sd, 0.12 * k * sd);
         add('uarmL', -0.5 * k, 0, 0.65 * k); add('uarmR', 0.35 * k, 0, -0.75 * k); add('farmL', -0.7 * k); add('farmR', -0.5 * k);
         add('thighR', 0.4 * k); add('shinR', 0.3 * k); add('thighL', -0.15 * k); add('shinL', 0.45 * k);
         this.drop = 0.05 * k; this.fwd = -0.12 * k; break; }
@@ -132,7 +149,7 @@ export class LimboAnim {
     if (this.mode !== 'idle' && this.mode !== 'death' && this.mt > d) this.mode = 'idle';
     this.extra?.(add, t, this);
     for (const j in B) { if (SEC_BONES.includes(j)) continue; const p2 = P[j]; if (p2) B[j].rotation.set(p2[0], p2[1], p2[2]); else B[j].rotation.set(0, 0, 0); }
-    const hips = B.hips; hips.position.y = this.L.dims.off.hips[1] * (1 - this.drop); hips.position.z = this.fwd; if (this.fall) { hips.position.y = this.L.dims.off.hips[1] - this.dead * this.L.dims.off.hips[1] * 0.78; hips.rotation.x += -this.dead * 1.25; }
+    const hips = B.hips; hips.position.y = this.L.dims.off.hips[1] * (1 - this.drop); hips.position.z = this.fwd; hips.position.x = this.L.dims.off.hips[0] + this.shift; if (this.fall) { hips.position.y = this.L.dims.off.hips[1] - this.dead * this.L.dims.off.hips[1] * 0.78; hips.rotation.x += -this.dead * 1.25; }
     this.L.update(dt);
   }
 }

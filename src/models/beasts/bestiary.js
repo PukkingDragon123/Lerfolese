@@ -189,7 +189,7 @@ const FOX_CLIPS = {
   die: [[0, {}], [0.15, { neck1: [-0.3, 0.3, 0], head: [-0.4, 0.4, 0.2], jaw: [0.5, 0, 0] }], [0.7, { farm_L: [-0.3, 0, 0.3], farm_R: [0.3, 0, -0.3], thigh_L: [-0.3, 0, 0.3], thigh_R: [0.3, 0, -0.3], neck1: [-0.2, 0.4, 0], head: [0.1, 0.3, 0.3], tail1: [0.4, 0.4, 0], tail2: [0.3, 0.3, 0] }]],
 };
 const FOX_SPEC = {
-  id: 'teumessian_fox', bones: FOX, height: 0.82, scale: 1.55, asset: foxA, clips: FOX_CLIPS, impact: 0.38, lungeK: 0.07,
+  id: 'teumessian_fox', bones: FOX, height: 0.82, scale: 1.55, asset: foxA, claws: { O: FO, legR: 0.85, col: '#221c1a', len: 0.9 }, clips: FOX_CLIPS, impact: 0.38, lungeK: 0.07,
   follow: { neck2: [24, 0.5], head: [22, 0.42], ear_L: [12, 0.25], ear_R: [12, 0.25], jaw: [18, 0.3], tail1: [6, 0.32], tail2: [5.5, 0.3], tail3: [5, 0.28], tail4: [4.5, 0.26], tail5: [4, 0.25] },
   idle(P, t, st) {
     const br = Math.sin(t * 2.6), tilt = Math.sin(t * 0.5);

@@ -403,6 +403,108 @@ Object.assign(ENEMIES, {
       return A(22 + k * 3, 1, { label: 'Dive from the Sun', icon: 'skull' });
     },
   },
+  // ---- the deeper Himmapan: eight more, each with its own way of fouling your deck (telegraphed in the intent)
+  krasue: {
+    name: 'Krasue', title: 'Lantern-Head of the Night Fields', hp: [32, 36], model: 'krasue', scale: 1.0, flying: true, drain: true, loot: { items: ['thread'], chance: 0.25 },
+    weakness: 'Night Hunger: she drinks whatever gets past your Block, and her feeding rots your draws. Light burns her like dawn ×1.5; Water only washes her ×0.75.',
+    resist: [{ tag: 'light', mul: 1.5, text: 'Dawn-light burns her ×1.5' }, { tag: 'wet', mul: 0.75, text: 'Water washes off her ×0.75' }],
+    barks: { start: ['*a lantern-glow drifts over the paddies, and it has a face*', 'Such warm blood, little scholar...', '*her heart glows red beneath her chin*'], hurt: ['*a shriek like a bat*', 'Aiii!'], die: ['*the glow gutters out; she drops into the rice*', 'Find... my body... before dawn...'], special: ['*she feeds*', '*her entrails coil and glisten*'] },
+    ai(e) {
+      const t = himmapan(e, 4);
+      if (t === 0) return A(4, 3, { label: 'Entrail Lash' });
+      if (t === 1) return { kind: 'debuff', id: 'feed', icon: 'eye', label: 'Night Hunger: Rot in your draws', dmg: 6, heal: Math.round(e.maxHp * 0.06), deck: { add: 'rot', n: 2, to: 'draw' } };
+      if (t === 2) return A(10, 1, { label: 'Lantern Bite', status: { frail: 1 } });
+      return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Drift into the Dark', evade: 1, str: 1 };
+    },
+  },
+  hera: {
+    name: 'Hera', title: 'Crocodile-Naga of the Brown River', hp: [44, 48], model: 'hera', scale: 1.0, loot: { items: ['fang'], chance: 0.25 },
+    weakness: 'Death Roll drags your grip under: one card fewer in your next hand. Ice slows its blood ×1.5; the river is its home, Water ×0.5.',
+    resist: [{ tag: 'ice', mul: 1.5, text: 'Ice slows its blood ×1.5' }, { tag: 'wet', mul: 0.5, text: 'The river is its home ×0.5' }],
+    barks: { start: ['*a log in the shallows opens one golden eye*', '*the reeds part without a sound*', 'Come down to the water.'], hurt: ['*a hiss like a kettle*', 'HKKH!'], die: ['*it rolls, pale belly to the sky*', '*the river takes it back*'], special: ['*it lies very still in the sun*', '*the jaws gape, slow and patient*'] },
+    ai(e) {
+      const t = himmapan(e, 3);
+      if (t === 0) return { kind: 'block', id: 'bask', icon: 'shield', label: 'Basking on the Bank', block: 10, str: 2 };
+      if (t === 1) return A(12, 1, { label: 'Ambush from the Reeds', status: { vulnerable: 1 } });
+      return A(5, 3, { label: 'Death Roll: your next hand -1', deck: { hand: 1 } });
+    },
+  },
+  ratchasi: {
+    name: 'Ratchasi', title: 'Ogress Who Wears a Lovely Face', hp: [42, 46], model: 'ratchasi', scale: 0.8, loot: { items: ['lever', 'thread'], chance: 0.25 },
+    weakness: "The Ogress' Curse slips a Paradox into your hand, and the first time, HUBRIS joins your deck for the run. Sound cracks her mask ×1.5; Heat ×0.75.",
+    resist: [{ tag: 'sound', mul: 1.5, text: 'Sound cracks her mask ×1.5' }, { tag: 'hot', mul: 0.75, text: 'Forest-born: Heat ×0.75' }],
+    barks: { start: ['*a beautiful woman smiles at you from the path; her shadow has tusks*', 'Stay. Eat with me.', '*gilt nails click together*'], hurt: ['*the lovely face slips*', 'RRAAGH!'], die: ['*she falls, and her face is her own again*', 'I only... wanted... a son...'], special: ['*she whispers your name backwards*', '*the mask smiles; the ogress does not*'] },
+    ai(e) {
+      const t = himmapan(e, 4);
+      if (t === 0) return A(6, 2, { label: 'Gilt-Nail Rake' });
+      if (t === 1) return { kind: 'debuff', id: 'hex', icon: 'eye', label: "Ogress' Curse: Paradox in your hand", dmg: 5, deck: { add: 'paradox', n: 1, to: 'hand', curse: 'hubris' } };
+      if (t === 2) return A(13, 1, { label: 'Devouring Bite', status: { weak: 1 } });
+      return { kind: 'block', id: 'mask', icon: 'shield', label: 'Wear a Lovely Face', block: 12, str: 2 };
+    },
+  },
+  maeng_bong: {
+    name: 'Maeng Bong', title: 'Jewel Beetle of the Palace Eaves', hp: [36, 40], model: 'maeng_bong', scale: 1.0, keepBlock: true, loot: { items: ['prism'], chance: 0.25 },
+    weakness: 'Jewel Carapace: its Block never fades. Lac Spit corrodes you and jams your TOOL cards (they score nothing next turn). Falling weight cracks the shell ×1.5; Light glances off ×0.75.',
+    resist: [{ tag: 'fall', mul: 1.5, text: 'Weight cracks the shell ×1.5' }, { tag: 'light', mul: 0.75, text: 'Light glances off the jewel ×0.75' }],
+    barks: { start: ['*a green-gold shell the size of a cart clicks open*', '*mandibles scissor, tasting*', '*a hum like a temple bell far off*'], hurt: ['*a crack across the jewel*', '*CLICK-CLICK*'], die: ['*it flips onto its back, legs folding*', '*the shine fades from its wings*'], special: ['*the wing cases lift*', '*sticky lac bubbles at its jaws*'] },
+    ai(e) {
+      const t = himmapan(e, 3);
+      if (t === 0) return { kind: 'block', id: 'shell', icon: 'shield', label: 'Jewel Carapace (its Block stays)', block: 9 };
+      if (t === 1) return { kind: 'debuff', id: 'acid', icon: 'eye', label: 'Lac Spit: Corrode, your Tools jam', dmg: 6, corrode: 2, deck: { debuff: { kind: 'tool', turns: 1 } } };
+      return A(7, 2, { label: 'Shearing Mandibles' });
+    },
+  },
+  suvannamaccha: {
+    name: 'Suvannamaccha', title: 'Golden Mermaid Who Stole the Stones', hp: [34, 38], model: 'suvannamaccha', scale: 0.95, loot: { items: ['thread', 'prism'], chance: 0.3 },
+    weakness: 'Pull Beneath: she carries off your last used card (beat her to get it back). Her Tidal Song costs you a discard. Electricity jolts her ×1.5; Water ×0.5.',
+    resist: [{ tag: 'electric', mul: 1.5, text: 'Electricity jolts her ×1.5' }, { tag: 'wet', mul: 0.5, text: 'Her own sea ×0.5' }],
+    barks: { start: ['*gold scales flash beneath the water*', 'Another stone for my reef?', '*she sings, and the tide leans toward her*'], hurt: ['*a splash of gold*', 'Oh!'], die: ['*she sinks, still smiling*', 'Keep... the stones...'], special: ['*the song pulls at your thoughts*', '*she dives, and something of yours goes with her*'] },
+    ai(e) {
+      const t = himmapan(e, 4);
+      if (t === 0) return A(4, 3, { label: 'Dancer\'s Nails' });
+      if (t === 1) return { kind: 'debuff', id: 'steal', icon: 'steal', label: 'Pull Beneath: she takes a card', dmg: 6 };
+      if (t === 2) return { kind: 'debuff', id: 'song', icon: 'eye', label: 'Tidal Song: one discard fewer', status: { weak: 1 }, block: 8, deck: { discards: 1 } };
+      return A(11, 1, { label: 'Tail Wave' });
+    },
+  },
+  wanon: {
+    name: 'Wanon', title: 'Monkey Soldier of the White Host', hp: [30, 34], model: 'wanon', scale: 0.95, loot: { items: ['fang'], chance: 0.2 },
+    weakness: 'Monkey Mischief jumbles your LAW cards (they score nothing next turn) and tosses Doubt into your hand. Sound startles him ×1.5; he tumbles with a Spin ×0.75.',
+    resist: [{ tag: 'sound', mul: 1.5, text: 'Sound startles him ×1.5' }, { tag: 'spinning', mul: 0.75, text: 'He tumbles with a spin ×0.75' }],
+    barks: { start: ['*a grey monkey in a gilt crown drops out of the canopy*', 'Hoo! A scholar! Hoo-hoo!', '*he bares every fang at once*'], hurt: ['*an outraged screech*', 'EEK!'], die: ['*he tumbles, the crown rolling away*', 'Tell... the White Monkey... I fought...'], special: ['*he chatters and juggles your thoughts*', '*a war-whoop and a drumming chest*'] },
+    ai(e) {
+      const t = himmapan(e, 3);
+      if (t === 0) return A(3, 4, { label: 'Flurry of Blows' });
+      if (t === 1) return { kind: 'buff', id: 'nimble', icon: 'up', label: 'Tumble Aside: Doubt in your hand', evade: 1, str: 1, deck: { add: 'doubt', n: 1, to: 'hand' } };
+      return { kind: 'debuff', id: 'mischief', icon: 'eye', label: 'Monkey Mischief: your Laws are jumbled', dmg: 7, status: { weak: 1 }, deck: { debuff: { kind: 'law', turns: 1 } } };
+    },
+  },
+  gajasiha: {
+    name: 'Gajasiha', title: 'Elephant-Lion of the Royal Banner', hp: [104, 112], model: 'gajasiha', scale: 0.9, elite: true, loot: { items: ['lever', 'prism'], gold: [30, 40] },
+    weakness: 'Royal Trumpet locks a charm and shakes one card from your next hand. Tusk Charge smashes cover. Falling weight pins him ×1.5; his caparison shrugs off Heat ×0.75.',
+    resist: [{ tag: 'fall', mul: 1.5, text: 'Falling weight pins him ×1.5' }, { tag: 'hot', mul: 0.75, text: 'Caparison shrugs off Heat ×0.75' }],
+    barks: { start: ['*a war-banner of red and gold, and under it a lion with an elephant\'s head*', '*a trumpet that shakes the gilt off the trees*', 'KNEEL TO THE BANNER.'], hurt: ['*a tusk-ring rings*', 'HRRRAAWN!'], die: ['*the banner-beast kneels at last*', 'The king\'s... banner... falls...'], special: ['*the trunk rises, curling*', '*the ground shakes under four great paws*'] },
+    ai(e) {
+      const t = himmapan(e, 4);
+      if (t === 0) return { kind: 'buff', id: 'snort', icon: 'up', label: 'Royal Trumpet: a charm locked, next hand -1', str: 2, deck: { lock: 1, hand: 1 } };
+      if (t === 1) return A(14, 1, { label: 'Tusk Charge', charge: true, icon: 'skull' });
+      if (t === 2) return A(5, 3, { label: 'Lion Claws', status: { vulnerable: 1 } });
+      return { kind: 'block', id: 'banner', icon: 'shield', label: 'Under the Royal Banner: Doubt in your draws', block: 16, deck: { add: 'doubt', n: 2, to: 'draw' } };
+    },
+  },
+  hasadiling: {
+    name: 'Hasadiling', title: 'Elephant-Bird of the Royal Pyre', hp: [98, 106], model: 'hasadiling', scale: 0.85, elite: true, loot: { items: ['wings', 'prism'], gold: [30, 40] },
+    weakness: 'Pyre Ash smothers your ENERGY cards (they score nothing next turn); Trunk Sweep shakes one card from your next hand. Electricity grounds him ×1.5; born of the pyre, Heat ×0.6.',
+    resist: [{ tag: 'electric', mul: 1.5, text: 'Electricity grounds him ×1.5' }, { tag: 'hot', mul: 0.6, text: 'Pyre-born: Heat ×0.6' }],
+    barks: { start: ['*a bird big enough to carry off an elephant lands on the pyre-steps*', '*ash rises from beating wings*', 'I CARRY THE KINGS TO HEAVEN. NOT YOU.'], hurt: ['*blue feathers burst like sparks*', 'HAAWRK!'], die: ['*it folds over the cold pyre*', '*a last trumpet, very soft*'], special: ['*the wings fan the embers*', '*the trunk swings like a bell-rope*'] },
+    ai(e) {
+      const t = himmapan(e, 4); const k = Math.floor(e.turn / 4);
+      if (t === 0) return A(5, 3, { label: 'Storm of Wings' });
+      if (t === 1) return { kind: 'debuff', id: 'sweep', icon: 'eye', label: 'Trunk Sweep: next hand -1, Doubt in your draws', dmg: 9, deck: { hand: 1, add: 'doubt', n: 1, to: 'draw' } };
+      if (t === 2) return { kind: 'block', id: 'pyre', icon: 'shield', label: 'Pyre Ash: your Energy smothers', block: 14, str: 3, deck: { debuff: { kind: 'energy', turns: 1 }, add: 'rot', n: 1, to: 'draw' } };
+      return A(19 + k * 3, 1, { label: 'Elephant-Bird Stoop', icon: 'skull' });
+    },
+  },
 });
 // map figurine / battle scale hints for the new bestiary live in models (FIG_SCALE, beasts/index.js)
 
@@ -429,8 +531,9 @@ Object.assign(ENEMIES, CHESS);
   // ACT II, THE HIMMAPAN: its own bestiary (pairs and trios on the hard rows), the Garuda as its elite, and the
   // Grandmaster's queen-side Rook in the form of a temple Yaksha (data/chess.js) as its boss
   ENCOUNTERS.himmapan = {
-    easy: [['naga'], ['yaksha'], ['kinnaree'], ['singha'], ['kinnaree', 'kinnaree']],
-    hard: [['naga', 'kinnaree'], ['yaksha', 'singha'], ['singha', 'singha'], ['naga', 'singha'], ['yaksha', 'kinnaree'], ['kinnaree', 'kinnaree', 'singha'], ['naga', 'naga']],
-    elite: [['garuda'], ['garuda'], ['naga', 'yaksha', 'naga']], guardian: [['yak_rook']], event: W.event,
+    easy: [['naga'], ['yaksha'], ['kinnaree'], ['singha'], ['kinnaree', 'kinnaree'], ['hera'], ['ratchasi'], ['maeng_bong'], ['krasue'], ['wanon', 'wanon'], ['suvannamaccha']],
+    hard: [['naga', 'kinnaree'], ['yaksha', 'singha'], ['singha', 'singha'], ['naga', 'singha'], ['yaksha', 'kinnaree'], ['kinnaree', 'kinnaree', 'singha'], ['naga', 'naga'],
+      ['hera', 'krasue'], ['ratchasi', 'wanon'], ['maeng_bong', 'suvannamaccha'], ['wanon', 'krasue'], ['hera', 'suvannamaccha'], ['ratchasi', 'maeng_bong'], ['naga', 'hera'], ['singha', 'wanon']],
+    elite: [['garuda'], ['garuda'], ['naga', 'yaksha', 'naga'], ['gajasiha'], ['gajasiha'], ['hasadiling'], ['hasadiling']], guardian: [['yak_rook']], event: W.event,
   };
 }

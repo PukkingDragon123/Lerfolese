@@ -264,7 +264,7 @@ export function createProfessor() {
   const L = new LimboBody(APP, OUTFIT, { hook: heroHook, overrides: { hairVolume: 1.25, blush: 0.16, eyeW: 0.92, eyeH: 0.86 }, lowpoly: true }); // realistic low poly: octagon rings, believable eyes
   L.gg.paintAll(L.spec, L.app, {}, 'base'); // repaint without the anime median clean-up: keep the realistic texel detail
   L.mesh.material.flatShading = true; L.mesh.material.needsUpdate = true; const sc = HEIGHT / L.P.crown; L.root.scale.setScalar(sc); body.add(L.root);
-  pixelCloth(L); const B = L.bones; const anim = new LimboAnim(L, { sway: 0.6 }); const HIP_H = L.dims.off.hips[1] * sc; // grounded crouch depth unit
+  pixelCloth(L); const B = L.bones; const anim = new LimboAnim(L, { sway: 0.6, life: 0.5 }); /* half the shared idle life: he has his own weight shifts and gaze */ const HIP_H = L.dims.off.hips[1] * sc; // grounded crouch depth unit
   L.attach(wavyLocks(L.P), B.hair ? 'hair' : 'head'); const jabot = laceJabot(L, sc);
   const head = new THREE.Group(); B.head.add(head); head.position.set(0, 0.12, 0.03); const jaw = new THREE.Group(); head.add(jaw); jaw.position.set(0, -0.06, 0.06);
   const headTop = new THREE.Group(); B.head.add(headTop); headTop.position.set(0, 0.22, 0.01);

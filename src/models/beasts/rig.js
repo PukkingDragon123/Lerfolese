@@ -100,8 +100,8 @@ export function paintWounds(surf, { sites, select = null, seed = 1 }) {
 /** hook a toon material so wounds fade in where the wound map's threshold is below uWounds */
 export function woundTex(canvas) { const t = new THREE.CanvasTexture(canvas); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; return t; }
 export function woundMat(m, tex, blood = [0.13, 0.004, 0.006]) {
-  m.userData.uW = { value: 0 }; const uB = { value: new THREE.Color(...blood) };
-  m.onBeforeCompile = (sh) => {
+  m.userData.uW = { value: 0 }; const uB = { value: new THREE.Color(...blood) }; const prev = m.onBeforeCompile, key0 = m.customProgramCacheKey(); // (chains any earlier patch, e.g. the Limbo richness)
+  m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r);
     sh.uniforms.woundMap = { value: tex }; sh.uniforms.uWounds = m.userData.uW; sh.uniforms.uBlood = uB;
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D woundMap; uniform float uWounds; uniform vec3 uBlood;')
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -109,7 +109,7 @@ export function woundMat(m, tex, blood = [0.13, 0.004, 0.006]) {
         vec3 wc = wd.g > 0.8 ? uBlood * 0.18 : wd.g > 0.45 ? uBlood * 1.9 + vec3(0.03, 0.0, 0.0) : uBlood;
         diffuseColor.rgb = mix(diffuseColor.rgb, wc, vis * (wd.g > 0.45 ? 1.0 : 0.88)); }`);
   };
-  m.customProgramCacheKey = () => 'beast-wounds'; return m;
+  m.customProgramCacheKey = () => key0 + '|beast-wounds'; return m;
 }
 
 /** merge rest-space pieces that each ride one bone into a single skinned mesh (one draw call per material) */
