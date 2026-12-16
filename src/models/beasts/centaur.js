@@ -1,27 +1,52 @@
-// Centaur archer: a sculpted chestnut horse body (1.35 m at the withers; feathered stockings, hooves, long dark tail,
-// a red sash at the join) carrying a human torso built on the SAME Limbo human base as Newton (legs severed at the
-// hip, muscular, weathered, bearded, long hair, laurel wreath, quiver strap painted on). A recurve bow in the left
-// fist. Attack: turn side-on, raise the bow, draw to the cheek, loose at impact, recoil; the horse rears on a cast.
-import { THREE, K, hex, quadRows, sculptQuad, asset, createGeneric, add, fallSide } from './kit.js';
+// Centaur archer: a chestnut horse body in REALISTIC LOW-POLY (1.35 m at the withers: the ungulate tables warped to a
+// horse: a level croup, a dipped back behind the withers, a sleek barrel, long slender legs with knees, fetlocks and
+// single hooves, dark stockings, a long hanging tail of hair locks); where the horse's neck would rise the chest
+// sweeps up into the rider's waist under a red sash. The rider is a human torso on the SAME Limbo human base as Newton
+// (legs severed at the hip, muscular, weathered, bearded, long hair, laurel wreath, quiver strap painted on). A recurve
+// bow in the left fist. Attack: turn side-on, raise the bow, draw to the cheek, loose at impact, recoil; the horse rears on a cast.
+import { THREE, K, hex, createGeneric, add, fallSide } from './kit.js';
 import { limboBeast, mount, recolor, near } from './humanoid.js';
+import { BOAR_DATA } from './bestiary.js';
+import { morphQuad, buildQuad, quadBones, lpAsset, paintParts, ramp, lock, lockL, tick, mixc, fh, V3 } from './wolf.js';
 
+const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const O = { Lb: 1.05, Hw: 1.35, W: 0.19, Ln: 0.2, Lh: 0.3, tail: 3, tailDir: [0, -0.7, -1], tailLen: 0.42 };
-const REN = { spine1: 'back1', spine2: 'back2', spine3: 'withers' };
-const QR = quadRows(O); const TAIL_END = QR.tailEnd;
-const BONES = QR.filter((r) => !['neck1', 'neck2', 'head', 'jaw', 'ear_L', 'ear_R'].includes(r[0])).map(([n, p, v]) => [REN[n] || n, REN[p] || p, v]);
+const REN = { spine1: 'back1', spine2: 'back2', spine3: 'withers' }, REN_W = { ...REN, neck1: 'withers', neck2: 'withers', head: 'withers' };
+/** boar -> horse: the hindquarters lifted to a level croup, legs half again as long, a slimmer frame */
+const HW = (p) => { let [x, y, z] = p; y += 0.14 * sm(0.3, -0.6, z) * sm(0.3, 0.75, y); y = y < 0.36 ? y * 1.55 : y + 0.198; return [x * 1.06, y * 1.135, z * 1.135]; };
+const HD = (() => {
+  const D = morphQuad(BOAR_DATA, HW, { legK: (i, leg) => { const n = leg === 'fore' ? 10 : 11; return i >= n - 3 ? 1.4 : i < 3 ? 1.08 : 0.92; } });
+  D.head = null; D.jaw = null; D.extras = null;
+  // the chest sweeps up into the rider's waist: a tilted ring, then level rings under the sash, capped inside the rider
+  const body = D.trunk.filter(([st]) => st < 9), b8 = body[body.length - 1][1];
+  const ell = (y, cz, rx, rz) => Array.from({ length: 9 }, (_, i) => { const t = (i / 8) * Math.PI; return [rx * Math.sin(t), y, cz - rz * Math.cos(t)]; });
+  const top = ell(1.4, 0.5, 0.22, 0.2), sash = ell(1.47, 0.49, 0.245, 0.225);
+  const mid = b8.map((p, i) => { const q = V3.lerp(p, top[i], 0.5); return [q[0] * 1.1, q[1], q[2] + 0.04 * Math.sin((i / 8) * Math.PI)]; });
+  D.trunk = [...body, [9, mid], [10, top], [11, sash]]; D.cap = [0, 1.5, 0.49];
+  D.joints.spine3 = [0, 1.3, 0.47];
+  D.tail = [[[0, 1.2, -0.87], 0.045], [[0, 1.17, -0.94], 0.06], [[0, 1.07, -1.0], 0.082], [[0, 0.92, -1.04], 0.095], [[0, 0.76, -1.06], 0.095], [[0, 0.6, -1.06], 0.08], [[0, 0.48, -1.05], 0.055]];
+  D.tailTip = [0, 0.4, -1.04]; D.tailEnd = [0, 0.45, -1.05]; D.tailN = 3; D.tailSides = 8; D.tailClump = 0.72;
+  Object.assign(D.joints, { tail1: [0, 1.19, -0.9], tail2: [0, 1.02, -1.01], tail3: [0, 0.78, -1.06] });
+  return D;
+})();
+const BONES = quadBones(O, HD.joints, 1, HD.tailEnd).filter((r) => !['neck1', 'neck2', 'head', 'jaw', 'ear_L', 'ear_R'].includes(r[0])).map(([n, p, v]) => [REN[n] || n, REN[p] || p, v]);
 const J = Object.fromEntries(BONES.map(([n, , p]) => [n, p]));
-const stock = (c, o) => { if (c.y < 0.42) K.tone(hex('#3a2418'), K.band(0.45 + c.ny * 0.1), o.col); };
-const PAL = {
-  coat: { s: 'skin', c: hex('#8a5030'), belly: hex('#9a6240'), fn: stock, age: 0.5 }, hoof: { s: 'keratin', c: hex('#2a2224'), rings: 120 }, hair: { s: 'hair', c: hex('#2a1a12') },
-  sash: { s: 'cloth', c: hex('#8a2424'), folds: 14 }, default: { s: 'skin', c: hex('#8a5030') },
-};
-function sculpt(S) {
-  sculptQuad(S, J, O, { bulk: 0.95, depth: 0.85, tuck: 0.04, legR: 0.85, hoof: true, names: REN, tags: { body: 'coat', leg: 'coat', paw: 'hoof' } });
-  S.blob([0, 1.47, 0.48], [0.25, 0.09, 0.24], 'withers', { k: 0.04, tag: 'sash' }); S.blob([0, 1.42, 0.5], [0.22, 0.16, 0.2], 'withers', { k: 0.06, tag: 'coat' });
-  const tp = ['tail1', 'tail2', 'tail3'].map((n) => J[n]); S.chain([...tp, TAIL_END], [0.06, 0.05, 0.04, 0.03], ['tail1', 'tail2', 'tail3'], { k: 0.03, tag: 'hair' });
-  for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.03; S.limb([x, tp[2][1], tp[2][2]], [x * 1.6, 0.55, tp[2][2] - 0.25 - Math.abs(x)], 0.05, 0.015, 'tail3', { k: 0.03, tag: 'hair' }); }
+const HC = { coat: hex('#8a4e2c'), coatD: hex('#6a3a20'), belly: hex('#9a6240'), sock: hex('#33201a'), hair: hex('#2a1a12'), hairL: hex('#46301e'), sash: hex('#8a2424'), sashD: hex('#5a1616'), gold: hex('#b08a40') };
+function coat(c, o) {
+  const t = c.tag; o.ro = 0.85;
+  if (paintParts(c, o, { hoof: hex('#2a2224') })) return;
+  if (t === 'tail') { const T = lock(c, [0, -1, -0.1], 0.012, 4); ramp(T.g > 0.6 ? HC.hairL : HC.hair, 0.47 + lockL(T, 2.2) + tick(T, 0.8) - (c.q0 < 0.12 ? 0.04 : 0), o.col); o.ro = 0.7; return; }
+  if (t === 'fur' && c.q1 > 9.9) { // the sash: wrapped red cloth with gathered folds and a gold-thread hem
+    const a = Math.atan2(c.x, c.z - 0.49), fold = Math.sin(a * 9 + c.y * 30), hem = Math.abs(c.y - 1.425) < 0.008 || Math.abs(c.y - 1.495) < 0.006;
+    ramp(hem ? HC.gold : fold > 0.6 ? HC.sashD : HC.sash, 0.48 + fold * 0.05 + (K.vnoise(c.x * 90, c.y * 300, c.z * 90) - 0.5) * 0.06 + c.ny * 0.04, o.col); o.ro = hem ? 0.5 : 0.95; o.me = hem ? 0.5 : 0; return; }
+  const T = lock(c, t === 'leg' ? [0, -1, 0.05] : [0, -0.3, -1], 0.022, 2.2); const h = c.q0;
+  let col = HC.coat, L = 0.49 + lockL(T, 0.6) + (fh(c.f) - 0.5) * 0.03 + c.ny * 0.04;
+  if (t === 'fur') col = h > 0.74 ? HC.belly : h < 0.14 ? HC.coatD : HC.coat;
+  if (t === 'leg') col = c.y < 0.42 ? HC.sock : c.y < 0.52 ? mixc(HC.coat, HC.sock, (0.52 - c.y) * 10, [0, 0, 0]) : HC.coat;
+  ramp(col, L, o.col);
 }
-const A = () => asset('centaur-horse', { bones: BONES, sculpt, pal: PAL, cell: 0.018, target: 9000, atlas: 640, maxChart: 0.03, woundSkip: ['hoof', 'hair'] });
+let HA = null;
+const A = () => HA || (HA = (() => { const M = buildQuad(HD); M.W = M.W.map((w) => w.map(([b, x]) => [REN_W[b] || b, x])); return lpAsset(M, BONES.map((b) => b[0]), coat, { atlas: 640, wl: 1.2, gap: 0.18, dens: { hoof: 1.2, tail: 0.9 } }); })());
 const HCLIPS = {
   cast: [[0, {}], [0.4, { back2: [-0.15, 0, 0], withers: [-0.12, 0, 0], farm_L: [-0.9, 0, 0], fore_L: [-1.2, 0, 0], farm_R: [-0.7, 0, 0], fore_R: [-1.0, 0, 0], thigh_L: [0.2, 0, 0], thigh_R: [0.2, 0, 0] }], [0.9, { back2: [-0.05, 0, 0] }], [1.3, {}]],
   hurt: [[0, {}], [0.1, { _pos: [0, 0, -0.14], back2: [-0.05, 0.1, 0.04], farm_L: [-0.3, 0, 0], thigh_R: [0.3, 0, 0] }], [0.65, {}]],

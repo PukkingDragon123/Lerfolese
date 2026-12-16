@@ -9,7 +9,9 @@
 //   bronze_bull     Khalkotauros: a riveted bronze bull with a furnace glowing through every seam, nostrils and maw
 //   ladon           the hundred-voiced serpent of the Hesperides, coiled round a stump that bears three golden apples
 import { K, THREE, hex, quadRows, sculptQuad, asset, createGeneric, curved, rigidSkinned, add, fallSide } from './kit.js';
-import { WOLF_DATA, morphQuad, buildQuad, canidHead, quadBones, lpAsset, paintParts, paintEye, eyeUV, makeEye, ear, horn, ruff, ramp, lock, tick, lockL, mixc, fh, pw, V3 } from './wolf.js';
+import { WOLF_DATA, morphQuad, buildQuad, canidHead, quadBones, lpAsset, paintParts, paintEye, eyeUV, makeEye, ear, horn, ruff, ramp, lock, tick, lockL, mixc, fh, pw, V3,
+  BULL_HEAD, bullHorns, bridgeNeck, place, jawPts, warpEye, LowPoly, buildHead, SERPENT_HEAD, serpentMouth } from './wolf.js';
+import { body as lpBody } from './chimera.js';
 const mirX = V3.mirX, mirB = (n) => (n.endsWith('_L') ? n.slice(0, -2) + '_R' : n.endsWith('_R') ? n.slice(0, -2) + '_L' : n);
 
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -144,6 +146,7 @@ const BD = {
   },
 };
 const BOAR = quadBones(BO, BD.joints, 1, BD.tailEnd);
+export const BOAR_DATA = BD; // the ungulate tables (the bull and the centaur's horse are warped from them)
 const BC = { hair: hex('#3b2f27'), dark: hex('#241c17'), black: hex('#1a1512'), griz: hex('#6a5846'), grizL: hex('#857058'), face: hex('#4a3c31'), snout: hex('#5c4642'), disc: hex('#6a4c48'), lip: hex('#2a201e') };
 const BP = { tooth: hex('#e2d6b8'), tusk: hex('#d8ccae'), tuskTip: 0.08, claw: hex('#201a16'), hoof: hex('#2a221d'), cloven: [0.12, 0.127], lip: BC.lip, tongue: hex('#8a4a4e'), gum: hex('#4a2a2a') };
 const BFLOW = { body: [0, -0.5, -1], head: [0, 0.2, -1], leg: [0, -1, 0.05], crest: [0, 0.6, -1] };
@@ -287,38 +290,60 @@ const FOX_SPEC = {
   death: (T, m, ctx) => fallSide(T, m, ctx, { drop: 0.12, rot: 1.36, lift: 0.06, slide: 0.05, t0: 0.3, t1: 0.6 }),
 };
 
-// ================================================================== FIRE SALAMANDER
-const SO = { Lb: 1.2, Hw: 0.4, W: 0.25, Ln: 0.12, Lh: 0.32, Hd: -0.04, tail: 6, tailDir: [0, -0.14, -1], tailLen: 1.3 };
-const SAL = quadRows(SO); const SJ = J(SAL); const SH = SJ.head;
-const ember = (c, o, q, L) => { // glowing ember cracks and molten spots through the charcoal hide
-  const C = K.cells3(c.x / 0.05, c.y / 0.05, c.z / 0.05); const crack = C[1] - C[0] < 0.045 && c.ny > -0.3; const spot = K.vnoise(c.x * 9, c.y * 9, c.z * 9) > 0.66 && c.ny > 0;
-  if (spot) { K.tone(hex('#f0a020'), Math.min(0.85, L + 0.25), o.col); o.em = [210, 110, 20]; } else if (crack) { K.tone(hex('#ff6a1a'), 0.62, o.col); o.em = [200, 70, 12]; }
-};
-const SAL_PAL = {
-  skin: { s: 'skin', c: hex('#2a2422'), age: 0.6, fn: ember, ro: 0.5 }, belly: { s: 'skin', c: hex('#6a3a1e'), age: 0.3, fn: (c, o) => { if (K.vnoise(c.x * 20, c.y * 20, c.z * 20) > 0.6) { o.em = [120, 40, 8]; } } },
-  gland: { s: 'skin', c: hex('#d87a1e'), e: [190, 90, 16], age: 0 }, eye: { s: 'eye', c: hex('#f0b040'), pupil: 'bar', rim: hex('#120a08') }, mouth: { s: 'dark', c: hex('#ff7a2a'), e: [220, 90, 20] },
-  toe: { s: 'skin', c: hex('#3a2a24'), age: 0.4 }, default: { s: 'skin', c: hex('#2a2422') },
-};
-function salSculpt(S) {
-  sculptQuad(S, SJ, SO, { bulk: 1.3, depth: 0.78, tuck: -0.12, legR: 1.25, tags: { body: 'skin', belly: 'belly', leg: 'skin', paw: 'toe' } });
-  const [, hy, hz] = SH;
-  S.limb([0, 0.4, 0.6], [0, 0.44, 0.72], 0.16, 0.14, ['neck1', 'neck2'], { k: 0.05, tag: 'skin' });
-  S.blob([0, hy - 0.02, hz + 0.06], [0.15, 0.075, 0.15], 'head', { k: 0.05, tag: 'skin', imp: 3 }); // a broad flat head
-  S.blob([0, hy - 0.03, hz + 0.17], [0.11, 0.055, 0.08], 'head', { k: 0.04, tag: 'skin', imp: 3 });
-  S.limb([0, hy - 0.07, hz + 0.04], [0, hy - 0.075, hz + 0.21], 0.11, 0.075, 'jaw', { k: 0.03, tag: 'belly', imp: 3 });
-  S.box([0, hy - 0.06, hz + 0.14], [0.11, 0.007, 0.09], 0.003, 'head', { k: 0.006, tag: 'mouth', sub: true });
-  S.sym((s, L) => {
-    S.blob([0.085 * s, hy + 0.03, hz + 0.1], [0.04, 0.038, 0.04], 'head', { k: 0.015, tag: 'skin', imp: 3 }); // eye turrets
-    S.blob([0.092 * s, hy + 0.04, hz + 0.115], [0.026, 0.024, 0.026], 'head', { k: 0.006, tag: 'eye', dir: [0.6 * s, 0.4, 0.7], imp: 4 });
-    S.blob([0.1 * s, hy + 0.01, hz - 0.04], [0.05, 0.03, 0.08], 'head', { k: 0.02, tag: 'gland', imp: 3 }); // the glowing parotoid glands
-    for (const [bn, f] of [['fpaw' + L, 1], ['hock' + L, -1]]) { const p = SJ[bn]; for (let i = 0; i < 4; i++) { const a = (i - 1.5) * 0.45 + 0.5 * s * f * 0; S.limb([p[0], 0.03, p[2] + (f > 0 ? 0.04 : 0.1)], [p[0] + Math.sin(a) * 0.09 * s + 0.04 * s, 0.012, p[2] + (f > 0 ? 0.04 : 0.1) + Math.cos(a) * 0.09], 0.02, 0.008, bn, { k: 0.01, tag: 'toe' }); } }
-  });
-  for (let i = 0; i < 10; i++) { const k = i / 9; const z = 0.5 - k * 0.95; S.blob([0, 0.42 + Math.sin(k * Math.PI) * 0.04, z], [0.05, 0.03, 0.06], k < 0.3 ? 'spine3' : k < 0.65 ? 'spine2' : 'spine1', { k: 0.03, tag: 'gland' }); } // a dorsal ridge of molten nodules
-  const T = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5', 'tail6']; const tp = T.map((n) => SJ[n]); tp.push(SAL.tailEnd);
-  S.chain(tp, [0.14, 0.12, 0.1, 0.08, 0.06, 0.04, 0.012], T, { k: 0.05, tag: 'skin' });
+// ================================================================== FIRE SALAMANDER (realistic low-poly: a broad flat-headed amphibian in a true sprawl, charcoal hide split by ember cracks)
+const SOH = [0, 0.3, 0.71]; const SHX0 = place(SOH, 0.56, 0.06); const SHX = (p) => SHX0([p[0] * (1 + 0.75 * Math.max(0, p[2])), p[1] * 0.7, p[2] * 0.56]); // a serpent skull made broad, flat and blunt
+const SJ0 = { pelvis: [0, 0.27, -0.55], spine1: [0, 0.3, -0.22], spine2: [0, 0.31, 0.12], spine3: [0, 0.3, 0.42], neck1: [0, 0.29, 0.55], neck2: [0, 0.29, 0.63], head: SOH, jaw: SHX([0, -0.09, 0.1]),
+  ear_L: SHX([0.2, 0.12, 0.12]), ear_R: SHX([-0.2, 0.12, 0.12]),
+  tail1: [0, 0.26, -0.72], tail2: [0.03, 0.21, -0.98], tail3: [0.08, 0.16, -1.24], tail4: [0.1, 0.12, -1.5], tail5: [0.07, 0.09, -1.74], tail6: [0.01, 0.065, -1.95] };
+const SLEG = { fore: [['farm', 'fore', 'fpaw'], 'spine3', [[0.12, 0.25, 0.42], [0.2, 0.24, 0.43], [0.37, 0.2, 0.47], [0.41, 0.05, 0.51], [0.43, 0.028, 0.58]], [0.105, 0.1, 0.078, 0.058, 0.04], 4],
+  hind: [['thigh', 'shin', 'hock'], 'pelvis', [[0.12, 0.25, -0.52], [0.21, 0.24, -0.52], [0.42, 0.21, -0.53], [0.46, 0.05, -0.62], [0.48, 0.03, -0.52]], [0.135, 0.13, 0.098, 0.066, 0.046], 5] };
+const SAL = (() => { // the quadruped template's names and hierarchy, joints on the sprawled limbs
+  const r = [['root', null, [0, 0, 0]], ['pelvis', 'root'], ['spine1', 'pelvis'], ['spine2', 'spine1'], ['spine3', 'spine2'], ['neck1', 'spine3'], ['neck2', 'neck1'], ['head', 'neck2'], ['jaw', 'head'], ['ear_L', 'head'], ['ear_R', 'head'],
+    ['tail1', 'pelvis'], ['tail2', 'tail1'], ['tail3', 'tail2'], ['tail4', 'tail3'], ['tail5', 'tail4'], ['tail6', 'tail5']].map(([n, p, q]) => [n, p, q || SJ0[n]]);
+  for (const [s, L] of [[1, '_L'], [-1, '_R']]) for (const k of ['fore', 'hind']) { const [ch, par, P] = SLEG[k]; ch.forEach((n, i) => r.push([n + L, i ? ch[i - 1] + L : par, [P[i + 1][0] * s, P[i + 1][1], P[i + 1][2]]])); }
+  return r;
+})();
+const SEYEW = warpEye(SERPENT_HEAD.eye, SHX);
+const SC = { char: hex('#29221f'), charL: hex('#3d322c'), belly: hex('#5e3620'), spot: hex('#e8922a'), crack: hex('#ff6c1c'), lip: hex('#160d0a') };
+function salPaint(c, o) {
+  const t = c.tag;
+  if (t === 'seye') { paintEye(c, o, SEYEW, { iris: hex('#c8861e'), irisL: hex('#f4c454'), rim: SC.lip, pupil: 'bar' }); return; }
+  if (t === 'smouth' || t === 'stongue') { c.tag = t.slice(1); paintParts(c, o, { lip: SC.lip, tongue: hex('#c4521c'), gum: hex('#7a2c16') }); if (c.tag === 'tongue' || c.q0 >= 0.86) o.em = [200, 76, 14]; return; } // an ember-lit throat
+  if (t === 'gland') { ramp(SC.spot, 0.5 + c.ny * 0.08 + (K.vnoise(c.x * 60, c.y * 60, c.z * 60) - 0.5) * 0.1, o.col); o.em = [214, 104, 18]; o.ro = 0.35; return; }
+  const v = t === 'sal' ? c.q0 : t === 'sjaw' ? 0.92 : t === 'sleg' ? 0.4 + Math.max(0, -c.ny) * 0.5 : c.q0 * 0.8;
+  const C = K.cells3(c.x / 0.075, c.y / 0.075, c.z / 0.075); const crack = C[1] - C[0] < 0.03 && v < 0.55; const spot = v < 0.5 && K.vnoise(c.x * 7 + 3, c.y * 7, c.z * 7) > 0.72;
+  let col = v > 0.7 ? SC.belly : mixc(SC.char, SC.charL, Math.max(0, Math.min(1, (v - 0.2) * 2)), [0, 0, 0]); let L = 0.48 + (C[5] - 0.5) * 0.08 + c.ny * 0.04;
+  if (v > 0.7 && t === 'sal' && (c.q1 * 3) % 1 < 0.1) L -= 0.06; // belly folds
+  if (t === 'sjaw' && c.q0 < 0.37) col = SC.lip;
+  if (spot) { col = SC.spot; L = 0.55; o.em = [210, 108, 20]; } else if (crack) { col = SC.crack; L = 0.52; o.em = [196, 66, 12]; }
+  ramp(col, L, o.col); o.ro = spot || crack ? 0.4 : 0.62;
 }
-const salA = () => asset('salamander', { bones: SAL, sculpt: salSculpt, pal: SAL_PAL, cell: 0.014, target: 9000, atlas: 512, maxChart: 0.022, woundScale: 0.7, woundSkip: ['eye', 'mouth', 'gland'] });
-const sprawl = { farm_L: [0, 0, 0.55], farm_R: [0, 0, -0.55], fore_L: [0.2, 0, -0.75], fore_R: [0.2, 0, 0.75], thigh_L: [0, 0, 0.5], thigh_R: [0, 0, -0.5], shin_L: [0, 0, -0.7], shin_R: [0, 0, 0.7] };
+let SALA = null;
+function salA() {
+  if (SALA) return SALA;
+  const M = new LowPoly(), A3 = V3.add, N3 = V3.nrm, S3 = V3.sub, J0 = SJ0; const tip = [-0.04, 0.05, -2.14];
+  const C = [tip, J0.tail6, J0.tail5, J0.tail4, J0.tail3, J0.tail2, J0.tail1, J0.pelvis, J0.spine1, J0.spine2, J0.spine3, J0.neck1, J0.neck2, SOH];
+  const R = [[0.014, 0.012], [0.03, 0.026], [0.045, 0.038], [0.06, 0.05], [0.078, 0.064], [0.1, 0.08], [0.13, 0.095], [0.17, 0.105], [0.2, 0.115], [0.21, 0.115], [0.19, 0.105], [0.165, 0.09], [0.155, 0.08], [0.15, 0.072]];
+  const B = lpBody(M, C, R, ['tail6', 'tail5', 'tail4', 'tail3', 'tail2', 'tail1', 'pelvis', 'spine1', 'spine2', 'spine3', 'neck1', 'neck2', 'head'],
+    [tip, J0.tail6, J0.tail5, J0.tail4, J0.tail3, J0.tail2, J0.tail1, J0.spine1, J0.spine2, J0.spine3, J0.neck1, J0.neck2, SOH, SHX([0, 0, 0.5])], { tag: 'sal' });
+  M.fan(B[0], A3(tip, N3(S3(tip, J0.tail6)), 0.02), [['tail6', 1]], [0.5, 0], 'sal', J0.tail6);
+  const H = buildHead(M, { ...SERPENT_HEAD, cap0: null }, { X: SHX, tg: (t) => 's' + t, w0: [['head', 1]] }); const last = B[B.length - 1]; last.half = 5; M.zip(last, H.H[0], 'sal');
+  for (const s of [1, -1]) { const X = (p) => SHX(s > 0 ? p : mirX(p)); // the glowing parotoid glands behind the eyes
+    M.spike(X([0.16, 0.17, 0.06]), [0.35 * s, 1, -0.3], 0.035, 0.045, [['head', 1]], 'gland', 5); M.spike(X([0.23, 0.08, -0.02]), [0.6 * s, 0.6, -0.4], 0.025, 0.035, [['head', 1]], 'gland', 5); }
+  B.forEach((r, i) => { const c = M.centre(r); if (c[2] < -1.6 || c[2] > 0.6 || i % 2) return; const top = M.P[r[0]], w = M.W[r[0]]; // two rows of ember warts down the back, one down the tail
+    for (const s of c[2] > -0.6 ? [1, -1] : [0]) M.spike(A3(top, [s * 0.07, -0.012 * Math.abs(s), 0]), [s * 0.3, 1, 0], 0.022, 0.03, w, 'gland', 4); });
+  for (const s of [1, -1]) { const L = s > 0 ? '_L' : '_R', F = (p) => [p[0] * s, p[1], p[2]]; // sprawled limbs: the upper limb out sideways, the forearm / shank down, broad blunt toes
+    for (const k of ['fore', 'hind']) {
+      const [ch, par, P, rr, toes] = SLEG[k]; const nm = ch.map((n) => n + L), pts = P.map(F);
+      const T = lpBody(M, pts, rr, nm, [pts[1], pts[2], pts[3], pts[4]], { tag: 'sleg', parent: par, sub: 2, n: 6 }); const fp = pts[4];
+      M.fan(T[T.length - 1], A3(fp, [0, -0.02, 0.02]), [[nm[2], 1]], [1, 0], 'sleg', pts[3]);
+      for (let i = 0; i < toes; i++) { const a = ((i - (toes - 1) / 2) / toes) * 2 + (k === 'fore' ? 0.2 : -0.1); const d = N3([Math.sin(a) * s, -0.15, Math.cos(a)]);
+        M.spike(A3(fp, d, 0.02), d, 0.07 + (i === (toes >> 1) ? 0.015 : 0), 0.021, [[nm[2], 1]], 'sleg', 4); }
+    }
+  }
+  return (SALA = lpAsset(M, SAL.map((r) => r[0]), salPaint, { atlas: 768, wl: 0.8, gap: 0.14, ok: (t) => t === 'sal' || t === 'sleg', dens: { shead: 1.5, seye: 6, gland: 1.1 } }));
+}
+const sprawl = {}; // (the limbs are built in their sprawl)
 const SAL_CLIPS = {
   attack: [[0, {}], [0.28, { _pos: [0, 0.04, -0.15], neck1: [-0.35, 0, 0], head: [-0.25, 0, 0], jaw: [0.5, 0, 0], tail1: [0, 0.4, 0] }], [0.4, { _pos: [0, -0.02, 0.4], neck1: [0.2, 0, 0], head: [0.15, 0, 0], jaw: [0.05, 0, 0], tail1: [0, -0.3, 0] }], [0.62, { _pos: [0, 0, 0.2], jaw: [0.2, 0, 0] }], [0.95, {}]],
   cast: [[0, {}], [0.4, { neck1: [-0.45, 0, 0], head: [-0.35, 0, 0], jaw: [0.6, 0, 0], spine2: [-0.08, 0, 0] }], [0.9, { neck1: [-0.4, 0, 0], head: [-0.3, 0, 0], jaw: [0.55, 0, 0] }], [1.3, {}]], // rears and drinks the warmth
@@ -342,30 +367,56 @@ const SAL_SPEC = {
 // ================================================================== STYMPHALIAN BIRD (custom bird rig)
 const BIRD = [['root', null, [0, 0, 0]], ['pelvis', 'root', [0, 0.95, -0.05]], ['spine', 'pelvis', [0, 1.05, 0.15]], ['neck1', 'spine', [0, 1.15, 0.3]], ['neck2', 'neck1', [0, 1.38, 0.37]], ['head', 'neck2', [0, 1.55, 0.42]], ['jaw', 'head', [0, 1.535, 0.5]], ['tail', 'pelvis', [0, 0.96, -0.34]]];
 for (const [s, L] of [[1, '_L'], [-1, '_R']]) BIRD.push(['w1' + L, 'spine', [0.16 * s, 1.17, 0.12]], ['w2' + L, 'w1' + L, [0.44 * s, 1.24, 0.04]], ['w3' + L, 'w2' + L, [0.74 * s, 1.18, -0.06]], ['thigh' + L, 'pelvis', [0.1 * s, 0.88, 0.0]], ['shin' + L, 'thigh' + L, [0.11 * s, 0.52, 0.06]], ['foot' + L, 'shin' + L, [0.11 * s, 0.07, -0.01]]);
+for (const s of [1, -1]) { const L = s > 0 ? '_L' : '_R'; BIRD.find((r) => r[0] === 'shin' + L)[2] = [0.11 * s, 0.52, -0.09]; BIRD.find((r) => r[0] === 'foot' + L)[2] = [0.11 * s, 0.07, 0.02]; } // the ankle bends back, as a bird's does
 const BIJ = J(BIRD);
-const BIRD_PAL = {
-  plume: { s: 'feather', c: hex('#9a6a32'), tip: hex('#c89a52'), sz: 0.03, me: 0.55, ro: 0.38, age: 0.4, fn: (c, o) => { o.me = 0.55; } }, neck: { s: 'feather', c: hex('#7a5228'), tip: hex('#a87a40'), sz: 0.02, me: 0.5, ro: 0.4 },
-  head: { s: 'feather', c: hex('#6a4a2a'), sz: 0.015, me: 0.4 }, beak: { s: 'metal', c: hex('#b88a48'), me: 0.8, ro: 0.25, patina: false }, leg: { s: 'scale', c: hex('#4a3a2a'), sz: 0.014 },
-  talon: { s: 'keratin', c: hex('#1a1614') }, eye: { s: 'eye', c: hex('#d8401a'), pupil: 'round', pupilR: 0.25, rim: hex('#2a1408') }, default: { s: 'feather', c: hex('#9a6a32') },
-};
-function birdSculpt(S) {
-  S.blob([0, 1.0, -0.02], [0.19, 0.2, 0.34], ['pelvis', 'spine'], { k: 0.06, tag: 'plume' });
-  S.blob([0, 1.04, 0.18], [0.17, 0.2, 0.17], 'spine', { k: 0.06, tag: 'plume' });
-  S.chain([[0, 1.12, 0.28], [0, 1.27, 0.37], [0, 1.4, 0.38], [0, 1.53, 0.41]], [0.1, 0.065, 0.055, 0.05], ['neck1', 'neck1', 'neck2', 'head'], { k: 0.03, tag: 'neck' });
-  S.blob([0, 1.565, 0.43], [0.055, 0.058, 0.075], 'head', { k: 0.025, tag: 'head', imp: 3 });
-  S.limb([0, 1.565, 0.48], [0, 1.53, 0.75], 0.03, 0.004, 'head', { k: 0.012, tag: 'beak', imp: 3 }); // the spear beak
-  S.limb([0, 1.54, 0.48], [0, 1.525, 0.68], 0.022, 0.003, 'jaw', { k: 0.01, tag: 'beak', imp: 3 });
-  for (let i = 0; i < 5; i++) S.limb([0, 1.6, 0.41 - i * 0.02], [0, 1.66 + i * 0.012, 0.33 - i * 0.05], 0.018, 0.003, 'head', { k: 0.01, tag: 'plume' }); // a swept crest of blades
-  S.sym((s, L) => {
-    S.blob([0.042 * s, 1.58, 0.47], [0.012, 0.012, 0.012], 'head', { k: 0.004, tag: 'eye', dir: [0.7 * s, 0.1, 0.6], imp: 4 });
-    S.limb(BIJ['thigh' + L], BIJ['shin' + L], 0.065, 0.032, 'thigh' + L, { k: 0.03, tag: 'plume' });
-    S.limb(BIJ['shin' + L], BIJ['foot' + L], 0.024, 0.02, 'shin' + L, { k: 0.01, tag: 'leg' });
-    const f = BIJ['foot' + L]; for (const a of [-0.5, 0, 0.5]) S.limb([f[0], 0.04, f[2]], [f[0] + Math.sin(a) * 0.13, 0.012, f[2] + Math.cos(a) * 0.13], 0.016, 0.004, 'foot' + L, { k: 0.008, tag: 'talon' });
-    S.limb([f[0], 0.04, f[2]], [f[0], 0.012, f[2] - 0.09], 0.014, 0.004, 'foot' + L, { k: 0.008, tag: 'talon' });
-  });
+const STEYE = makeEye([0.047, 1.583, 0.462], [0.75, 0.12, 0.62], 0.1, 0.0125, 0.0105, {});
+const STC = { bronze: hex('#946330'), bronzeD: hex('#5e3c1e'), bronzeL: hex('#c8934a'), edge: hex('#e6b86c'), verd: hex('#4e7a62'), leg: hex('#4a3c2e'), beak: hex('#b88a48') };
+function birdPaint(c, o) {
+  const t = c.tag;
+  if (t === 'beye') { paintEye(c, o, STEYE, { iris: hex('#c43a14'), irisL: hex('#f07a2a'), rim: hex('#1e1008'), pupil: 'round', pr: 0.26 }); return; }
+  if (t === 'claw') { ramp(hex('#1c1714'), 0.44 + c.ny * 0.08, o.col); o.ro = 0.4; return; }
+  if (t === 'beak') { ramp(STC.beak, 0.48 + c.ny * 0.1 + c.q0 * 0.1 + (Math.sin(c.q0 * 70) > 0.8 ? -0.06 : 0), o.col); o.me = 0.85; o.ro = 0.22; return; }
+  if (t === 'leg') { const sc = K.cells3(c.x / 0.016, c.y / 0.012, c.z / 0.016); ramp(STC.leg, 0.47 + (sc[1] - sc[0] < 0.1 ? -0.1 : 0) + c.ny * 0.05, o.col); o.me = 0.3; o.ro = 0.55; return; }
+  const dent = K.cells3(c.x / 0.03, c.y / 0.03, c.z / 0.03); const ham = (dent[0] - 0.3) * 0.1; const pat = K.vnoise(c.x * 14, c.y * 14, c.z * 14) > 0.7 && c.ny < 0.2; // hammered dents, verdigris in the hollows
+  if (t === 'prim' || t === 'sec' || t === 'cov' || t === 'tailf' || t === 'crest') { // the bronze blade feathers: a raised vane, bright honed edges
+    const k = c.q0; let col = t === 'cov' ? STC.bronze : mixc(STC.bronze, STC.bronzeL, k * 0.6, [0, 0, 0]); if (pat) col = mixc(col, STC.verd, 0.45, [0, 0, 0]);
+    ramp(col, 0.5 + ham + c.ny * 0.06 + (Math.abs(c.nx) > 0.85 ? 0.08 : 0), o.col); o.me = 0.7; o.ro = 0.3; return;
+  }
+  const T = lock(c, [0, -0.5, -0.85], 0.024, 1.5); let col = t === 'plume' && c.q0 > 0.7 ? STC.bronzeD : STC.bronze; if (T.u > 0.4) col = mixc(col, STC.edge, 0.35, [0, 0, 0]); if (pat) col = mixc(col, STC.verd, 0.4, [0, 0, 0]);
+  ramp(col, 0.48 + lockL(T, 1.5) + ham + c.ny * 0.04, o.col); o.me = 0.62; o.ro = 0.36;
 }
-const birdA = () => asset('stymphalian', { bones: BIRD, sculpt: birdSculpt, pal: BIRD_PAL, cell: 0.011, target: 8000, atlas: 512, maxChart: 0.018, woundScale: 0.6, woundSkip: ['eye', 'beak', 'talon'] });
-const blade = (a, dir, len, w) => new K.Loft(8, 5).set(K.curve([a, [a[0] + dir[0] * len * 0.5, a[1] + dir[1] * len * 0.5 - 0.015, a[2] + dir[2] * len * 0.5], [a[0] + dir[0] * len, a[1] + dir[1] * len - 0.04, a[2] + dir[2] * len]]), (t) => [w * Math.sin(Math.min(1, t * 1.2 + 0.1) * Math.PI) * 0.9 + 0.003, 0.004], { ref: (t, n) => n.set(0, 1, 0) }).geo;
+let BIRDA = null;
+function birdA() {
+  if (BIRDA) return BIRDA;
+  const M = new LowPoly(), A3 = V3.add, N3 = V3.nrm, S3 = V3.sub, W1 = (b) => [[b, 1]];
+  const C = [[0, 0.99, -0.44], [0, 1.0, -0.3], [0, 1.0, -0.1], [0, 1.04, 0.1], [0, 1.1, 0.24], [0, 1.2, 0.31], [0, 1.3, 0.355], [0, 1.4, 0.375], [0, 1.5, 0.395], [0, 1.56, 0.41], [0, 1.578, 0.45], [0, 1.57, 0.49]];
+  const R = [[0.06, 0.05], [0.15, 0.14], [0.19, 0.19], [0.18, 0.2], [0.14, 0.15], [0.09, 0.09], [0.066, 0.066], [0.056, 0.058], [0.05, 0.052], [0.05, 0.056], [0.052, 0.056], [0.034, 0.034]];
+  const B = lpBody(M, C, R, ['tail', 'pelvis', 'spine', 'neck1', 'neck2', 'head'], [[0, 0.98, -0.5], BIJ.tail, BIJ.spine, BIJ.neck1, BIJ.neck2, BIJ.head, [0, 1.53, 0.75]], { tag: 'plume', n: 8 });
+  M.fan(B[0], [0, 0.98, -0.5], W1('tail'), [0.5, 0], 'plume', C[1]); M.fan(B[B.length - 1], [0, 1.568, 0.5], W1('head'), [0.5, 40], 'beak', C[C.length - 2]);
+  horn(M, [[0, 1.578, 0.48], [0, 1.568, 0.6], [0, 1.548, 0.77]], [0.03, 0.017, 0.003], W1('head'), 'beak', 4); horn(M, [[0, 1.548, 0.48], [0, 1.538, 0.6], [0, 1.531, 0.7]], [0.021, 0.011, 0.002], W1('jaw'), 'beak', 4); // the spear beak
+  for (const s of [1, -1]) { const e = (u, v) => { const p = STEYE.at(u, v, 0.002); return [p[0] * s, p[1], p[2]]; }; const ring = []; for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; ring.push(M.v(e(Math.cos(a) * STEYE.len, Math.sin(a) * STEYE.hgt), W1('head'), [0.5, 41])); }
+    M.fan(ring, e(0, 0), W1('head'), [0.5, 41], 'beye', [0, 1.578, 0.44]); }
+  for (let i = 0; i < 5; i++) M.tuft([0, 1.605, 0.42 - i * 0.022], N3([0, 0.28 + i * 0.06, -1]), 0.11 + i * 0.025, 0.016, 0.005, [1, 0, 0], W1('head'), 'crest', [i / 4, 42]); // a swept crest of blades
+  for (const r of B.slice(2, B.length - 4)) ruff(M, [r], [[0, [2, 4], 0.06, 0.05, 0.7, 0.5]], null, 'plumeL'); // overlapping contour feathers
+  for (const [s, L] of [[1, '_L'], [-1, '_R']]) {
+    const w1 = BIJ['w1' + L], w2 = BIJ['w2' + L], w3 = BIJ['w3' + L], tip = [1.05 * s, 1.1, -0.12], F = (p) => [p[0] * s, p[1], p[2]];
+    const A = lpBody(M, [[0.1 * s, 1.15, 0.12], w1, w2, w3, tip], [0.07, 0.06, 0.045, 0.03, 0.012], ['w1' + L, 'w2' + L, 'w3' + L], [w1, w2, w3, tip], { tag: 'wing', parent: 'spine', sub: 2, n: 6 });
+    M.fan(A[A.length - 1], A3(tip, N3(S3(tip, w3)), 0.02), W1('w3' + L), [1, 0], 'wing', w3);
+    for (let i = 0; i < 9; i++) { const k = i / 8; M.tuft(V3.lerp(w3, tip, k), N3([s * (0.2 + k * 0.8), -0.15, -1 + k * 0.5]), 0.55 - Math.abs(k - 0.5) * 0.2, 0.075, 0.008, F([0, 0, 1]), W1('w3' + L), 'prim', [k, 30]); }
+    for (let i = 0; i < 8; i++) { const k = i / 7; M.tuft(V3.lerp(w2, w3, k), N3([s * 0.15, -0.2, -1]), 0.44, 0.085, 0.008, F([1, 0, 0]), W1(k < 0.85 ? 'w2' + L : 'w3' + L), 'sec', [k, 31]); }
+    for (let i = 0; i < 7; i++) { const k = i / 6, a = V3.lerp(w1, w2, k); M.tuft(A3(a, [0, 0.02, 0]), N3([s * 0.1, -0.1, -1]), 0.26, 0.07, 0.008, F([1, 0, 0]), W1(k < 0.6 ? 'w1' + L : 'w2' + L), 'cov', [k, 32]); }
+    for (let i = 0; i < 6; i++) { const k = i / 5, a = V3.lerp(w2, w3, k); M.tuft(A3(a, [0, 0.025, 0.01]), N3([s * 0.12, -0.15, -1]), 0.2, 0.07, 0.008, F([1, 0, 0]), W1(k < 0.8 ? 'w2' + L : 'w3' + L), 'cov', [k, 33]); }
+    // legs: a feathered drumstick, the bare scaled shank bending back at the ankle, three toes forward and one back, iron talons
+    const hp = F([0.1, 0.92, -0.02]), kn = BIJ['shin' + L], ft = BIJ['foot' + L];
+    const Lg = lpBody(M, [F([0.08, 0.98, -0.02]), hp, kn, ft], [0.065, 0.055, 0.026, 0.019], ['thigh' + L, 'shin' + L, 'foot' + L], [hp, kn, ft, A3(ft, [0, -0.06, 0])], { tag: (k) => (k < 3 ? 'plume' : 'leg'), parent: 'pelvis', sub: 2, n: 6 });
+    M.fan(Lg[Lg.length - 1], A3(ft, [0, -0.025, 0]), W1('foot' + L), [1, 0], 'leg', kn);
+    for (let i = 1; i < 3; i++) ruff(M, [Lg[i]], [[0, [2, 4], 0.05, 0.03, 1.6, 0.25]], null, 'plumeL'); // feathered trousers
+    for (const d of [[0.5, 0, 1], [0, 0, 1], [-0.5, 0, 1], [0, 0, -1]]) { const dd = N3(F(d)), b = A3(ft, [0, -0.03, 0]), l = d[2] < 0 ? 0.07 : 0.12; const tp = A3(b, dd, l);
+      horn(M, [b, A3(b, dd, l * 0.5), tp], [0.016, 0.013, 0.01], W1('foot' + L), 'leg', 4); M.spike(tp, A3(dd, [0, -0.7, 0]), 0.045, 0.01, W1('foot' + L), 'claw', 4); }
+  }
+  for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 0.9; M.tuft([0, 0.98, -0.38], N3([Math.sin(a) * 0.5, -0.15, -1]), 0.5, 0.055, 0.009, [Math.cos(a), 0, Math.sin(a) * 0.5], W1('tail'), 'tailf', [i / 6, 34]); }
+  return (BIRDA = lpAsset(M, BIRD.map((r) => r[0]), birdPaint, { atlas: 768, wl: 0.8, gap: 0.14, ok: (t) => t === 'plume', dens: { beye: 8, beak: 1.3, crest: 1.2, prim: 0.9, sec: 0.9, cov: 0.9, tailf: 0.9 } }));
+}
 const BIRD_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, 0.25, -0.25], spine: [-0.3, 0, 0], neck1: [-0.4, 0, 0], neck2: [-0.3, 0, 0], head: [0.2, 0, 0], thigh_L: [-0.4, 0, 0], thigh_R: [-0.4, 0, 0] }],
     [0.42, { _pos: [0, -0.15, 0.55], spine: [0.35, 0, 0], neck1: [0.5, 0, 0], neck2: [0.2, 0, 0], head: [0.1, 0, 0], jaw: [0.3, 0, 0], thigh_L: [-0.9, 0, 0], thigh_R: [-0.9, 0, 0], shin_L: [0.4, 0, 0], shin_R: [0.4, 0, 0] }],
@@ -377,19 +428,6 @@ const BIRD_CLIPS = {
 const BIRD_SPEC = {
   id: 'stymphalian', bones: BIRD, height: 1.7, asset: birdA, clips: BIRD_CLIPS, impact: 0.42, lungeK: 0.08,
   follow: { neck2: [16, 0.45], head: [14, 0.42], jaw: [18, 0.3], tail: [8, 0.3] },
-  props(ctx) { // hammered-bronze blade feathers on the wing bones and the tail, one draw call
-    const m = K.uvMat('stym-blade', 32, 128, (u, v, o) => { const vane = Math.abs(u - 0.5) < 0.04; const ridge = Math.sin(v * 50 + Math.abs(u - 0.5) * 24) > 0.86; K.tone(v > 0.82 ? hex('#e2b468') : v > 0.5 ? hex('#b08040') : hex('#7a5228'), K.band(0.55 + Math.cos(u * 6.28) * 0.14 + (vane ? 0.22 : 0) + (ridge ? -0.08 : 0)), o.col); o.me = 0.75; o.ro = 0.28; });
-    const parts = []; const B = ctx.B.map;
-    for (const [s, L] of [[1, '_L'], [-1, '_R']]) {
-      const w1 = B['w1' + L].userData.rest.toArray(), w2 = B['w2' + L].userData.rest.toArray(), w3 = B['w3' + L].userData.rest.toArray(), tip = [1.05 * s, 1.1, -0.12];
-      for (let i = 0; i < 9; i++) { const k = i / 8; parts.push([blade(lerp3(w3, tip, k), [s * (0.2 + k * 0.8), -0.15, -1 + k * 0.5], 0.55 - Math.abs(k - 0.5) * 0.2, 0.05), 'w3' + L]); }
-      for (let i = 0; i < 8; i++) { const k = i / 7; parts.push([blade(lerp3(w2, w3, k), [s * 0.15, -0.2, -1], 0.44, 0.05), 'w2' + L]); }
-      for (let i = 0; i < 6; i++) { const k = i / 5; const a = lerp3(w1, w2, k); parts.push([blade([a[0], a[1] + 0.02, a[2]], [s * 0.1, -0.1, -1], 0.26, 0.04), 'w1' + L]); }
-      parts.push([new K.Loft(10, 8).set(K.curve([w1, w2, w3, tip]), (t) => 0.045 * (1 - t * 0.7)).geo, 'w2' + L]);
-    }
-    const tp = B.tail.userData.rest.toArray(); for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 0.9; parts.push([blade(tp, [Math.sin(a) * 0.5, -0.15, -1], 0.5, 0.05), 'tail']); }
-    const mat = ctx.own(m); mat.metalness = 0.65; mat.roughness = 0.32; rigidSkinned(ctx.B, parts, mat, ctx.model);
-  },
   idle(P, t, st) {
     const fl = Math.sin(t * 4.2); add(P, 'spine', -0.08 + Math.sin(t * 1.3) * 0.02); add(P, 'neck1', Math.sin(t * 0.7) * 0.06, Math.sin(t * 0.45) * 0.15); add(P, 'head', Math.sin(t * 2.7) * 0.02, Math.round(Math.sin(t * 0.6) * 3) / 3 * 0.3, 0); // jerky bird head turns
     add(P, 'jaw', 0.02 + (st.talk > 0 ? Math.abs(Math.sin(t * 15)) * 0.3 : 0)); add(P, 'tail', Math.sin(t * 1.1) * 0.05, Math.sin(t * 0.8) * 0.1, 0);
@@ -400,33 +438,53 @@ const BIRD_SPEC = {
 };
 
 // ================================================================== KHALKOTAUROS (the bronze bull)
+// a real bull's build cast in bronze: the boar's wedge carcass warped to a bull (a level topline, a deep barrel, long
+// legs on cloven hooves), a short thick crested neck with a hanging dewlap, the long bovine head pitched nose-down, iron
+// horns swept forward; riveted plates of hammered bronze with the furnace glowing through every seam, eyes, nostrils, maw
 const BU = { Lb: 1.35, Hw: 1.18, W: 0.26, Ln: 0.3, Lh: 0.55, Hd: -0.04, tail: 4, tailDir: [0, -0.85, -0.45], tailLen: 0.75 };
-const BULL = quadRows(BU); const UJ = J(BULL); const UH = UJ.head;
-const BULL_PAL = {
-  bronze: { s: 'metal', c: hex('#9a6c38'), me: 0.7, ro: 0.36, seam: 0.0035, glowC: [255, 160, 60], e: [200, 90, 20], rivet: 0.06 },
-  dark: { s: 'metal', c: hex('#5a3e22'), me: 0.65, ro: 0.45 }, glow: { s: 'dark', c: hex('#ffb040'), e: [255, 140, 30] }, hoof: { s: 'metal', c: hex('#2e2620'), me: 0.6, ro: 0.5, patina: false },
-  default: { s: 'metal', c: hex('#8e6434'), me: 0.7 },
-};
-function bullSculpt(S) {
-  sculptQuad(S, UJ, BU, { bulk: 1.28, depth: 1.15, tuck: 0.12, hoof: true, legR: 0.95, tags: { body: 'bronze', belly: 'bronze', leg: 'bronze', paw: 'hoof' } });
-  const [, hy, hz] = UH;
-  S.blob([0, 1.4, 0.42], [0.3, 0.2, 0.34], ['spine2', 'spine3'], { k: 0.08, tag: 'bronze' }); // the hump
-  S.limb([0, 1.22, 0.6], [0, 1.34, 0.9], 0.34, 0.22, ['neck1', 'neck2'], { k: 0.08, tag: 'bronze' });
-  S.blob([0, 1.0, 0.78], [0.12, 0.22, 0.15], 'neck1', { k: 0.06, tag: 'bronze' }); // dewlap
-  S.box([0, hy + 0.01, hz + 0.05], [0.16, 0.17, 0.17], 0.08, 'head', { k: 0.05, tag: 'bronze', imp: 3 });
-  S.limb([0, hy - 0.03, hz + 0.12], [0, hy - 0.12, hz + 0.38], 0.15, 0.12, 'head', { k: 0.05, tag: 'bronze', imp: 3 });
-  S.limb([0, hy - 0.16, hz + 0.12], [0, hy - 0.19, hz + 0.34], 0.1, 0.08, 'jaw', { k: 0.04, tag: 'dark', imp: 3 });
-  S.box([0, hy - 0.16, hz + 0.3], [0.1, 0.02, 0.12], 0.01, 'head', { k: 0.01, tag: 'glow', sub: true }); // the furnace maw
-  S.sym((s, L) => {
-    S.blob([0.065 * s, hy - 0.12, hz + 0.45], [0.035, 0.028, 0.025], 'head', { k: 0.01, tag: 'glow', sub: true }); // nostrils, lit from inside
-    S.blob([0.14 * s, hy + 0.06, hz + 0.18], [0.03, 0.022, 0.02], 'head', { k: 0.006, tag: 'glow', imp: 4 }); // furnace eyes
-    S.blob([0.15 * s, hy + 0.09, hz + 0.18], [0.05, 0.02, 0.04], 'head', { k: 0.015, tag: 'dark', imp: 3 });
-    S.blob([0.19 * s, hy + 0.12, hz - 0.02], [0.08, 0.04, 0.02], 'ear' + L, { k: 0.015, tag: 'dark', rot: [0, 0, -0.4 * s] });
-  });
-  S.blob([0, 1.05, 0.0], [0.08, 0.08, 0.1], 'spine2', { k: 0.03, tag: 'glow' }); // the belly furnace door
-  const T = ['tail1', 'tail2', 'tail3', 'tail4']; const tp = T.map((n) => UJ[n]); tp.push(BULL.tailEnd); S.chain(tp, [0.045, 0.035, 0.03, 0.025, 0.06], T, { k: 0.03, tag: 'dark' });
+const BUP0 = place([0, 1.32, 0.98], 1.15, 0.75), BUP = (p) => BUP0([p[0] * 1.18, p[1], p[2]]); // the head: poll over the end of the neck, the broad face pitched down
+const UBW = (p, part) => { let [x, y, z] = p; y += 0.1 * sm(0.3, -0.6, z) * sm(0.3, 0.75, y); if (part === 'trunk') y -= 0.075 * sm(0.62, 0.4, y) * sm(-0.78, -0.45, z); y = y < 0.36 ? y * 1.25 : y + 0.09; return [x * 1.55, y * 1.32, z * 1.32]; };
+const BULL_HORN = [[0.1, 0.05, 0.02], [0.2, 0.048, 0.006], [0.29, 0.087, -0.015], [0.35, 0.168, -0.042], [0.37, 0.263, -0.072], [0.35, 0.345, -0.1], [0.31, 0.4, -0.12]];
+const UD = (() => {
+  const D = morphQuad(BD, UBW, { legK: (i) => (i < 3 ? 1.38 : i < 6 ? 1.3 : 1.2) }); const H = BULL_HEAD;
+  D.head = H.head.map((r) => r.map(BUP)); D.jaw = jawPts(H).map((r) => r.map(BUP)); D.eye = warpEye(H.eye, BUP); D.eyeK = 1; D.mouthK = H.mouthK;
+  D.noseTip = BUP(H.noseTip); D.jawBack = BUP(H.jawBack); D.chin = BUP(H.chin);
+  D.trunk = bridgeNeck(D.trunk, D.head[0], { keel: 0.07, bulge: [1.1, 1.08, 1.03] });
+  Object.assign(D.joints, { neck1: [0, 1.12, 0.66], neck2: [0, 1.22, 0.82], head: BUP([0, -0.05, -0.02]), jaw: BUP([0, -0.12, 0.2]), ear_L: BUP([0.112, -0.02, 0.045]),
+    tail1: [0, 1.22, -1.0], tail2: [0, 1.1, -1.075], tail3: [0, 0.86, -1.1], tail4: [0, 0.6, -1.11] });
+  D.tail = [[[0, 1.24, -0.97], 0.05], [[0, 1.22, -1.04], 0.042], [[0, 1.12, -1.08], 0.034], [[0, 0.95, -1.1], 0.028], [[0, 0.78, -1.11], 0.024], [[0, 0.62, -1.11], 0.022], [[0, 0.5, -1.1], 0.042], [[0, 0.4, -1.09], 0.052], [[0, 0.3, -1.08], 0.036]];
+  D.tailTip = [0, 0.22, -1.07]; D.tailEnd = [0, 0.3, -1.08]; D.tailN = 4; D.tailSides = 6; D.tailClump = 0.8;
+  D.extras = (M) => { bullHorns(M, BUP, { horn: BULL_HORN, rad: [0.04, 0.037, 0.032, 0.025, 0.017, 0.009, 0], earH: 0.12 }); };
+  return D;
+})();
+const BULL = quadBones(BU, UD.joints, 1, UD.tailEnd);
+const UC = { bronze: hex('#9a6a36'), bronzeD: hex('#6a4626'), bronzeL: hex('#b88a4e'), patina: hex('#5a7a62'), iron: hex('#38322e'), seam: hex('#2a1a10') };
+const GLOW = [255, 150, 50], _u = [0, 0, 0];
+const UEYE = warpEye(BULL_HEAD.eye, BUP);
+function bullCoat(c, o) {
+  const t = c.tag; o.ro = 0.38; o.me = 0.62;
+  const glow = (k) => { o.em = [GLOW[0] * k, GLOW[1] * k, GLOW[2] * k]; };
+  if (t === 'horn' || t === 'hoof' || t === 'sole' || t === 'claw') { ramp(UC.iron, 0.46 + c.ny * 0.08 + (Math.sin((t === 'horn' ? c.q0 : c.y) * 70) > 0.7 ? -0.07 : 0.01) + (t === 'horn' ? c.q0 * 0.1 : 0), o.col); o.ro = 0.5; o.me = 0.7; return; }
+  if (t === 'eye') { const [u, v] = eyeUV(c, UEYE); const r = Math.hypot(u, v); if (r > 0.84) ramp(UC.bronzeD, 0.38, o.col); else { ramp(mixc([255, 200, 110], GLOW, r / 0.84, _u), 0.62, o.col); glow(1.2 - r * 0.6); o.me = 0; } return; }
+  if (t === 'mouth' || t === 'tongue') { ramp(mixc([255, 190, 90], [200, 70, 20], c.q0, _u), 0.55, o.col); glow(0.9); o.me = 0; return; }
+  if (t === 'nose') { const ax = Math.abs(c.x); const nos = c.q0 > 0.35 && c.q0 < 0.85 && ax > 0.018 && ax < 0.05; ramp(nos ? [255, 170, 70] : UC.bronzeD, nos ? 0.6 : 0.46 + c.ny * 0.06, o.col); if (nos) { glow(1.1); o.me = 0; } return; }
+  // hammered plates: the ring stations and two lines along the body are plate seams with rivets; the furnace shows through
+  const s = c.q1, h = c.q0; let L = 0.5 + c.ny * 0.05 + (fh(c.f) - 0.5) * 0.04, col = UC.bronze;
+  const dent = K.cells3(c.x / 0.03, c.y / 0.03, c.z / 0.03); L += (dent[0] < 0.18 ? -0.035 : 0) + (dent[5] - 0.5) * 0.04;
+  let seam = false, rivet = false;
+  if (t === 'fur') { const ds = Math.abs(s - 1 - Math.round((s - 1) / 2.5) * 2.5), dh = Math.abs(h - 0.56); seam = (ds < 0.03 && h > 0.12) || (dh < 0.007 && s > 0.6 && s < 8.4); rivet = (ds > 0.06 && ds < 0.1 && ((h * 22) % 1) < 0.3 && h > 0.12) || (dh > 0.018 && dh < 0.032 && ((s * 6) % 1) < 0.25 && s < 8.4); }
+  else if (t === 'head' || t === 'jaw') { const ds = Math.abs(s - Math.round(s / 2) * 2); seam = t === 'head' && (ds < 0.035 || (Math.abs(h - 0.5) < 0.012 && s > 13)); rivet = t === 'head' && ds > 0.07 && ds < 0.11 && ((h * 12) % 1) < 0.3; if (t === 'jaw' && h < 0.37) { col = UC.bronzeD; L -= 0.06; } }
+  else if (t === 'leg') { seam = Math.abs(h - 0.42) < 0.012 || Math.abs(h - 0.7) < 0.012; rivet = (Math.abs(h - 0.42) > 0.025 && Math.abs(h - 0.42) < 0.04) && ((Math.atan2(c.z, c.x) * 3) % 1 + 1) % 1 < 0.3; }
+  else if (t === 'tail') { seam = ((c.q0 * 9) % 1) < 0.08; }
+  else if (t === 'ear' || t === 'earIn') { col = t === 'earIn' ? UC.bronzeD : UC.bronze; L += t === 'earIn' ? -0.06 : 0; }
+  if (t === 'fur' && h > 0.86 && s > 3.4 && s < 5.4) { const bar = ((s * 9) % 1) < 0.45; if (bar) { ramp([255, 160, 60], 0.58, o.col); glow(0.95); o.me = 0; return; } col = UC.iron; } // the belly furnace grille
+  const crev = c.ny < -0.45 || K.vnoise(c.x * 6 + 2, c.y * 6, c.z * 6) > 0.7; if (crev) col = mixc(col, UC.patina, c.ny < -0.45 ? 0.45 : 0.3, _u); // verdigris where rain pools and in the hollows
+  if (seam) { const k = Math.min(1, Math.max(0, (K.vnoise(c.x * 9, c.y * 9, c.z * 9) - 0.15) * 1.6)) * (0.3 + 0.7 * sm(0.2, 0.8, t === 'leg' ? 0.5 : h)); ramp(mixc(UC.seam, [255, 130, 40], k, _u), 0.36 + k * 0.22, o.col); if (k > 0.05) glow(k); o.me = 0.2; return; }
+  if (rivet) { col = UC.bronzeL; L += 0.08; }
+  L += (c.ny > 0.55 ? 0.05 : 0) - (c.ny < -0.55 ? 0.05 : 0); ramp(col, L, o.col);
 }
-const bullA = () => asset('bronze_bull', { bones: BULL, sculpt: bullSculpt, pal: BULL_PAL, cell: 0.02, target: 10000, atlas: 512, maxChart: 0.03, woundScale: 1, woundSkip: ['glow', 'hoof'] });
+let BULLA = null;
+const bullA = () => BULLA || (BULLA = lpAsset(buildQuad(UD), BULL.map((b) => b[0]), bullCoat, { atlas: 768, wl: 1.3, gap: 0.2, dens: { head: 1.5, nose: 1.6, mouth: 1.2, eye: 5, ear: 1.2, earIn: 1.2, horn: 1.1, hoof: 1.2 } }));
 const BULL_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, -0.06, -0.2], neck1: [0.4, 0, 0], head: [0.3, 0, 0], farm_L: [0.4, 0, 0], thigh_L: [-0.4, 0, 0], thigh_R: [-0.45, 0, 0] }],
     [0.42, { _pos: [0, 0.04, 0.6], neck1: [0.3, 0, 0], head: [-0.6, 0.25, 0.25], farm_L: [-0.8, 0, 0], farm_R: [-0.7, 0, 0], thigh_L: [0.5, 0, 0], thigh_R: [0.5, 0, 0] }], [0.62, { _pos: [0, 0, 0.35], head: [-0.2, -0.2, -0.15] }], [0.95, {}]],
@@ -437,12 +495,6 @@ const BULL_CLIPS = {
 const BULL_SPEC = {
   id: 'bronze_bull', bones: BULL, height: 1.75, asset: bullA, clips: BULL_CLIPS, impact: 0.42, lungeK: 0.08,
   follow: { neck2: [18, 0.5], head: [16, 0.45], jaw: [14, 0.3], tail1: [7, 0.25], tail2: [6.5, 0.25], tail3: [6, 0.25], tail4: [5.5, 0.25] },
-  props(ctx) { // great forward-swept horns of dark iron
-    const hm = K.uvMat('bull-horn', 16, 48, (u, v, o) => { K.tone(v > 0.8 ? hex('#d0b078') : hex('#3a2c22'), K.band(0.5 + Math.cos(u * 6.28) * 0.22 + (Math.sin(v * 50) > 0.8 ? -0.1 : 0), 3), o.col); o.me = 0.5; });
-    const [, hy, hz] = UH; const parts = []; for (const s of [-1, 1]) parts.push([curved([0.15 * s, hy + 0.13, hz + 0.06], [1 * s, 0.25, 0.35], 0.5, 0.06, [-0.2 * s, 0.3, 0.25], 9, 7), 'head']);
-    rigidSkinned(ctx.B, parts, ctx.own(hm), ctx.model);
-    for (const m of ctx.api.mats) { m.metalness = 0.6; m.roughness = 0.38; }
-  },
   idle(P, t, st, ctx) {
     const br = Math.sin(t * 1.3); add(P, 'spine2', br * 0.015); add(P, 'neck1', 0.06 + Math.sin(t * 0.5) * 0.04, Math.sin(t * 0.35) * 0.08); add(P, 'head', 0.05, Math.sin(t * 0.35 + 0.5) * 0.08, 0);
     add(P, 'jaw', 0.03 + (st.talk > 0 ? Math.abs(Math.sin(t * 12)) * 0.25 : 0)); add(P, 'tail1', 0.1, Math.sin(t * 2.2) * 0.25, 0); add(P, 'farm_R', Math.max(0, Math.sin(t * 0.31 + 2)) ** 14 * -0.5);
@@ -454,36 +506,68 @@ const BULL_SPEC = {
 
 // ================================================================== LADON (serpent of the Hesperides)
 const LAD = [['root', null, [0, 0, 0]], ['coil', 'root', [0, 0.35, -0.3]], ['n1', 'coil', [0.1, 0.55, 0.25]], ['n2', 'n1', [0.05, 0.98, 0.42]], ['n3', 'n2', [-0.02, 1.46, 0.36]], ['n4', 'n3', [0, 1.92, 0.18]], ['n5', 'n4', [0, 2.32, 0.18]], ['n6', 'n5', [0, 2.62, 0.38]], ['head', 'n6', [0, 2.78, 0.62]], ['jaw', 'head', [0, 2.71, 0.7]], ['t1', 'coil', [-0.7, 0.18, -0.9]], ['t2', 't1', [-1.15, 0.12, -0.65]], ['t3', 't2', [-1.45, 0.08, -0.3]]];
+const LHX = place([0, 2.73, 0.5], 0.62, 0.3); // the head: a long serpent skull, snout pitched down toward the hero
+LAD.find((r) => r[0] === 'jaw')[2] = LHX([0, -0.1, 0.08]); // the jaw bone on the hinge
 const LJ = J(LAD);
-const plates = (c, o, q, L) => { if (c.nz > 0.55 && Math.abs(c.x) < 0.14 && c.y > 0.6) { const band = ((c.y * 9) % 1 + 1) % 1 < 0.12; K.tone(hex('#d6c486'), L + (band ? -0.18 : 0.04), o.col); } };
-const LAD_PAL = {
-  scale: { s: 'scale', c: hex('#5a6e2e'), back: hex('#33461c'), backY: 0.45, sz: 0.045, age: 0.85, fn: plates }, belly: { s: 'scale', c: hex('#d0bc80'), sz: 0.05, age: 0.5 },
-  crest: { s: 'keratin', c: hex('#8a6a2a'), rings: 60 }, horn: { s: 'keratin', c: hex('#cbb27a'), rings: 80 }, eye: { s: 'eye', c: hex('#e8c030'), pupil: 'slit', rim: hex('#1a1408') },
-  mouth: { s: 'dark', c: hex('#5a1420') }, gold: { s: 'metal', c: hex('#e8b830'), me: 0.85, ro: 0.25, patina: false, e: [70, 46, 6] }, wood: { s: 'wood', c: hex('#4a3626'), grain: 30 }, leaf: { s: 'cloth', c: hex('#3e5a26'), folds: 14 },
-  default: { s: 'scale', c: hex('#5a6e2e') },
-};
-function ladSculpt(S) {
-  // three coils stacked round the stump of the apple tree
-  for (let r = 0; r < 3; r++) { const R = 1.0 - r * 0.24, y = 0.19 + r * 0.34, w = 0.2 - r * 0.02; const pts = []; const n = 16; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2 + r * 0.9; pts.push([Math.sin(a) * R, y + Math.sin(a * 2 + r) * 0.04, -0.3 + Math.cos(a) * R * 0.85]); } S.chain(pts, pts.map(() => w), 'coil', { k: 0.03, tag: 'scale' }); }
-  // the stump and its three golden apples
-  S.limb([0, 0.0, -0.3], [0.04, 1.05, -0.32], 0.16, 0.1, 'coil', { k: 0.06, tag: 'wood' }); S.limb([0.04, 0.95, -0.32], [0.3, 1.25, -0.4], 0.06, 0.03, 'coil', { k: 0.04, tag: 'wood' }); S.limb([0.04, 0.95, -0.32], [-0.25, 1.3, -0.25], 0.05, 0.025, 'coil', { k: 0.04, tag: 'wood' });
-  for (const [x, y, z] of [[0.3, 1.18, -0.42], [-0.24, 1.22, -0.26], [0.05, 1.12, -0.12]]) { S.blob([x, y, z], [0.075, 0.07, 0.075], 'coil', { k: 0.02, tag: 'gold' }); S.blob([x + 0.04, y + 0.05, z], [0.05, 0.015, 0.03], 'coil', { k: 0.01, tag: 'leaf' }); }
-  // the rising neck, belly plates forward, a crest of spines down its back
-  const N = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'head']; const np = [[0.2, 0.42, 0.25], ...N.map((n) => LJ[n])];
-  S.chain(np, [0.27, 0.25, 0.23, 0.21, 0.19, 0.17, 0.15, 0.13], ['n1', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'head'], { k: 0.08, tag: 'scale' });
-  for (let i = 1; i < N.length; i++) for (let j = 0; j < 3; j++) { const p = lerp3(LJ[N[i - 1]], LJ[N[i]], j / 3); S.limb([p[0], p[1] + 0.02, p[2] - 0.17], [p[0], p[1] + 0.12, p[2] - 0.32], 0.05, 0.006, N[i - 1], { k: 0.03, tag: 'crest' }); }
-  // the head: a long dragon-serpent skull, brow horns, a beard of spines (the hundred voices, as a hundred quills)
-  const [, hy, hz] = LJ.head;
-  S.blob([0, hy + 0.04, hz + 0.02], [0.17, 0.13, 0.22], 'head', { k: 0.06, tag: 'scale', imp: 3 }); S.limb([0, hy + 0.02, hz + 0.1], [0, hy - 0.02, hz + 0.4], 0.12, 0.07, 'head', { k: 0.05, tag: 'scale', imp: 3 });
-  S.limb([0, hy - 0.08, hz + 0.08], [0, hy - 0.1, hz + 0.36], 0.09, 0.05, 'jaw', { k: 0.04, tag: 'belly', imp: 3 }); S.box([0, hy - 0.06, hz + 0.25], [0.09, 0.008, 0.16], 0.004, 'head', { k: 0.008, tag: 'mouth', sub: true, rot: [0.08, 0, 0] });
-  S.sym((s) => {
-    S.blob([0.1 * s, hy + 0.08, hz + 0.18], [0.03, 0.022, 0.026], 'head', { k: 0.006, tag: 'eye', dir: [0.7 * s, 0.2, 0.6], imp: 4 }); S.blob([0.11 * s, hy + 0.11, hz + 0.16], [0.05, 0.02, 0.06], 'head', { k: 0.02, tag: 'scale', imp: 3 });
-    for (let i = 0; i < 6; i++) S.limb([0.12 * s, hy - 0.04 - i * 0.02, hz - 0.02 + i * 0.04], [0.26 * s, hy - 0.12 - i * 0.03, hz - 0.12 + i * 0.03], 0.025, 0.004, 'jaw', { k: 0.012, tag: 'crest' });
-    S.blob([0.04 * s, hy - 0.01, hz + 0.42], [0.012, 0.01, 0.01], 'head', { k: 0.004, tag: 'mouth', sub: true });
-  });
-  const T = ['t1', 't2', 't3']; S.chain([[-0.4, 0.2, -1.0], ...T.map((n) => LJ[n]), [-1.55, 0.06, 0.0]], [0.22, 0.18, 0.13, 0.08, 0.02], ['coil', 't1', 't2', 't3', 't3'], { k: 0.06, tag: 'scale' });
+const LC = { back: hex('#2e4019'), side: hex('#52662a'), belly: hex('#cdb87c'), bellyD: hex('#94844f'), crest: hex('#8a6a2a'), horn: hex('#c8ae76'), lip: hex('#1a1408'), bark: hex('#4a3626'), barkD: hex('#2c2016'), leaf: hex('#3e5a26') };
+const LEYEW = warpEye(SERPENT_HEAD.eye, LHX);
+function ladPaint(c, o) {
+  const t = c.tag;
+  if (t === 'leye') { paintEye(c, o, LEYEW, { iris: hex('#c8a018'), irisL: hex('#f0d050'), rim: LC.lip, pupil: 'slit' }); return; }
+  if (t === 'lmouth' || t === 'ltongue' || t === 'tooth') { if (t !== 'tooth') c.tag = t.slice(1); paintParts(c, o, { lip: LC.lip, tongue: hex('#7a2a34'), gum: hex('#5a1420'), tooth: hex('#e0d6b8') }); return; }
+  if (t === 'horn' || t === 'crest') { ramp(t === 'horn' ? LC.horn : LC.crest, 0.45 + c.ny * 0.08 + c.q0 * (t === 'horn' ? 0.12 : 0.06) + (Math.sin(c.q0 * 50) > 0.7 ? -0.05 : 0), o.col); o.ro = 0.45; return; }
+  if (t === 'wood') { const g = K.vnoise(c.x * 30, c.y * 4, c.z * 30); ramp(g > 0.62 ? LC.barkD : LC.bark, 0.46 + (g - 0.5) * 0.12 + (c.ny > 0.8 ? 0.06 : 0), o.col); o.ro = 0.85; return; }
+  if (t === 'gold') { ramp(hex('#e0aa2c'), 0.5 + c.ny * 0.1 + (K.vnoise(c.x * 80, c.y * 80, c.z * 80) - 0.5) * 0.06, o.col); o.me = 0.85; o.ro = 0.25; o.em = [64, 42, 6]; return; }
+  if (t === 'leaf') { ramp(LC.leaf, 0.48 + c.ny * 0.06 + (Math.abs(c.q1 - 20) < 0.02 ? -0.05 : 0), o.col); o.ro = 0.6; return; }
+  const v = t === 'lad' ? c.q0 : t === 'ljaw' ? 0.92 : c.q0 * 0.7;
+  const sc = K.cells3(c.x / 0.035, c.y / 0.035, c.z / 0.035); const edge = sc[1] - sc[0] < 0.1;
+  let col = v > 0.72 ? LC.belly : v < 0.3 ? LC.back : LC.side; const L = 0.48 + (edge ? -0.07 : (sc[5] - 0.5) * 0.06) + c.ny * 0.03;
+  if (v > 0.72 && t === 'lad' && (c.q1 * 2) % 1 < 0.14) col = LC.bellyD; // the ventral plates
+  if (t === 'lad' && v < 0.5 && Math.abs(((c.q1 * 0.34) % 1) - 0.5) < 0.12) col = mixc(col, LC.back, 0.65, [0, 0, 0]); // dark saddles across the back
+  if (t === 'ljaw' && c.q0 < 0.37) col = LC.lip; ramp(col, L, o.col); o.ro = 0.5; o.me = v > 0.72 ? 0.15 : 0.05;
 }
-const ladA = () => asset('ladon', { bones: LAD, sculpt: ladSculpt, pal: LAD_PAL, cell: 0.028, target: 12000, atlas: 1024, maxChart: 0.04, woundScale: 1.4, woundSkip: ['eye', 'gold', 'wood', 'leaf', 'crest', 'mouth'] });
+let LADA = null;
+function ladA() {
+  if (LADA) return LADA;
+  const M = new LowPoly(), A3 = V3.add, N3 = V3.nrm, S3 = V3.sub;
+  // the body: the tail on the ground, then nearly two turns of coil round the stump, rising and tightening
+  const tip = [-1.62, 0.05, 0.08], sp = []; const th0 = -2.28, th1 = -4 * Math.PI + 0.15, NS = 22;
+  for (let i = 1; i <= NS; i++) { const u = i / NS, th = th0 + (th1 - th0) * u, Rr = 0.92 - 0.38 * u; sp.push([Math.sin(th) * Rr, 0.18 + 0.44 * u + 0.025 * Math.sin(u * 9), -0.3 + Math.cos(th) * Rr]); }
+  const C = [tip, LJ.t3, LJ.t2, LJ.t1, ...sp], R = [[0.03, 0.025], [0.075, 0.065], [0.12, 0.1], [0.17, 0.145], ...sp.map((p, i) => [0.2 - i * 0.0015, 0.17 - i * 0.001])];
+  const B = lpBody(M, C, R, ['t3', 't2', 't1', 'coil'], [tip, LJ.t3, LJ.t2, LJ.t1, LJ.coil], { tag: 'lad', sub: 2 });
+  B.forEach((r, i) => { if (i > 7) for (const v of r) M.W[v] = [['coil', 1]]; }); // the coils lie still on the coil bone
+  M.fan(B[0], A3(tip, N3(S3(tip, LJ.t3)), 0.03), [['t3', 1]], [0.5, 0], 'lad', LJ.t3); const E = B[B.length - 1]; M.fan(E, A3(M.centre(E), [-0.12, 0, 0]), [['coil', 1]], [0.5, 30], 'lad', M.centre(B[B.length - 2]));
+  B.forEach((r, i) => { if (i < 4 || i % 3) return; const p = M.P[r[0]], c = M.centre(r); M.spike(A3(p, N3(S3(p, c)), -0.01), A3(N3(S3(p, c)), [0, 0.3, 0]), 0.07, 0.035, M.W[r[0]], 'crest', 3); }); // a keel of spines on the coils
+  // the neck rises out of the top coil to the head (its back kept dorsal: up = back)
+  const NB = [[0.1, 0.42, 0.2], LJ.n1, LJ.n2, LJ.n3, LJ.n4, LJ.n5, LJ.n6, LHX([0, 0.04, -0.12]), LHX([0, 0.04, 0])];
+  const NR = [[0.19, 0.17], [0.19, 0.17], [0.18, 0.165], [0.17, 0.155], [0.16, 0.145], [0.15, 0.13], [0.14, 0.12], [0.16, 0.1], [0.165, 0.095]];
+  const NT = lpBody(M, NB, NR, ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'head'], [LJ.n1, LJ.n2, LJ.n3, LJ.n4, LJ.n5, LJ.n6, LJ.head, LHX([0, 0, 0.6])], { tag: 'lad', up: [0, 0, -1], parent: 'coil' });
+  M.fan(NT[0], [0.1, 0.3, 0.18], [['coil', 1]], [0.5, 0], 'lad', LJ.n1);
+  const H = buildHead(M, { ...SERPENT_HEAD, cap0: null }, { X: LHX, tg: (t) => 'l' + t, w0: [['head', 1]] }); const nl = NT[NT.length - 1]; nl.half = 5; M.zip(nl, H.H[0], 'lad');
+  serpentMouth(M, LHX, 0.62, 'head', 'jaw', 'tooth');
+  NT.forEach((r, i) => { if (i < 2 || i > NT.length - 3 || i % 2) return; const p = M.P[r[0]], c = M.centre(r), d = N3(S3(NT[Math.min(i + 1, NT.length - 1)].map ? M.centre(NT[i + 1]) : c, M.centre(NT[i - 1]))); // the dorsal fin of spines
+    M.tuft(A3(p, N3(S3(p, c)), -0.01), A3(N3(S3(p, c)), d, -0.7), 0.13 + 0.05 * Math.sin(i), 0.035, 0.012, d, M.W[r[0]], 'crest', [0.5, 20]); });
+  for (const [z, l] of [[0.0, 0.16], [0.14, 0.2], [0.3, 0.16]]) M.tuft(LHX([0, 0.2, z]), N3(S3(LHX([0, 1, z - 0.9]), LHX([0, 0.2, z]))), l, 0.04, 0.012, LHX([0, 0, 1]).map((x, k) => x - LHX([0, 0, 0])[k]), [['head', 1]], 'crest', [0.5, 20]);
+  for (const s of [1, -1]) { const X = (p) => LHX(s > 0 ? p : mirX(p)); const hw = [['head', 1]];
+    horn(M, [X([0.12, 0.17, 0.22]), X([0.2, 0.3, -0.1]), X([0.27, 0.37, -0.45]), X([0.3, 0.38, -0.78])], [0.04, 0.03, 0.019, 0.008], hw, 'horn', 5); // the swept brow horns
+    horn(M, [X([0.22, 0.1, 0.14]), X([0.32, 0.13, -0.12]), X([0.4, 0.12, -0.36])], [0.025, 0.016, 0.006], hw, 'horn', 4);
+    for (let i = 0; i < 3; i++) M.spike(X([0.16, 0.19, 0.3 + i * 0.07]), [0.4 * s, 1, -0.3], 0.04, 0.018, hw, 'crest', 3); // brow scales
+    for (let i = 0; i < 6; i++) M.tuft(X([0.12, -0.08, 0.14 + i * 0.075]), N3([0.55 * s, -0.6, -0.55]), 0.13 + (i % 2) * 0.04, 0.018, 0.007, [0, 0, 1], [['jaw', 1]], 'crest', [0.5, 20]); // the hundred voices: a beard of quills
+  }
+  // the broken stump of the apple tree, its roots and two branches, three golden apples
+  const cw = [['coil', 1]]; const ST = lpBody(M, [[0, -0.02, -0.3], [0.01, 0.4, -0.31], [0.03, 0.78, -0.32], [0.04, 1.04, -0.32]], [0.21, 0.17, 0.145, 0.125], ['coil'], [[0, 0, -0.3], [0, 1.1, -0.3]], { tag: 'wood', n: 7, sub: 2 });
+  const top = ST[ST.length - 1]; M.fan(top, [0.04, 0.96, -0.32], cw, [0.5, 9], 'wood', [0.04, 1.2, -0.32]); top.forEach((v, i) => { if (i % 2 === 0) M.spike(M.P[v], [0, 1, 0], 0.08 + (i % 3) * 0.04, 0.03, cw, 'wood', 3); });
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.4; horn(M, [[Math.sin(a) * 0.15, 0.12, -0.3 + Math.cos(a) * 0.15], [Math.sin(a) * 0.32, 0.03, -0.3 + Math.cos(a) * 0.32], [Math.sin(a) * 0.46, 0.0, -0.3 + Math.cos(a) * 0.46]], [0.07, 0.04, 0.01], cw, 'wood', 5); }
+  const AP = [];
+  for (const br of [[[0.04, 0.92, -0.32], [0.24, 1.16, -0.4], [0.42, 1.38, -0.45]], [[0.04, 0.88, -0.32], [-0.18, 1.18, -0.26], [-0.32, 1.4, -0.22]], [[0.04, 0.84, -0.33], [0.1, 1.1, -0.52], [0.14, 1.3, -0.66]]]) {
+    horn(M, br, [0.055, 0.035, 0.01], cw, 'wood', 5); const e = br[2]; AP.push([e[0], e[1] - 0.12, e[2]]); M.tuft(e, [0.6, 0.4, 0.3], 0.16, 0.05, 0.008, [0, 0, 1], cw, 'leaf', [0.5, 20]); M.tuft(e, [-0.5, 0.5, -0.3], 0.14, 0.045, 0.008, [0, 0, 1], cw, 'leaf', [0.5, 20]);
+  }
+  const prof = [[0.3, -0.92], [0.72, -0.78], [0.98, -0.32], [1, 0.16], [0.86, 0.58], [0.46, 0.84], [0.2, 0.74]]; // an apple: flat base, broad shoulders, a dimpled crown
+  for (const ac of AP) { const r = 0.08; const rings = prof.map(([rr, h], k) => { const out = []; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + (k % 2) * 0.2; out.push(M.v([ac[0] + Math.sin(a) * rr * r, ac[1] + h * r, ac[2] + Math.cos(a) * rr * r], cw, [k / 6, i / 8])); } return out; });
+    M.tube(rings, 'gold'); M.fan(rings[0], [ac[0], ac[1] - 0.95 * r, ac[2]], cw, [0, 0], 'gold', ac); M.fan(rings[rings.length - 1], [ac[0], ac[1] + 0.6 * r, ac[2]], cw, [1, 0], 'gold', ac);
+    M.spike([ac[0], ac[1] + 0.6 * r, ac[2]], [0.2, 1, 0], 0.06, 0.008, cw, 'wood', 3); }
+  return (LADA = lpAsset(M, LAD.map((r) => r[0]), ladPaint, { atlas: 1024, wl: 1.4, gap: 0.2, ok: (t) => t === 'lad', dens: { lhead: 1.5, leye: 6, gold: 1.3, crest: 1.1, horn: 1.2, tooth: 1.2 } }));
+}
 const LAD_CLIPS = {
   attack: [[0, {}], [0.32, { n3: [-0.15, 0, 0], n4: [-0.3, 0, 0], n5: [-0.35, 0, 0], n6: [-0.2, 0, 0], head: [0.2, 0, 0], jaw: [0.3, 0, 0] }],
     [0.44, { _pos: [0, 0, 0.3], n2: [0.15, 0, 0], n3: [0.3, 0, 0], n4: [0.35, 0, 0], n5: [0.3, 0, 0], n6: [0.25, 0, 0], head: [0.1, 0, 0], jaw: [0.7, 0, 0] }],
@@ -495,11 +579,6 @@ const LAD_CLIPS = {
 const LAD_SPEC = {
   id: 'ladon', bones: LAD, height: 3.0, asset: ladA, clips: LAD_CLIPS, impact: 0.45, lungeK: 0.06,
   follow: { n4: [10, 0.5], n5: [9, 0.48], n6: [8, 0.46], head: [8, 0.45], jaw: [16, 0.3], t2: [6, 0.3], t3: [5, 0.3] },
-  props(ctx) { // swept-back brow horns
-    const hm = K.uvMat('ladon-horn', 16, 48, (u, v, o) => K.tone(v > 0.75 ? hex('#efe0b0') : hex('#9a7a42'), K.band(0.55 + Math.cos(u * 6.28) * 0.2 + (Math.sin(v * 40) > 0.82 ? -0.1 : 0), 3), o.col));
-    const [, hy, hz] = LJ.head; const parts = []; for (const s of [-1, 1]) { parts.push([curved([0.11 * s, hy + 0.13, hz + 0.05], [0.4 * s, 0.5, -1], 0.42, 0.04, [0.05 * s, 0.15, 0], 8, 6), 'head'], [curved([0.15 * s, hy + 0.06, hz - 0.04], [0.7 * s, 0.2, -1], 0.22, 0.025, [0, 0.05, 0], 6, 5), 'head']); }
-    rigidSkinned(ctx.B, parts, ctx.own(hm), ctx.model);
-  },
   idle(P, t, st) {
     const sw = Math.sin(t * 0.6), sw2 = Math.sin(t * 0.6 - 0.8);
     add(P, 'n2', Math.sin(t * 0.9) * 0.02, sw * 0.04, 0); add(P, 'n3', 0, sw * 0.05, sw2 * 0.03); add(P, 'n4', Math.sin(t * 0.9 + 1) * 0.03, sw2 * 0.06, 0); add(P, 'n5', 0, sw2 * 0.07, 0); add(P, 'head', Math.sin(t * 1.4) * 0.03, Math.sin(t * 0.5 + 1) * 0.14, Math.sin(t * 0.4) * 0.08);

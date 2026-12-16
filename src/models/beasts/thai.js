@@ -2,15 +2,13 @@
 // - The HUMANOIDS (yaksha, the Grandmaster's Rook yak_rook, ratchasi, wanon, kinnaree, garuda, suvannamaccha, krasue) are
 //   built like the Greek humanoids: the Limbo human engine (limboBeast) in costume, with sculpted pixel-painted regalia
 //   and lofted wings / bird legs / tails as attachments, LimboAnim motion and the battle's Flex ragdoll. Synchronous.
-// - The ANIMALS (naga, singha, hera, maeng_bong, gajasiha, hasadiling) are still the Blender .glb models
-//   (assets/models/thai/<file>.glb; the hosted build reads them from that folder's pack.b64.json / pack2.b64.json through
-//   core/binfetch.js), their skin re-expressed on the beasts kit's world-aligned bones (createGeneric) and driven by the
-//   keyed specs below. Loading is async: ensureThai(ids) before a battle; an animal asked for before its file arrives is
-//   an empty shell that fills itself in when it lands.
+// - The ANIMALS (naga, singha, hera, maeng_bong, gajasiha, hasadiling) are realistic low-poly JS builds (THAI_ANIMALS in
+//   beasts/chimera.js, same recipe as the Greek animals), skinned on the beasts kit's world-aligned bones (createGeneric)
+//   and driven by the keyed specs below. ensureThai(ids) still returns a promise but resolves at once.
 import { THREE, K, createGeneric, fallSide, add, prop, asset, rigidSkinned, skinned } from './kit.js';
 import { makeBones } from './rig.js';
 import { hex, near, recolor, furTexel, limboBeast, mount } from './humanoid.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { THAI_ANIMALS } from './chimera.js';
 
 const FILE = { naga: 'naga', singha: 'singha', gate_singha: 'singha', hera: 'hera', maeng_bong: 'maeng_bong', gajasiha: 'gajasiha', hasadiling: 'hasadiling' };
 export const THAI_IDS = [...Object.keys(FILE), 'yaksha', 'yak_rook', 'ratchasi', 'wanon', 'kinnaree', 'garuda', 'suvannamaccha', 'krasue'];
@@ -22,27 +20,9 @@ export const thaiReady = (id) => HUMAN.has(id) || DATA.has(FILE[id]);
 /** rest-pose geometry with welded normals, material and height: the arena casts its stone statues from it (a humanoid is baked from its JS model) */
 export const thaiData = (id) => (HUMAN.has(id) ? statueOf(id) : DATA.get(FILE[id]) || null);
 export { weldNormals };
-const BASE = new URL('../../../assets/models/thai/', import.meta.url).href;
-const DATA = new Map(), PENDING = new Map(); const loader = new GLTFLoader();
+const DATA = new Map();
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** glb -> { rows (topological, world rest joints), geo (rest space, skin indices remapped to rows), mat, height } */
-function convert(gltf) {
-  let sk = null; gltf.scene.traverse((o) => { if (o.isSkinnedMesh && !sk) sk = o; }); gltf.scene.updateMatrixWorld(true);
-  const bones = sk.skeleton.bones; const depth = (b) => { let d = 0; for (let p = b.parent; p && p.isBone; p = p.parent) d++; return d; };
-  const order = bones.map((b, i) => [i, depth(b)]).sort((a, b) => a[1] - b[1] || a[0] - b[0]).map((x) => x[0]); const newIx = new Map(order.map((o, k) => [o, k]));
-  const rows = order.map((i) => { const b = bones[i]; const p = b.getWorldPosition(new THREE.Vector3()); return [b.name, b.parent?.isBone ? b.parent.name : null, [p.x, p.y, p.z]]; });
-  const geo = sk.geometry.clone(); geo.applyMatrix4(sk.bindMatrix); geo.deleteAttribute('normal');
-  const si = geo.attributes.skinIndex; const out = new Uint16Array(si.count * 4); for (let i = 0; i < si.count * 4; i++) out[i] = newIx.get(si.array[i]) ?? 0;
-  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out, 4));
-  const sw = geo.attributes.skinWeight; if (sw.normalized || !(sw.array instanceof Float32Array)) { const f = new Float32Array(sw.count * 4); for (let i = 0; i < sw.count; i++) for (let j = 0; j < 4; j++) f[i * 4 + j] = sw.getComponent(i, j); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(f, 4)); }
-  weldNormals(geo); geo.computeBoundingBox(); geo.computeBoundingSphere();
-  const src = sk.material; const tex = (t, srgb) => { if (!t) return null; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.anisotropy = 2; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; };
-  const mat = new THREE.MeshStandardMaterial({ map: tex(src.map, true), roughnessMap: tex(src.roughnessMap, false), metalnessMap: src.metalnessMap || src.roughnessMap, roughness: 1, metalness: 1, flatShading: true, envMapIntensity: 0.42 });
-  if (src.emissiveMap) { mat.emissiveMap = tex(src.emissiveMap, true); mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 1.4; }
-  const bb = geo.boundingBox; return { rows, geo, mat, height: bb.max.y - Math.min(0, bb.min.y) };
-}
-/** smooth normals averaged across UV seams (the ink pass reads them; flat shading ignores them) */
 function weldNormals(geo) {
   const pos = geo.attributes.position, n = pos.count; const key = new Map(); const id = new Int32Array(n); const q = (v) => Math.round(v * 2e4);
   for (let i = 0; i < n; i++) { const k = q(pos.getX(i)) + ',' + q(pos.getY(i)) + ',' + q(pos.getZ(i)); let j = key.get(k); if (j === undefined) { j = key.size; key.set(k, j); } id[i] = j; }
@@ -51,10 +31,9 @@ function weldNormals(geo) {
   const N = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const j = id[i] * 3; const l = Math.hypot(acc[j], acc[j + 1], acc[j + 2]) || 1; N[i * 3] = acc[j] / l; N[i * 3 + 1] = acc[j + 1] / l; N[i * 3 + 2] = acc[j + 2] / l; }
   geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
 }
-function load(file) {
-  if (DATA.has(file)) return Promise.resolve(DATA.get(file));
-  if (!PENDING.has(file)) PENDING.set(file, loader.loadAsync(BASE + file + '.glb').then((g) => { const d = convert(g); DATA.set(file, d); return d; }).catch((e) => { console.warn('thai model', file, e); PENDING.delete(file); return null; }));
-  return PENDING.get(file);
+function load(file) { // the animals are JS-built (THAI_ANIMALS, realistic low-poly, beasts/chimera.js): synchronous, cached
+  if (!DATA.has(file) && THAI_ANIMALS[file]) DATA.set(file, THAI_ANIMALS[file]());
+  return Promise.resolve(DATA.get(file) || null);
 }
 
 // ================================================================ the specs: idle life, clips, springs, deaths
@@ -714,6 +693,7 @@ const H0 = { naga: 2.7, singha: 1.9, hera: 0.88, maeng_bong: 1.3, gajasiha: 2.63
 /** a Thai creature api (createCreature shape): a humanoid at once; an animal, or an empty shell that fills itself in if its model is still loading */
 export function createThai(id, seed = 1) {
   if (HUMAN.has(id)) return fwd(HUMANOIDS[id])(seed);
+  if (FILE[id]) load(FILE[id]);
   if (DATA.has(FILE[id])) return createGeneric(spec(id), seed);
   const root = new THREE.Group(); root.name = id; let inner = null; const st = { t: 0, mode: 'idle', modeT: 0, dead: 0, deadT: 0, lunge: { value: 0 } };
   const h0 = H0[FILE[id]] ?? 2; // the shell promises this height; the model is scaled to keep that promise when it lands

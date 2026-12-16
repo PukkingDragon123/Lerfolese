@@ -7,55 +7,77 @@
 // a head-down charge read from the root's speed, a jaw that roars and talks.
 import { THREE, K, hex, limboBeast, mount, recolor, furTexel, near } from './humanoid.js';
 import { prop } from './kit.js';
+import { LowPoly, lpGeometry, lpPaint, buildHead, BULL_HEAD, place, warpEye, ear, horn as lpHorn, ruff, paintEye, eyeUV, paintParts, ramp, lock, lockL, tick, mixc, V3 } from './wolf.js';
 
 const mat = (key, w, h, fn) => K.uvMat(key, w, h, fn);
 
-// ---------------------------------------------------------------- bull head (sculpted attachment, old 2.8 m rest space)
-const HEAD0 = [0, 2.58, 0.14], JAW0 = [0, 2.52, 0.22];
-const HPAL = (king) => ({
-  head: { s: 'fur', c: king ? hex('#2a1c16') : hex('#3e2618'), fs: 34, age: 0.6 }, mane: { s: 'fur', c: king ? hex('#1e1410') : hex('#2e1c12'), fs: 18, strand: 0.32, flow: 0.4, age: 0.7 },
-  throat: { s: 'fur', c: king ? hex('#3a2a20') : hex('#4a2e1e'), fs: 26 }, brow: { s: 'fur', c: king ? hex('#1a1210') : hex('#2a1a12'), fs: 40 }, curls: { s: 'fur', c: hex('#5a3a22'), fs: 60, flow: 1 },
-  muzzle: { s: 'skin', c: king ? hex('#8a847a') : hex('#8a7464'), age: 0.7 }, jaw: { s: 'skin', c: king ? hex('#7e7870') : hex('#7e6a5a'), age: 0.6 }, nose: { s: 'skin', c: hex('#2a2224'), ro: 0.25, age: 0 },
-  nostril: { s: 'dark', c: hex('#140c0c') }, mouth: { s: 'dark', c: hex('#3a1418') }, eye: { s: 'eye', c: hex('#2a1810'), pupil: 'bar', iris: 0.95, rim: hex('#1a1210') }, default: { s: 'fur', c: hex('#3e2618') },
-});
-function bullSkull(S) {
-  const t = (a, d, l, r, tag = 'head') => S.limb(a, [a[0] + d[0] * l, a[1] + d[1] * l, a[2] + d[2] * l], r, r * 0.25, 'p', { k: 0.025, tag });
-  S.limb([0, 2.24, -0.02], [0, 2.58, 0.12], 0.28, 0.2, 'p', { k: 0.07, tag: 'mane' }); // the bull neck rising out of the shoulders
-  S.blob([0, 2.36, -0.1], [0.34, 0.24, 0.24], 'p', { k: 0.08, tag: 'mane' }); // nuchal hump, pushed big
-  S.blob([0, 2.4, 0.17], [0.16, 0.17, 0.14], 'p', { k: 0.06, tag: 'throat' }); // dewlap
-  for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.6; t([Math.sin(a) * 0.3, 2.5 - Math.abs(a) * 0.08, -0.06 - Math.cos(a) * 0.24], [Math.sin(a) * 0.5, -0.55, -Math.cos(a) * 0.6], 0.15, 0.05, 'mane'); }
-  S.blob([0, 2.7, 0.19], [0.17, 0.135, 0.16], 'p', { k: 0.05, tag: 'head' });
-  S.blob([0, 2.79, 0.13], [0.16, 0.06, 0.07], 'p', { k: 0.05, tag: 'head' });
-  S.blob([0, 2.68, 0.3], [0.17, 0.11, 0.075], 'p', { k: 0.05, tag: 'head', dir: [0, 0.68, 0.73] });
-  S.limb([0, 2.65, 0.33], [0, 2.48, 0.51], 0.13, 0.11, 'p', { k: 0.05, tag: 'head' });
-  S.blob([0, 2.45, 0.535], [0.145, 0.105, 0.1], 'p', { k: 0.05, tag: 'muzzle' });
-  S.blob([0, 2.457, 0.598], [0.12, 0.072, 0.04], 'p', { k: 0.03, tag: 'nose', dir: [0, 0.35, 0.94] });
-  S.sym((s) => {
-    S.blob([0.06 * s, 2.468, 0.632], [0.03, 0.02, 0.04], 'p', { k: 0.015, tag: 'nostril', sub: true, dir: [0.4 * s, 0.2, 0.9] });
-    S.blob([0.135 * s, 2.54, 0.3], [0.075, 0.095, 0.1], 'p', { k: 0.04, tag: 'jaw', dir: [0, -0.5, 0.86] }); // heavy jowls
-    S.blob([0.12 * s, 2.72, 0.315], [0.08, 0.045, 0.065], 'p', { k: 0.025, tag: 'brow' }); // brow shelf over...
-    S.blob([0.15 * s, 2.668, 0.32], [0.017, 0.016, 0.02], 'p', { k: 0.008, tag: 'eye', dir: [0.85 * s, 0.1, 0.5] }); // ...tiny, sunk eyes
-    S.blob([0.14 * s, 2.79, 0.13], [0.07, 0.065, 0.07], 'p', { k: 0.04, tag: 'head' });
-    t([0.15 * s, 2.58, 0.2], [0.5 * s, -0.5, -0.7], 0.12, 0.045);
-  });
-  S.box([0, 2.408, 0.46], [0.14, 0.012, 0.16], 0.004, 'p', { k: 0.012, tag: 'mouth', sub: true, rot: [0.12, 0, 0] });
-  for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 2.2; S.blob([Math.sin(a) * 0.07, 2.8 + Math.cos(a) * 0.015, 0.2 + Math.cos(a) * 0.03], [0.042, 0.035, 0.045], 'p', { k: 0.02, tag: 'curls' }); }
+// ---------------------------------------------------------------- bull head (realistic low-poly attachment, old 2.8 m rest space)
+// the shared bovine head (wolf.js BULL_HEAD) scaled up and pitched nose-down, its back ring swept down into a massive
+// neck and hump that sinks into the shoulders (one continuous faceted form), a mane of broad locks over the crest,
+// curls on the poll, small dark eyes, the bare grey muzzle and wet nose pad, sideways ears, ringed ivory horns; split
+// by bone into skull / jaw / ears so the jaw and ears still hinge (userData {jaw, ears})
+const HEAD0 = [0, 2.58, 0.14];
+const MX0 = place([0, 2.79, 0.1], 1.2, 0.6), MX = (p) => MX0([p[0] * 1.12, p[1], p[2]]);
+const JAWP = MX([0, -0.12, 0.2]), EARB = [0.112, -0.02, 0.045];
+const MEYE = warpEye(BULL_HEAD.eye, MX);
+function minoHead(king) {
+  const M = new LowPoly(); const hw = [['p', 1]];
+  const { H } = buildHead(M, { ...BULL_HEAD, cap0: null }, { X: MX, head: 'p', jaw: 'j', w0: hw });
+  // the neck: the skull's back ring swept back and down about a pivot under the skull, then down into the shoulders
+  const r0 = BULL_HEAD.head[0], cy = (r0[0][1] + r0[6][1]) / 2, cz = (r0[0][2] + r0[6][2]) / 2, pv = [-0.2, 0.04]; const NR = [];
+  for (const t of [0.33, 0.66, 1]) { const a = -t * 2.17, c = Math.cos(a), sn = Math.sin(a), g = 1 + 0.25 * t;
+    NR.push(r0.map(([x, y, z], i) => { const yy = cy + (y - cy) * g - pv[0], zz = cz + (z - cz) * g - pv[1]; const q = MX([x * g, pv[0] + yy * c - zz * sn, pv[1] + yy * sn + zz * c]); if (i >= 4) q[2] += 0.06 * t * (i - 3) / 3; return q; })); } // the throat fills forward over the man's neck
+  for (const [dy, dz, g] of [[-0.1, 0.1, 1.24], [-0.24, 0.17, 1.42], [-0.38, 0.2, 1.5]]) { const L = NR[2]; const c = [0, (L[0][1] + L[6][1]) / 2, (L[0][2] + L[6][2]) / 2];
+    NR.push(L.map((p, i) => [p[0] * g * (i === 0 ? 1 : 1.06), c[1] + (p[1] - c[1]) * g + dy - (i <= 1 ? 0.05 * g : 0), c[2] + (p[2] - c[2]) * g + dz - (i <= 1 ? 0.06 : 0)])); } // the hump bulges over the nape
+  const N = NR.map((half, k) => M.ring(half, hw, (i) => [i / 6, 11 - k])); M.tube([H[0], ...N], 'neck');
+  const NL = N[N.length - 1]; M.fan(NL, [0, NR[5][3][1] - 0.04, NR[5][3][2]], hw, [0.5, 6], 'neck', M.centre(N[N.length - 2]));
+  ruff(M, N, [[0, [0, 1], 0.1, 0.07, 1.2, 0.35], [1, [0, 1, 2], 0.12, 0.08, 1.4, 0.35], [2, [0, 1, 2], 0.13, 0.085, 1.6, 0.3], [3, [1, 2, 3], 0.12, 0.08, 1.8, 0.3]], null, 'mane');
+  for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 1.8; M.tuft(MX([Math.sin(a) * 0.06, 0.07, 0.03 + Math.cos(a) * 0.02]), [Math.sin(a) * 0.5, 0.6, 0.6], 0.07, 0.035, 0.012, [Math.cos(a), 0, -Math.sin(a)], hw, 'curls', [0.2, 13]); } // curls on the poll
+  const kk = king ? 1.22 : 1;
+  for (const s of [1, -1]) {
+    const hp = [[0.07 * s, 2.79, 0.12], [0.12 * s, 2.8, 0.13], [0.26 * s, 2.83 + 0.01 * kk, 0.12], [(0.38 + 0.04 * kk) * s, 2.86 + 0.06 * kk, 0.15], [(0.44 + 0.06 * kk) * s, 2.94 + 0.1 * kk, 0.24], [(0.45 + 0.06 * kk) * s, 2.99 + 0.15 * kk, 0.33 + 0.03 * kk], [(0.43 + 0.06 * kk) * s, 3.02 + 0.17 * kk, 0.38 + 0.05 * kk]];
+    lpHorn(M, hp, [0.07, 0.07, 0.06, 0.047, 0.032, 0.016, 0].map((r) => r * kk), hw, 'horn', 7);
+    const S = (p) => MX(s > 0 ? p : V3.mirX(p)); const eb = s > 0 ? 'eL' : 'eR';
+    ear(M, S, eb, { base: EARB, up: [1, -0.3, -0.3], fwd: [0.1, 0.1, 1], h: 0.15, w: 0.055, d: 0.018, mid: 0.5, midW: 1.05, tipW: 0.35, wB: [[eb, 1]] });
+  }
+  return M;
 }
-function bullJaw(S) {
-  S.sym((s) => S.limb([0.11 * s, 2.53, 0.2], [0.07 * s, 2.4, 0.48], 0.05, 0.045, 'p', { k: 0.04, tag: 'jaw' }));
-  S.limb([0, 2.47, 0.24], [0, 2.375, 0.54], 0.09, 0.072, 'p', { k: 0.04, tag: 'jaw' }); S.blob([0, 2.36, 0.5], [0.08, 0.05, 0.07], 'p', { k: 0.03, tag: 'jaw' });
-  S.blob([0, 2.33, 0.36], [0.07, 0.05, 0.1], 'p', { k: 0.03, tag: 'throat' }); // beard of coarse hair under the chin
+const MC = (king) => ({ fur: king ? hex('#2a1c16') : hex('#3e2618'), furD: king ? hex('#1a1210') : hex('#2a1a12'), mane: king ? hex('#1e1410') : hex('#2e1c12'), maneL: king ? hex('#3a2a20') : hex('#4e3220'),
+  muzzle: king ? hex('#7e7870') : hex('#7e6a5a'), nose: hex('#2a2224'), lip: hex('#1e1416'), earIn: hex('#8a6458'), horn: hex('#d6c6a2'), tip: hex('#3a2a24'), gold: hex('#c8a046') });
+const minoCoat = (king) => { const C = MC(king); const _m = [0, 0, 0];
+  return (c, o) => {
+    const t = c.tag; o.ro = 0.9;
+    if (t === 'horn') { const v = c.q0, ring = Math.sin(v * 60) > 0.45 && v < 0.62; let col = mixc(C.horn, C.tip, Math.max(0, (v - 0.6) / 0.35), _m), L = 0.5 + (ring ? -0.1 : 0.03) + c.ny * 0.06 - v * 0.04;
+      if (king && (v > 0.86 || Math.abs(v - 0.16) < 0.04)) { col = C.gold; o.me = 0.6; o.ro = 0.35; L += 0.04; } else o.ro = 0.45; ramp(col, L, o.col); return; }
+    if (t === 'eye') { paintEye(c, o, MEYE, { iris: hex('#3a2414'), irisL: hex('#5e3c22'), rim: C.lip, pupil: 'bar', pr: 0.28 }); return; }
+    if (paintParts(c, o, { lip: C.lip, tongue: hex('#7a3a40'), gum: hex('#4a2226') })) return;
+    if (t === 'nose') { const ax = Math.abs(c.x); const nos = c.q0 > 0.3 && c.q0 < 0.8 && ax > 0.022 && ax < 0.06; ramp(nos ? hex('#0e0a0a') : C.nose, nos ? 0.36 : 0.46 + c.ny * 0.08 + (K.cells3(c.x / 0.006, c.y / 0.006, c.z / 0.006)[0] < 0.2 ? -0.05 : 0), o.col); o.ro = 0.3; return; }
+    if (t === 'ear' || t === 'earIn') { const T = lock(c, [1, -0.3, 0], 0.008, 2); ramp(t === 'earIn' && c.q0 > 0.2 ? C.earIn : C.fur, 0.48 + lockL(T) + tick(T, 0.5) - (t === 'earIn' ? 0.06 : 0), o.col); return; }
+    if (t === 'mane' || t === 'curls') { const T = lock(c, t === 'curls' ? [0, 1, 0.3] : [0, -0.8, -0.6], t === 'curls' ? 0.008 : 0.014, 3); ramp(T.g > 0.66 ? C.maneL : C.mane, 0.47 + lockL(T, 2) + tick(T, 0.8) + c.q0 * 0.03, o.col); return; }
+    const T = lock(c, t === 'neck' ? [0, -0.8, -0.5] : [0, -0.4, 0.9], t === 'neck' ? 0.018 : 0.009, 2.6); let col = C.fur, L = 0.48 + lockL(T) + tick(T, 0.45) + c.ny * 0.04;
+    if (t === 'head') { const s = c.q1, h = c.q0; const [u, v] = eyeUV(c, MEYE); const er = Math.hypot(u, v);
+      if (s > 17.2) { col = mixc(C.fur, C.muzzle, Math.min(1, (s - 17.2) * 1.5), _m); L += (K.cells3(c.x / 0.01, c.y / 0.01, c.z / 0.01)[0] < 0.2 ? -0.04 : 0); }
+      else if (er < 2.2) col = C.furD; else if (s < 13.6 && h < 0.3) col = C.furD; }
+    else if (t === 'jaw') col = c.q0 < 0.37 ? C.lip : mixc(C.fur, C.muzzle, 0.45, _m);
+    else if (t === 'neck') { col = c.q0 < 0.35 ? C.furD : C.fur; L -= 0.02; }
+    ramp(col, L, o.col);
+  };
+};
+const MH = {};
+function minoAsset(king) {
+  if (MH[king]) return MH[king];
+  const M = minoHead(king); const names = ['p', 'j', 'eL', 'eR']; const G = lpGeometry(M, names, { atlas: 384, dens: { head: 1.4, eye: 5, nose: 1.4, horn: 1.1, mouth: 1.2 } });
+  const mat = K.paintedMat(lpPaint(M, G, 384, minoCoat(king))); for (const k of ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap']) if (mat[k]) { mat[k].magFilter = THREE.NearestFilter; mat[k].minFilter = THREE.NearestMipmapLinearFilter; mat[k].needsUpdate = true; }
+  const si = G.geo.attributes.skinIndex.array, A = ['position', 'normal', 'uv'].map((k) => G.geo.attributes[k]); const parts = names.map(() => A.map(() => []));
+  for (let f = 0; f < si.length / 12; f++) { const b = si[f * 12]; for (let k = 0; k < 3; k++) A.forEach((at, j) => { for (let q = 0; q < at.itemSize; q++) parts[b][j].push(at.array[(f * 3 + k) * at.itemSize + q]); }); }
+  const geos = parts.map((pp) => { const g = new THREE.BufferGeometry(); A.forEach((at, j) => g.setAttribute(['position', 'normal', 'uv'][j], new THREE.Float32BufferAttribute(pp[j], at.itemSize))); g.computeBoundingSphere(); return g; });
+  return (MH[king] = { geos, mat });
 }
 function bullHead(king) {
-  const P = HPAL(king); const sk = prop(king ? 'bull-skull-k' : 'bull-skull', bullSkull, P, { cell: 0.02, target: 5200, atlas: 384 }); const jw = prop(king ? 'bull-jaw-k' : 'bull-jaw', bullJaw, P, { cell: 0.014, target: 900, atlas: 160 });
-  const g = new THREE.Group(); K.mesh(sk.geo, sk.mat, g);
-  const jaw = new THREE.Group(); jaw.position.set(...JAW0); const jm = K.mesh(jw.geo, jw.mat); jm.position.set(-JAW0[0], -JAW0[1], -JAW0[2]); jaw.add(jm); g.add(jaw);
-  for (const s of [-1, 1]) {
-    g.add(horn(s, king));
-    const l = new K.Loft(16, 14).set(K.curve([[0.15 * s, 2.705, 0.14], [0.26 * s, 2.7, 0.15], [0.37 * s, 2.665, 0.15], [0.46 * s, 2.62, 0.14]]), (t) => [0.016 * (1 - t) + 0.005, 0.085 * Math.sin(Math.min(1, t * 1.15 + 0.12) * Math.PI) * (1 - t * 0.3) + 0.005], { ref: (t, n) => n.set(0, 0.35, 1), shape: (a) => 1 + Math.max(0, Math.sin(a)) * 0.6 });
-    const ear = K.mesh(l.geo, mat('mino-ear', 64, 64, (u, v, o) => { if (Math.sin(u * Math.PI * 2) * s > 0.25 && v > 0.15 && v < 0.92) { K.tone(hex('#a8786a'), K.band(0.5), o.col); return; } K.fur2(u, v, o, hex('#3e2618'), 10, 6, 0.5); }));
-    const pivot = new THREE.Group(); pivot.position.set(0.15 * s, 2.705, 0.14); ear.position.set(-0.15 * s, -2.705, -0.14); pivot.add(ear); g.add(pivot); (g.userData.ears ||= []).push(pivot);
-  }
+  const { geos, mat: hm } = minoAsset(king);
+  const g = new THREE.Group(); K.mesh(geos[0], hm, g);
+  const jaw = new THREE.Group(); jaw.position.set(...JAWP); const jm = K.mesh(geos[1], hm); jm.position.set(-JAWP[0], -JAWP[1], -JAWP[2]); jaw.add(jm); g.add(jaw);
+  for (const [i, s] of [[2, 1], [3, -1]]) { const b = MX([EARB[0] * s, EARB[1], EARB[2]]); const pivot = new THREE.Group(); pivot.position.set(...b); const em = K.mesh(geos[i], hm); em.position.set(-b[0], -b[1], -b[2]); pivot.add(em); g.add(pivot); (g.userData.ears ||= []).push(pivot); }
   g.add(noseRing(king));
   if (king) { const gm = mat('mino-crown', 32, 32, (u, v, o) => { K.tone(hex('#b8923e'), K.band(0.5 + Math.cos(u * 6.28) * 0.2 - v * 0.1), o.col); o.me = 0.6; o.ro = 0.45; });
     const ring = new K.Loft(4, 24).set((t, p) => p.set(0, 2.8 + t * 0.05, 0.16), () => [0.13, 0.11]); K.mesh(ring.geo, gm, g);
@@ -87,7 +109,7 @@ const minoHook = (king) => (paint, P, spec) => {
   return { ...paint, acc: wrap(paint.acc || paint.body), body: wrap(paint.body), skin: wrap(paint.skin), hand: wrap(paint.hand) };
 };
 // ---------------------------------------------------------------- assembly
-export const warmMinotaur = (king = false) => { bullHead(king); prop('mino-hoof', hoof, HOOF_PAL, { cell: 0.012, target: 900, atlas: 128 }); };
+export const warmMinotaur = (king = false) => { minoAsset(king); prop('mino-hoof', hoof, HOOF_PAL, { cell: 0.012, target: 900, atlas: 128 }); };
 export function createMinotaur(seed = 1, king = false) {
   const spec = {
     id: king ? 'minotaur_king' : 'minotaur', height: king ? 3.15 : 3.0, headScale: 0.01, chest: [1.32, 1.08, 1.25], blood: [0.12, 0.004, 0.005],
@@ -121,16 +143,6 @@ export function createMinotaur(seed = 1, king = false) {
   return limboBeast(spec, seed);
 }
 
-function horn(s, king) {
-  const k = king ? 1.22 : 1; const pts = [[0.12 * s, 2.79, 0.13], [0.26 * s, 2.83 + 0.01 * k, 0.12], [(0.38 + 0.04 * k) * s, 2.86 + 0.06 * k, 0.15], [(0.44 + 0.06 * k) * s, 2.94 + 0.1 * k, 0.24], [(0.44 + 0.06 * k) * s, 3.0 + 0.16 * k, 0.36 + 0.04 * k]];
-  const l = new K.Loft(28, 12).set(K.curve(pts), (t) => (0.068 * k * (1 - t * 0.9) + 0.004) * (1 + (t < 0.6 && Math.sin(t * 70) > 0.4 ? 0.05 : 0)));
-  const m = mat(king ? 'mino-horn-k' : 'mino-horn', 64, 128, (u, v, o) => {
-    const ring = Math.sin(v * 70) > 0.4 && v < 0.6; const tip = K.sstep(0.62, 0.95, v); const lit = Math.cos(u * Math.PI * 2);
-    K.tone(hex('#e6d6b2'), K.band(0.5 + lit * 0.22 + (ring ? -0.18 : 0.04) - v * 0.1, 4), o.col); K.mixc(o.col, hex('#3a2a24'), tip * 0.9); o.ro = 0.45;
-    if (king && (v > 0.86 || Math.abs(v - 0.1) < 0.035)) { K.tone(hex('#c8a046'), K.band(0.55 + lit * 0.3, 4), o.col); o.me = 0.6; o.ro = 0.3; }
-  });
-  return K.mesh(l.geo, m);
-}
 function labrys(king) { // turned haft, leather grip, double crescent blades with bevelled edges (local: haft +Y, blades +-X)
   const g = new THREE.Group(); const L0 = -0.42, L1 = 1.08, hk = king ? 1.15 : 1;
   const haft = new K.Loft(30, 10).set((t, p) => p.set(0, L0 + t * (L1 - L0), 0), (t) => { const y = L0 + t * (L1 - L0); return 0.028 * (y < -0.36 ? 1.5 : Math.abs(y) < 0.16 ? 1.12 : 1) * (y > 0.95 ? 1.3 : 1); });

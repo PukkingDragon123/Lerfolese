@@ -34,11 +34,11 @@ export class LowPoly {
   constructor() { this.P = []; this.W = []; this.Q = []; this.F = []; }
   v(p, w, q = [0, 0]) { this.P.push(p); this.W.push(w); this.Q.push(q); return this.P.length - 1; }
   /** mirrored closed ring from a half profile (top .. bottom on the +x side); w(i, side) / q(i, side) per point */
-  ring(half, w, q) {
+  ring(half, w, q, mh = null) { // mh: the mirrored half (default: mirrored about x = 0)
     const n = half.length, wf = typeof w === 'function' ? w : () => w, qf = typeof q === 'function' ? q : () => q || [0, 0];
     const mw = (i, s) => (s > 0 ? wf(i, 1) : wf(i, -1).map(([b, x]) => [mirB(b), x]));
     const L = half.map((p, i) => this.v(p, mw(i, 1), qf(i, 1))); const loop = L.slice();
-    for (let i = n - 2; i >= 1; i--) loop.push(this.v(mirX(half[i]), mw(i, -1), qf(i, -1)));
+    for (let i = n - 2; i >= 1; i--) loop.push(this.v(mh ? mh[i] : mirX(half[i]), mw(i, -1), qf(i, -1)));
     loop.half = n; return loop;
   }
   /** face wound so its normal points away from hint (a point) or along hint.d (a direction) */
@@ -240,11 +240,11 @@ export function quadBones(O, JT, zs = 1, tailEnd = null) {
  *  cap and the hinged jaw; X places the authored head (a sagittal transform), bones / tags can be renamed (tg) */
 export function buildHead(M, D, { X = (p) => p, w0 = null, head = 'head', jaw = 'jaw', tg = (t) => t, q1 = 12 } = {}) {
   const hw = [[head, 1]], jw = [[jaw, 1]], hj = [[jaw, 0.5], [head, 0.5]];
-  const H = D.head.map((half, j) => M.ring(half.map(X), j === 0 && w0 ? w0 : hw, (i) => [i / 6, q1 + j]));
+  const H = D.head.map((half, j) => M.ring(half.map(X), j === 0 && w0 ? w0 : hw, (i) => [i / 6, q1 + j], half.map((p) => X(mirX(p))))); // mirrored in the head's own frame (off-centre heads)
   const eyeK = D.eyeK ?? 1, mouthK = D.mouthK ?? 1;
   M.tube(H, (k, i) => { const seg = i < 6 ? i : 11 - i; return tg(k >= mouthK && seg === 5 ? 'mouth' : 'head'); }, (k, i) => k === eyeK && (i === 2 || i === 9));
   if (D.cap0) M.fan(H[0], X(D.cap0), hw, [0.5, q1 - 0.5], tg('head'), M.centre(H[1]));
-  M.fan(H[H.length - 1], X(D.noseTip), hw, [0.4, q1 + 8], tg('nose'), M.centre(H[H.length - 2]));
+  if (D.noseTip) M.fan(H[H.length - 1], X(D.noseTip), hw, [0.4, q1 + 8], tg('nose'), M.centre(H[H.length - 2])); // (null: the last ring is left open for a trunk)
   const EYE = D.eye; // an almond inset into each socket, the lids as facets around it
   for (const s of [1, -1]) {
     const S = (p) => X(s > 0 ? p : mirX(p)); const ci = s > 0 ? [2, 3] : [10, 9]; const r0 = H[eyeK], r1 = H[eyeK + 1];
@@ -257,7 +257,7 @@ export function buildHead(M, D, { X = (p) => p, w0 = null, head = 'head', jaw = 
   }
   let JR = null;
   if (D.jaw) { // the hinged lower jaw: mouth floor (tongue), lips, the lower side, the underside
-    JR = jawPts(D).map((pts, k) => M.ring(pts.map(X), k === 0 ? hj : jw, (i) => [i / 3, k]));
+    JR = jawPts(D).map((pts, k) => M.ring(pts.map(X), k === 0 ? hj : jw, (i) => [i / 3, k], pts.map((p) => X(mirX(p)))));
     M.tube(JR, (k, i) => tg((i < 1 || i > 4) ? 'tongue' : 'jaw'));
     M.fan(JR[0], X(D.jawBack), hj, [0.5, -0.5], tg('jaw'), M.centre(JR[1]));
     M.fan(JR[JR.length - 1], X(D.chin), jw, [0.5, 6], (i) => tg(i === 0 || i === 5 ? 'tongue' : 'jaw'), M.centre(JR[JR.length - 2]));
@@ -379,8 +379,8 @@ export function buildQuad(D) {
   const wTrunk = (st) => (i) => { const base = wAtTab(TW, st); const p = legPull(st, i / 8); return p ? [...base.map(([b, x]) => [b, x * (1 - p[1])]), p] : base; };
   const BN = trunkHalves(D).map(([st, half]) => M.ring(half, wTrunk(st), (i) => [i / 8, st]));
   M.tube(BN, 'fur');
-  const { H, JR } = buildHead(M, D, { X: HX, w0: wTrunk(12) });
-  M.zip(BN[BN.length - 1], H[0], 'head');
+  let H = null, JR = null; // D.head null: the front is closed with a cap at D.cap (a centaur's horse body)
+  if (D.head) { ({ H, JR } = buildHead(M, D, { X: HX, w0: wTrunk(12) })); M.zip(BN[BN.length - 1], H[0], 'head'); } else M.fan(BN[BN.length - 1], D.cap, wTrunk(11)(4), [0.5, 12], 'fur', M.centre(BN[BN.length - 2]));
   M.fan(BN[0], D.rump, [['pelvis', 1]], [0.5, -0.5], 'fur', M.centre(BN[1]));
   const legs = { fore: [], hind: [] };
   const legRing = ([c, f, b, wo, wi, m], s, w, k, n) => {
