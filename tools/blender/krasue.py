@@ -37,7 +37,7 @@ fl += [K.loft('trachea', [V(0, -0.02, 1.4), V(0.0, -0.02, 1.3), V(0.0, 0.0, 1.24
        K.loft('aortaR', [V(-0.025, 0.015, 1.4), V(-0.035, 0.01, 1.32), V(-0.01, -0.03, 1.24)], lambda t: (0.012, 0.012), sides=6, n=5)]
 # the heart (tapering to its apex) between the two lungs (keeled lobes), the liver's dark wedge below
 fl.append(K.loft('heart', [V(0.0, -0.035, 1.27), V(0.01, -0.045, 1.21), V(0.025, -0.045, 1.14)], lambda t: (0.065 * (1 - 0.75 * t ** 1.4), 0.055 * (1 - 0.7 * t ** 1.4)), sides=10, n=7, up=(1, 0, 0)))
-fl += HU.mirror(lambda s, L: [K.loft('lung', [V(0.05 * s, 0.02, 1.32), V(0.085 * s, 0.03, 1.22), V(0.08 * s, 0.03, 1.1)], lambda t: (0.06 * math.sin(math.pi * (0.25 + 0.7 * t)), 0.045 * math.sin(math.pi * (0.25 + 0.7 * t))), sides=9, n=8, up=(1, 0, 0),
+fl += HU.mirror(lambda s, L: [K.loft('lung', [V(0.06 * s, 0.03, 1.33), V(0.1 * s, 0.045, 1.23), V(0.09 * s, 0.04, 1.11)], lambda t: (0.052 * math.sin(math.pi * (0.25 + 0.7 * t)), 0.045 * math.sin(math.pi * (0.25 + 0.7 * t))), sides=9, n=8, up=(1, 0, 0),
                                       shape=lambda th, t: 1 + 0.12 * math.cos(th * 3))])
 fl.append(K.loft('liver', [V(-0.08, -0.01, 1.08), V(0.0, -0.02, 1.07), V(0.07, 0.0, 1.06)], lambda t: (0.04 * math.sin(math.pi * (0.15 + 0.7 * t)), 0.06 * math.sin(math.pi * (0.15 + 0.7 * t))), sides=8, n=8, up=(0, 0, 1)))
 # the entrails: loops of gut hanging from the hub, the longest nearly brushing the ground
@@ -85,12 +85,13 @@ K.paint_weights(mesh, 'head', lambda co: 1.0 if (co.z > H.z - 0.06 and co.y < H.
 K.paint_weights(mesh, 'jaw', lambda co: 1.0 if (co.z < H.z - 0.055 and co.z > H.z - 0.16 and co.y < H.y - 0.05 and abs(co.x) < 0.085 and co.z > 1.47) else 0.0)
 
 # ---------------------------------------------------------------- the paint
-SKIN = PA.ramp('#2a2a34', '#4e4c5a', '#76727e', '#9e98a0', '#c4bcbc', '#e2d8d0', '#f6eee6')  # a drowned pallor, bone-white in the light
+SKIN = PA.ramp('#3a2a2e', '#664e50', '#927876', '#b89e98', '#d6c0b6', '#ecdcd0', '#faf0e6')  # a court lady's moon-pale skin
 HAIR = PA.ramp('#040408', '#0a0a12', '#12121e', '#1c1c2c', '#2a2a40', '#40405a')
 LIPS = PA.ramp('#1a0408', '#3a0810', '#5e1018', '#7e1c22')
 IRIS = PA.ramp('#04140a', '#0a3416', '#18602a', '#34a04a', '#7ae07a', '#d0ffc0')
 GUT = PA.ramp('#1a0206', '#3a060c', '#620c14', '#8e1a20', '#b83434', '#d86058', '#f09a88')
 LUNG = PA.ramp('#24060e', '#4a0e1a', '#7a2030', '#a8404a', '#cc6a6a', '#e89a92')
+HEART = PA.ramp('#140206', '#2e040c', '#500814', '#741020', '#982030', '#bc4048')
 LIVER = PA.ramp('#100206', '#24060c', '#3e0c14', '#5a1820', '#78262c')
 GLOW = np.array([0.18, 0.05, 0.03])
 
@@ -106,7 +107,8 @@ def paint_krasue(pt):
     # the viscera (below the choker): gut rings, the heart, the spongy lungs, the dark liver; a faint lantern glow
     vis = b & (z < 1.42)
     gl = (vis & (pt.N[:, 1] < 0.2)); pt.em[gl & ~pt.done] = GLOW * np.clip(1.2 - (1 - pt.ao) * 2, 0, 1)[gl & ~pt.done][:, None]
-    ST.gore(pt, vis & (z > 1.12) & (np.abs(P[:, 0]) > 0.045) & (P[:, 1] > -0.01), R=LUNG)
+    ST.gore(pt, vis & (z > 1.12) & (z < 1.31) & (np.abs(P[:, 0]) < 0.04) & (P[:, 1] < -0.03), R=HEART, wet=1.0)
+    ST.gore(pt, vis & (z > 1.1) & (np.abs(P[:, 0]) > 0.045) & (P[:, 1] > -0.03), R=LUNG)
     ST.gore(pt, vis & (z > 1.03) & (z < 1.11) & (P[:, 1] > -0.05), R=LIVER)
     ST.gore(pt, vis & (z > 1.12), R=GUT)
     ST.gore(pt, vis, s=z * 1.0 + P[:, 0] * 0.6, R=GUT)
@@ -116,7 +118,7 @@ def paint_krasue(pt):
     pt.put(face & (np.abs(z - (Hn[2] - 0.04)) < 0.014) & (np.abs(P[:, 0]) < 0.045) & (P[:, 1] < Hn[1] - 0.12), LIPS, pt.base_L(k_ao=0.4) + 0.1, rough=0.3)
     for s in (1, -1):
         ec = Hn + np.array([0.048 * s, -0.12, 0.065]); r = np.linalg.norm((P - ec) * [1, 0.7, 1.3], axis=1)
-        pt.put(face & (r < 0.045), PA.ramp('#141018', '#2a2230', '#423a48', '#5e5462'), 0.25 + r * 6, rough=0.6)  # the bruised, sunken hollows
+        pt.put(face & (r < 0.03), PA.ramp('#4a3440', '#664c58', '#806470', '#9a7e86'), 0.2 + r * 18, rough=0.6)  # the shadowed lids
     ST.skin(pt, b, SKIN, age=0.35, pores=False)
 
 HM.finish(arm, mesh, NAME, paint_krasue, A, ao=0.2, h=1.9, close=[(tuple(H + V(0, -0.05, 0)), 0.7, -25), ((0, 0, 1.0), 1.6, 30)])

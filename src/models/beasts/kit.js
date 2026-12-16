@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { K, weather } from './look.js';
 import { Spring } from '../../core/tween.js';
-import { Sculpt, bake, unwrap } from './flesh.js';
+import { Sculpt, bake } from './flesh.js';
 import { makeBones, skinned, onBone, sample, add, apply, battleRig, paintWounds, woundMat, woundTex, rigidSkinned, skinAttrs } from './rig.js';
 
 export { K, THREE, Sculpt, onBone, rigidSkinned, add, sample, skinned, skinAttrs };
@@ -203,71 +203,6 @@ export function asset(key, { bones, sculpt, pal, cell = 0.02, target = 10000, at
 /** a rigid sculpted prop (helmet, shield, club, boulder) in rest space: {geo, mat} */
 export function prop(key, sculpt, pal, { cell = 0.012, target = 2500, atlas = 256, maxChart = 0.02 } = {}) {
   return asset('prop:' + key, { bones: [['p', null, [0, 0, 0]]], sculpt: (S) => { sculpt(S); for (const p of S.prims) p.bone = 'p'; }, pal, cell, target, atlas, maxChart, wounds: 0 });
-}
-
-// ================================================================== authored low-poly cage (hand-built meshes)
-/** A hand-authored low-poly mesh, built the way a modeller does it: edge loops (rings) placed on the anatomy with chosen
- *  vertex counts, bridged into quads (split on the shorter diagonal), capped with fans, explicit skin weights per loop or
- *  per vertex; the flesh unwrap then charts it for a crisp pixel-art page. Faces wind outward from the loops' centres. */
-const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const mid3 = (P) => { const m = [0, 0, 0]; for (const p of P) { m[0] += p[0]; m[1] += p[1]; m[2] += p[2]; } return m.map((v) => v / P.length); };
-export class Cage {
-  constructor(bones) { this.names = bones.map((b) => b[0]); this.P = []; this.W = []; this.I = []; }
-  at(i) { return [this.P[i * 3], this.P[i * 3 + 1], this.P[i * 3 + 2]]; }
-  vert(p, w) { this.P.push(p[0], p[1], p[2]); this.W.push(typeof w === 'function' ? w(p) : typeof w === 'string' ? [[w, 1]] : w); return this.P.length / 3 - 1; }
-  tri(a, b, c, inside) {
-    const A = this.at(a), B = this.at(b), C = this.at(c); const u = sub3(B, A), v = sub3(C, A); const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const o = sub3(mid3([A, B, C]), inside); if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) this.I.push(a, c, b); else this.I.push(a, b, c);
-  }
-  quad(a, b, c, d, inside) { const d2 = (i, j) => { const x = sub3(this.at(i), this.at(j)); return x[0] * x[0] + x[1] * x[1] + x[2] * x[2]; }; if (d2(a, c) <= d2(b, d)) { this.tri(a, b, c, inside); this.tri(a, c, d, inside); } else { this.tri(a, b, d, inside); this.tri(b, c, d, inside); } }
-  /** rings: [{ pts: [[x,y,z], ...], w: [[bone, w], ...] | bone | fn(p), c?: inside point }] (equal counts, closed loops); start/end: a cap point
-   *  (fan) or 'flat' (fan to the loop's centre). Returns the loops' vertex ids. */
-  loft(rings, { start = null, end = null } = {}) {
-    const R = rings.map((r) => r.pts.map((p) => this.vert(p, r.w))); const C = rings.map((r) => r.c || mid3(r.pts)); const n = R[0].length;
-    for (let i = 0; i + 1 < R.length; i++) { const ins = mid3([C[i], C[i + 1]]); for (let j = 0; j < n; j++) { const k = (j + 1) % n; this.quad(R[i][j], R[i][k], R[i + 1][k], R[i + 1][j], ins); } }
-    const cap = (ring, c, nb, pt, w) => { const t = this.vert(pt === 'flat' ? c : pt, w); for (let j = 0; j < n; j++) this.tri(ring[j], ring[(j + 1) % n], t, nb); };
-    if (start) cap(R[0], C[0], R.length > 1 ? C[1] : C[0], start, rings[0].w);
-    if (end) { const L = R.length - 1; cap(R[L], C[L], L > 0 ? C[L - 1] : C[L], end, rings[L].w); }
-    return R;
-  }
-  get tris() { return this.I.length / 3; }
-  /** nearest hit distance of a ray against the cage so far (Moller-Trumbore), or Infinity */
-  ray(o, d) {
-    let best = Infinity;
-    for (let f = 0; f < this.I.length; f += 3) {
-      const A = this.at(this.I[f]), e1 = sub3(this.at(this.I[f + 1]), A), e2 = sub3(this.at(this.I[f + 2]), A); const p = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]];
-      const det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2]; if (Math.abs(det) < 1e-12) continue; const iv = 1 / det; const t0 = sub3(o, A); const u = (t0[0] * p[0] + t0[1] * p[1] + t0[2] * p[2]) * iv; if (u < 0 || u > 1) continue;
-      const q = [t0[1] * e1[2] - t0[2] * e1[1], t0[2] * e1[0] - t0[0] * e1[2], t0[0] * e1[1] - t0[1] * e1[0]]; const v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) * iv; if (v < 0 || u + v > 1) continue;
-      const t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * iv; if (t > 1e-6 && t < best) best = t;
-    }
-    return best;
-  }
-  build({ atlas = 512, maxChart = 0.02, pad = 2 } = {}) {
-    const P3 = new Float32Array(this.P), nv = P3.length / 3, idx = this.I, N3 = new Float32Array(nv * 3);
-    for (let f = 0; f < idx.length; f += 3) { const [a, b, c] = [idx[f], idx[f + 1], idx[f + 2]]; const A = this.at(a), u = sub3(this.at(b), A), v = sub3(this.at(c), A); const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const i of [a, b, c]) for (let q = 0; q < 3; q++) N3[i * 3 + q] += n[q]; }
-    for (let v = 0; v < nv; v++) { const l = Math.hypot(N3[v * 3], N3[v * 3 + 1], N3[v * 3 + 2]) || 1; for (let q = 0; q < 3; q++) N3[v * 3 + q] /= l; }
-    const bi = new Map(this.names.map((x, i) => [x, i])); const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4);
-    for (let v = 0; v < nv; v++) { const w = this.W[v].filter(([, x]) => x > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 4); const s = w.reduce((a, x) => a + x[1], 0) || 1; w.forEach(([b, x], j) => { SI[v * 4 + j] = bi.get(b); SW[v * 4 + j] = x / s; }); }
-    return unwrap(P3, N3, { SI, SW }, idx, { atlas, pad, maxChart });
-  }
-}
-/** cached authored-cage asset: build(C) places the loops, paint(c, o) is the pixel painter over the baked page;
- *  wound sites land on vertices that woundOk(p, bone) accepts */
-export function cageAsset(key, { bones, build, paint: paint0, detail = null, atlas = 512, maxChart = 0.02, wounds = 12, woundScale = 1, woundOk = () => true }) {
-  if (CACHE.has(key)) return CACHE.get(key);
-  const paint = detail ? (c, o) => { paint0(c, o); detail(c, o); } : paint0; // (detail: a hand-painted pass over the painter's masses, wolf.js furDetail)
-  const C = new Cage(bones); build(C); const geo = C.build({ atlas, maxChart }); const names = C.names; const surf = bake(geo, atlas, names);
-  const mat = K.paintedMat(K.paintSurface(surf, paint)); let w = null;
-  if (wounds) {
-    const pa = geo.attributes.position, na = geo.attributes.normal, si = geo.attributes.skinIndex; const sites = []; let seed = 7;
-    for (let tries = 0; tries < 600 && sites.length < wounds; tries++) {
-      seed = (seed * 9301 + 49297) % 233280; const i = Math.floor((seed / 233280) * pa.count); const p = [pa.getX(i), pa.getY(i), pa.getZ(i)];
-      if (!woundOk(p, names[si.getX(i)]) || sites.some((x) => Math.hypot(x.p[0] - p[0], x.p[1] - p[1], x.p[2] - p[2]) < 0.16 * woundScale)) continue;
-      sites.push({ p, n: [na.getX(i), na.getY(i), na.getZ(i)], len: (0.08 + (sites.length % 3) * 0.035) * woundScale, wid: (0.012 + (sites.length % 2) * 0.006) * woundScale });
-    }
-    w = woundTex(K.paintSurface(surf, paintWounds(surf, { sites, seed: 3, select: (c) => woundOk([c.x, c.y, c.z], c.b) })).canvas);
-  }
-  const A = { geo, mat, wound: w, tris: C.tris }; CACHE.set(key, A); return A;
 }
 
 // ================================================================== spec-driven creature

@@ -31,7 +31,7 @@ const CLIPS = {
 };
 export const warmHarpy = () => void featherMat();
 export const createHarpy = (seed = 1) => limboBeast({
-  id: 'harpy', body: { girth: 0.92 }, height: 1.7, blood: [0.12, 0.004, 0.006], speed: 1.1, sway: 0.8, impact: 0.45, attack: 'strike', clips: CLIPS,
+  id: 'harpy', height: 1.7, blood: [0.12, 0.004, 0.006], speed: 1.1, sway: 0.8, impact: 0.45, attack: 'strike', clips: CLIPS,
   app: { skin: 0xc2a690, hair: 0x2a2024, hairStyle: 'long', build: 'wiry', bodyShape: 0.9, age: 0.8, eyeColor: 0xb07a2a, height: 1 },
   outfit: {}, severed: ['uarm_l', 'uarm_r', 'shin_l', 'shin_r'], overrides: { hairVolume: 1.7, eyeW: 0.92, eyeH: 0.82 }, hook: harpyHook,
   hover: (t, st) => { const up = 0.5 + Math.sin(t * 5.5) * 0.05; if (!st.dead) return up; const f = Math.min(1, st.deadT / 0.4); return up * (1 - f * f); },
@@ -44,9 +44,6 @@ export const createHarpy = (seed = 1) => limboBeast({
       for (let i = 0; i < 8; i++) { const k = i / 7; parts.push([feather(lerp(w2, w3, k), [s * 0.18, -0.18, -1], 0.42, 0.055), 'w2' + L]); }
       for (let i = 0; i < 8; i++) { const k = i / 7; const a = lerp(w1, w3, k); a[1] += 0.02; parts.push([feather(a, [s * 0.1, -0.08, -1], 0.2, 0.045), k < 0.5 ? 'w2' + L : 'w3' + L]); }
       const arm = new K.Loft(10, 8).set(K.curve([w1, w2, w3, tip]), (t) => 0.05 * (1 - t * 0.7)); parts.push([arm.geo, 'w2' + L]);
-      // a feathered mantle over the shoulders that flows out into the wing's root (no bare, armless shoulder): two layers, front and back
-      for (const [z, fz] of [[0.055, 0.25], [-0.075, -0.3]]) for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) { const t = i / 5;
-        const a = [s * (0.045 + t * 0.13), 0.255 - t * 0.075 - r * 0.035, z * (1 - t * 0.35)]; parts.push([feather(a, [s * (0.1 + t * 0.35), -1, fz * 0.5], 0.11 + t * 0.07 + r * 0.03, 0.042 + t * 0.01), t > 0.55 ? 'w1' + L : 'wroot']); }
     }
     rigidSkinned(B, parts, featherMat(), wg); ctx.vars.wings = B.map;
     // scaly bird legs from the knee, hooked talons

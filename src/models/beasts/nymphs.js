@@ -79,9 +79,9 @@ const nymphHook = (paint, P, spec) => {
 export const warmNymph = () => { prop('ice-crown', crown, ICE_PAL, { cell: 0.007, target: 1400, atlas: 128 }); prop('ice-lance', lance, ICE_PAL, { cell: 0.012, target: 1200, atlas: 128 }); prop('ice-shard', shard, ICE_PAL, { cell: 0.008, target: 400, atlas: 64 }); };
 const NYMPH_CLIPS = { cast: [[0, {}], [0.3, { chest: [-0.15, 0, 0], neck: [-0.1, 0, 0], head: [-0.2, 0, 0] }], [0.5, { chest: [0.2, 0, 0], neck: [0.25, 0, 0], head: [0.2, 0, 0], uarmL: [-1.2, 0, 0.3], farmL: [-0.4, 0, 0] }], [1.0, { chest: [0.15, 0, 0], neck: [0.2, 0, 0], head: [0.15, 0, 0], uarmL: [-1.1, 0, 0.3] }], [1.3, {}]] }; // the frost breath: inhale, then a long white exhale over an open palm
 export const createIceNymph = (seed = 1) => limboBeast({
-  id: 'ice_nymph', body: { dress: { top: 'peplos', col: 0x7a98b6, over: true, trim: 0x3e6a96, pat: 'key', len: 'ankle', belt: 0xd2dee8, flare: 0.08 } }, height: 1.86, blood: [0.32, 0.5, 0.62], speed: 0.85, sway: 1.1, impact: 0.45, attack: 'strike', clips: NYMPH_CLIPS, expr: 'cool', angry: 'angry',
+  id: 'ice_nymph', height: 1.86, blood: [0.32, 0.5, 0.62], speed: 0.85, sway: 1.1, impact: 0.45, attack: 'strike', clips: NYMPH_CLIPS, expr: 'cool', angry: 'angry',
   app: { skin: 0xd6e2ea, hair: 0x9ccaf0, hairStyle: 'long', build: 'slim', bodyShape: 1, age: 0.05, eyeColor: 0x6ac8ff, mouth: 1, face: 7, brows: 3, height: 1 },
-  outfit: {}, overrides: { hairVolume: 1.6, makeup: { liner: 1, lash: 1, shadow: [140, 190, 230] }, lipstick: 0x7a98c0 }, hook: nymphHook,
+  outfit: { torso: { tex: 'c_bandeau', color: 0x6a9ccc }, legs: { tex: 'c_skirt', color: 0x3e6c9c }, legsKind: 'skirt' }, overrides: { hairVolume: 1.6, makeup: { liner: 1, lash: 1, shadow: [140, 190, 230] }, lipstick: 0x7a98c0 }, hook: nymphHook,
   hover: (t, st) => (st.dead > 0 ? 0.12 * Math.max(0, 1 - st.deadT * 2) : 0.12 + Math.sin(t * 1.3) * 0.04), // she drifts an inch above the frost
   build(ctx) {
     const { L, sc, P } = ctx; const hr = L.restOf('head');
@@ -99,7 +99,7 @@ const sirenHook = (paint, P, spec) => {
   const H = P.H, sk = spec.skin;
   return wrapAll(paint, (c, o) => {
     if (!near(o, sk, 0.14)) return; const ax = Math.abs(c.x);
-    const arm = c.part === 'farm' || c.part === 'hand'; if ((!arm && c.y < P.pelvisY + 0.03 * H) || (c.y > P.shoulderY - 0.03 * H && ax > 0.09 * H)) return furTexel(c, o, SEA, sk, H, 0.014, (c.y % (0.028 * H)) < 0.005 * H ? -0.12 : 0); // sea-green plumage at the hips and shoulders
+    if (c.y < P.pelvisY + 0.03 * H || (c.y > P.shoulderY - 0.03 * H && ax > 0.09 * H)) return furTexel(c, o, SEA, sk, H, 0.014, (c.y % (0.028 * H)) < 0.005 * H ? -0.12 : 0); // sea-green plumage at the hips and shoulders
     recolor(o, SKIN_S, sk, 0, c, 'skin', 0.3);
   });
 };
@@ -114,9 +114,9 @@ const featherSea = () => K.uvMat('siren-feather', 32, 128, (u, v, o) => { const 
 export const warmSiren = () => { prop('lyre', lyre, LYRE_PAL, { cell: 0.006, target: 1200, atlas: 128 }); featherSea(); };
 const SIREN_CLIPS = { cast: [[0, {}], [0.35, { chest: [-0.2, 0, 0], neck: [-0.25, 0, 0], head: [-0.35, 0, 0], uarmR: [-0.9, 0, -0.3], farmR: [-0.8, 0, 0] }], [1.0, { chest: [-0.22, 0, 0], neck: [-0.3, 0, 0], head: [-0.4, 0.1, 0], uarmR: [-0.9, 0.1, -0.35], farmR: [-0.7, 0, 0] }], [1.35, {}]] }; // head back, the high note, a hand strumming
 export const createSiren = (seed = 1) => limboBeast({
-  id: 'siren', body: { dress: { top: 'chiton', col: 0x2e6660, trim: 0xb08a40, pat: 'key', len: 'thigh', belt: 0x1c3e3a } }, height: 1.82, blood: [0.12, 0.004, 0.006], speed: 1.0, sway: 1.0, impact: 0.45, attack: 'strike', clips: SIREN_CLIPS, expr: 'cool',
+  id: 'siren', height: 1.82, blood: [0.12, 0.004, 0.006], speed: 1.0, sway: 1.0, impact: 0.45, attack: 'strike', clips: SIREN_CLIPS, expr: 'cool',
   app: { skin: 0xd6b49c, hair: 0x2a2036, hairStyle: 'wavy', build: 'slim', bodyShape: 1, age: 0.12, eyeColor: 0x40c8b0, mouth: 2, face: 5, brows: 2, height: 1 },
-  outfit: {}, severed: ['shin_l', 'shin_r'], overrides: { hairVolume: 1.7, makeup: { liner: 1, lash: 1, shadow: [40, 120, 110] }, lipstick: 0x8a2a3a }, hook: sirenHook,
+  outfit: { torso: { tex: 'c_bandeau', color: 0x2e6a64 } }, severed: ['shin_l', 'shin_r'], overrides: { hairVolume: 1.7, makeup: { liner: 1, lash: 1, shadow: [40, 120, 110] }, lipstick: 0x8a2a3a }, hook: sirenHook,
   hover: (t, st) => { const up = 0.42 + Math.sin(t * 4.6) * 0.05; if (!st.dead) return up; const f = Math.min(1, st.deadT / 0.45); return up * (1 - f * f); },
   build(ctx) {
     ctx.vars.wings = wings(ctx, featherSea(), 0.95); ctx.vars.legs = birdLegs(ctx, '#7a8a6a', '#2a2428');
@@ -153,11 +153,10 @@ function donkeyLeg(S) { // a shaggy donkey shin ending in a small hoof (origin =
 export const warmEmpusa = () => { prop('emp-bronze', bronzeLeg, BLEG_PAL, { cell: 0.008, target: 900, atlas: 128 }); prop('emp-donkey', donkeyLeg, BLEG_PAL, { cell: 0.008, target: 900, atlas: 128 }); };
 const EMP_CLIPS = { attack: [[0, {}], [0.3, { spine: [-0.15, 0, 0], thighR: [0.5, 0, 0], shinR: [0.9, 0, 0], uarmL: [-0.4, 0, 0.5], uarmR: [-0.4, 0, -0.5] }], [0.45, { spine: [0.15, 0, 0], thighR: [-1.5, 0, 0], shinR: [0.1, 0, 0], uarmL: [0.3, 0, 0.6], uarmR: [0.3, 0, -0.6], head: [0.1, 0, 0] }], [0.65, { thighR: [-0.6, 0, 0], shinR: [0.3, 0, 0] }], [0.95, {}]] }; // the bronze kick
 export const createEmpusa = (seed = 1) => limboBeast({
-  id: 'empusa', body: { legs: { L: 'donkey', R: 'bronze' }, furCol: 0x6a5a4c, metalCol: 0x9a6a34, hoofCol: 0x2a2220, dress: { top: 'chiton', col: 0x3e1a26, trim: 0x8a5a2a, pat: 'dots', len: 'knee', ragged: 0.7, belt: 0x1e0e12 } }, height: 1.86, blood: [0.12, 0.004, 0.006], speed: 1.05, sway: 1.2, impact: 0.45, attack: 'attack', clips: EMP_CLIPS, expr: 'grin', angry: 'angry',
+  id: 'empusa', height: 1.86, blood: [0.12, 0.004, 0.006], speed: 1.05, sway: 1.2, impact: 0.45, attack: 'attack', clips: EMP_CLIPS, expr: 'grin', angry: 'angry',
   app: { skin: 0xd0c0b8, hair: 0xd8401a, hairStyle: 'long', build: 'wiry', bodyShape: 1, age: 0.45, eyeColor: 0xff3020, mouth: 3, face: 6, brows: 1, height: 1 },
-  outfit: {}, overrides: { hairVolume: 1.9, makeup: { liner: 1, lash: 1, shadow: [90, 20, 30] }, lipstick: 0x5a0a14 }, hook: empHook,
+  outfit: { torso: { tex: 'c_bandeau', color: 0x3a1a24 }, legs: { tex: 'c_skirt', color: 0x2a141a }, legsKind: 'skirt' }, severed: ['shin_l', 'shin_r'], overrides: { hairVolume: 1.9, makeup: { liner: 1, lash: 1, shadow: [90, 20, 30] }, lipstick: 0x5a0a14 }, hook: empHook,
   build(ctx) {
-    if (ctx.L.face) return; // (the continuous body grows her bronze leg and her donkey's leg itself)
     const { sc } = ctx; const B = prop('emp-bronze', bronzeLeg, BLEG_PAL, { cell: 0.008, target: 900, atlas: 128 }); mount(ctx, 'shinR', K.mesh(B.geo, B.mat));
     const D = prop('emp-donkey', donkeyLeg, BLEG_PAL, { cell: 0.008, target: 900, atlas: 128 }); mount(ctx, 'shinL', K.mesh(D.geo, D.mat)); void sc;
   },
@@ -166,6 +165,14 @@ export const createEmpusa = (seed = 1) => limboBeast({
 
 // ================================================================== PENDULUM SENTINEL (automaton)
 const STEEL = hex('#5e646c'), BRASS = hex('#b08a44');
+const autoHook = (paint, P, spec) => {
+  const H = P.H, sk = spec.skin;
+  return wrapAll(paint, (c, o) => {
+    const ref = near(o, sk, 0.14) ? sk : [lumOf(o), lumOf(o), lumOf(o)]; const band = Math.abs((((c.y / H) * 9) % 1) - 0.5) < 0.03; const plate = Math.abs(c.x) < 0.07 * H && c.nz > 0.2 && c.y > P.waistY;
+    const rivet = Math.abs((((c.y / H) * 9) % 1) - 0.5) < 0.075 && Math.abs(((Math.atan2(c.x, c.z) * 2.5) % 1)) < 0.07;
+    recolor(o, plate || c.y > P.shoulderY ? BRASS : STEEL, ref, (band ? -0.25 : 0) + (rivet ? 0.25 : 0), c, 'metal', 0.6);
+  });
+};
 const CLOCK_PAL = { brass: { s: 'metal', c: hex('#b08a44'), me: 0.8, ro: 0.3, patina: 0.3 }, steel: { s: 'metal', c: hex('#6a7078'), me: 0.75, ro: 0.35, patina: false }, blade: { s: 'metal', c: hex('#c8ccd4'), me: 0.9, ro: 0.15, patina: false }, glow: { s: 'dark', c: hex('#8ae0ff'), e: [80, 200, 255] }, default: { s: 'metal', c: hex('#b08a44') } };
 function yoke(S) { // the clock-tower frame on its back: two posts, an arched crossbar with a dial boss (origin = upper back)
   for (const s of [-1, 1]) S.limb([0.16 * s, -0.05, -0.08], [0.14 * s, 0.75, -0.1], 0.03, 0.025, 'p', { k: 0.01, tag: 'steel' });
@@ -186,9 +193,7 @@ function mask(S) { // a smooth steel face-plate with a single glowing slit and b
 export const warmAutomaton = () => { prop('auto-yoke', yoke, CLOCK_PAL, { cell: 0.012, target: 1400, atlas: 128 }); prop('auto-pend', pend, CLOCK_PAL, { cell: 0.01, target: 1400, atlas: 128 }); prop('auto-gear', gear, CLOCK_PAL, { cell: 0.006, target: 700, atlas: 64 }); prop('auto-mask', mask, CLOCK_PAL, { cell: 0.012, target: 1200, atlas: 128 }); };
 export const createAutomaton = (seed = 1) => limboBeast({
   id: 'automaton', height: 2.5, chest: [1.15, 1.04, 1.12], blood: [0.18, 0.16, 0.14], speed: 0.7, sway: 0.25, impact: 0.45, attack: 'attack', wounds: false,
-  app: { skin: 0x7a6a50, hair: 0x222222, hairStyle: 'bald', build: 'broad', age: 0.2, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 },
-  body: { traps: 0.5, metal: { col: STEEL, col2: BRASS, patina: 0.2, zone2: (c, P) => (c.part === 'torso' && c.nz > 0.2 && Math.abs(c.x) < 0.11 && c.y > P.waistY + 0.014 && c.y < P.neckBase - 0.03) || c.y > P.shoulderY - 0.075 || c.part === 'hand' || (c.part === 'calf' && c.y > P.kneeY - 0.045) }, // riveted steel plates, a brass breastplate, pauldrons, gauntlets and kneecaps
-    belt: { kind: 'metal', col: 0x8a6a34, y: 1.09, w: 0.034, buckle: null } },
+  app: { skin: 0x7a6a50, hair: 0x222222, hairStyle: 'bald', build: 'broad', age: 0.2, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: autoHook,
   build(ctx) {
     const { sc } = ctx; const m = ctx.L.mesh.material; m.metalness = 0.7; m.roughness = 0.4;
     const Y = prop('auto-yoke', yoke, CLOCK_PAL, { cell: 0.012, target: 1400, atlas: 128 }); const yg = new THREE.Group(); yg.add(K.mesh(Y.geo, Y.mat)); mount(ctx, 'chest', yg, { at: [0, 0.1 * sc, -0.12 * sc] });
@@ -222,7 +227,7 @@ function shardRock(S) { S.box([0, 0, 0], [0.025, 0.07, 0.018], 0.004, 'p', { k: 
 export const warmGolem = () => { prop('golem-boulder', boulder, ROCK_PAL, { cell: 0.014, target: 1200, atlas: 128 }); prop('golem-head', rockHead, ROCK_PAL, { cell: 0.012, target: 1200, atlas: 128 }); prop('golem-shard', shardRock, ROCK_PAL, { cell: 0.008, target: 300, atlas: 64 }); };
 export const createGolem = (seed = 1) => limboBeast({
   id: 'magnet_golem', height: 2.85, chest: [1.24, 1.06, 1.2], blood: [0.28, 0.12, 0.08], speed: 0.65, sway: 0.4, impact: 0.45, attack: 'attack', wounds: false,
-  app: { skin: 0x4a4a52, hair: 0x222222, hairStyle: 'bald', build: 'heavy', age: 0.9, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: golemHook, body: { traps: 1.3, hand: 1.25, potBelly: 0.02, girth: 1.2, arm: 1.35, leg: 1.25 },
+  app: { skin: 0x4a4a52, hair: 0x222222, hairStyle: 'bald', build: 'heavy', age: 0.9, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: golemHook,
   build(ctx) {
     const { sc } = ctx; const Bd = prop('golem-boulder', boulder, ROCK_PAL, { cell: 0.014, target: 1200, atlas: 128 });
     for (const [b, at, s] of [['uarmL', [0.05, 0.02, 0], 1.25], ['uarmR', [-0.05, 0.02, 0], 1.25], ['handL', [0, -0.08, 0.02], 1.0], ['handR', [0, -0.08, 0.02], 1.0], ['chest', [0, 0.12, -0.14], 1.1]]) { const m = K.mesh(Bd.geo, Bd.mat); m.scale.setScalar(s); m.rotation.set(at[0] * 9, at[1] * 9, 0); mount(ctx, b, m, { at: at.map((x) => x * sc) }); }

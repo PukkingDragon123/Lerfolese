@@ -53,7 +53,7 @@ const sparHook = (paint, P, spec) => {
 const lumOf = (o) => o[0] * 0.3 + o[1] * 0.59 + o[2] * 0.11;
 export const warmSpartoi = () => { prop('spartoi-helm', helmet, HELM_PAL, { cell: 0.007, target: 3200, atlas: 256 }); prop('spartoi-spear', spear, SPEAR_PAL, { cell: 0.008, target: 1200, atlas: 256, maxChart: 0.01 }); };
 export const createSpartoi = (seed = 1) => limboBeast({
-  id: 'spartoi', body: { belt: { col: 0x4a3020, y: 1.07, w: 0.03, buckle: 0x9a7a40 } }, height: 1.85, blood: [0.03, 0.025, 0.02], speed: 1.05, sway: 0.5, impact: 0.45,
+  id: 'spartoi', height: 1.85, blood: [0.03, 0.025, 0.02], speed: 1.05, sway: 0.5, impact: 0.45,
   app: { skin: 0xcfc2a2, hair: 0x222222, hairStyle: 'bald', build: 'wiry', age: 0.9, eyeColor: 0x0a0a0a, height: 1 },
   outfit: { torso: { tex: 'c_tee', color: 0x969696 }, legs: { tex: 'c_skirt', color: 0x6e4628 }, legsKind: 'skirt' }, overrides: { eyeH: 1.3 }, hook: sparHook,
   build(ctx) {

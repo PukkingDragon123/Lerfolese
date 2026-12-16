@@ -1,8 +1,7 @@
-// Bookworms: the star library's book-boring larvae (annelid bodies, larval heads; no eyes, no faces). Each is a SkinnedMesh on a
+// Bookworms: real earthworms that live in the star library (no eyes, no faces). Each one is a SkinnedMesh on a
 // segmented spine (a middle root bone, five bones towards the head, five towards the tail) built as SHARP LOW-POLY
-// annuli: octagonal rings with a groove between every segment, a smooth swollen clitellum band and a blunt tail; the fore
-// end is a larva's: a hard chitin head capsule (sutures, clypeus) with crossed mandibles and palps, and three pairs of
-// short jointed thoracic legs on the first segments behind it. The moist pinkish-brown skin is a pixel texture (segment grooves, dorsal vessel, paler belly,
+// annuli: octagonal rings with a groove between every segment, a smooth swollen clitellum band, a tapered pointed head
+// end and a blunt tail. The moist pinkish-brown skin is a pixel texture (segment grooves, dorsal vessel, paler belly,
 // setae specks, wet streaks) on a realistic wet material (clearcoat glints, a little translucent warmth).
 // Their scholar life is subtle: a tiny worn robe or a scarf wrapped round the segments, sometimes a monocle hanging on
 // a thread. They inch along by peristalsis (waves of contraction and extension running down the body), rear and sway
@@ -36,7 +35,7 @@ const skinTex = () => (SKIN ||= pix(NA * TPX, 16, (g, W, H, r) => {
 let MAT = null;
 const skinMat = () => (MAT ||= new THREE.MeshPhysicalMaterial({ map: skinTex(), roughness: 0.5, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.22, sheen: 0.4, sheenColor: C('#ffb8a8'), sheenRoughness: 0.5, emissive: C('#2a0c08'), flatShading: true }));
 const R0 = (u) => { let r = 0.02 + 0.013 * Math.exp(-(((u - 0.7) / 0.36) ** 2)); if (u > CLIT[0] && u < CLIT[1]) r *= 1.14 + 0.03 * Math.sin(((u - CLIT[0]) / (CLIT[1] - CLIT[0])) * Math.PI);
-  if (u > 0.9) r *= 1 - 0.3 * ((u - 0.9) / 0.1); /* a blunt neck under the head capsule */ if (u < 0.05) r *= 0.6 + 0.4 * Math.sqrt(u / 0.05); return r; };
+  if (u > 0.86) r *= 1 - 0.72 * Math.pow((u - 0.86) / 0.14, 1.25); if (u < 0.05) r *= 0.6 + 0.4 * Math.sqrt(u / 0.05); return r; };
 // the annulated body (or a sleeve round part of it): a ring at every groove and crest, octagonal, flat facets, skinned along z
 function annuli(u0, u1, radius, bonesIdx, { cap = false } = {}) {
   const P = [], U = [], SI = [], SW = [], I = []; const rings = []; const n0 = Math.round(u0 * NA * 2), n1 = Math.round(u1 * NA * 2);
@@ -64,29 +63,6 @@ function wormBook(col, w = 0.11, open = true) {
   const pivot = new THREE.Group(); pivot.position.y = 0.016; g.add(pivot); const page = new THREE.Mesh(new THREE.PlaneGeometry(w / 2 - 0.008, w * 0.64), PAGE); page.rotation.x = -Math.PI / 2; page.position.x = w / 4 - 0.002; pivot.add(page); g.userData.page = pivot; g.userData.w = w; return g;
 }
 
-// ---------------------------------------------------------------- the larval head capsule, mandibles, palps and legs (hard chitin)
-let CHITIN = null;
-const chitinMat = () => (CHITIN ||= stdM({ roughness: 0.42, metalness: 0.05, map: pix(16, 8, (g, W, H, r) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const top = x >= 2 && x <= 6; let c = y >= 6 ? '#3e200c' : top ? '#8a5024' : '#683818'; if (x === 4 && y < 6) c = '#c8905a'; if ((x === 3 || x === 5) && y === 2) c = '#c8905a'; if (r() < 0.05) c = '#a0602e'; put(g, x, y, c); } }, 5) }));
-/** a faceted tube through pts (Vector3) with radius rs[i]; the ring's up axis squashed by flat; closed with a point at the end */
-function tube(pts, rs, sides = 4, flat = 1, tip = null) {
-  const pos = [], uv = []; const ring = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const T = b.clone().sub(a).normalize(); const X = V(0, 1, 0).cross(T); if (X.lengthSq() < 1e-6) X.set(1, 0, 0); X.normalize(); const Y = T.clone().cross(X).normalize();
-    return Array.from({ length: sides }, (_, k) => { const t = (k / sides) * Math.PI * 2; return p.clone().addScaledVector(X, Math.cos(t) * rs[i]).addScaledVector(Y, Math.sin(t) * rs[i] * flat); }); });
-  const tri = (a, b, c, v) => { for (const q of [a, b, c]) { pos.push(q.x, q.y, q.z); uv.push(0, 0); } const n = uv.length; uv[n - 6] = v[0]; uv[n - 5] = v[1]; uv[n - 4] = v[0]; uv[n - 3] = v[1]; uv[n - 2] = v[0]; uv[n - 1] = v[1]; };
-  for (let i = 0; i + 1 < ring.length; i++) for (let k = 0; k < sides; k++) { const a = ring[i][k], b = ring[i][(k + 1) % sides], c = ring[i + 1][k], d = ring[i + 1][(k + 1) % sides]; const v = [(k + 0.5) / sides / 2 + 0.25 * 0, (i + 0.5) / ring.length]; v[0] = ((k + 0.5) / sides + 0.75) % 1; tri(a, b, c, v); tri(b, d, c, v); }
-  if (tip) { const L = ring[ring.length - 1]; for (let k = 0; k < sides; k++) tri(L[k], L[(k + 1) % sides], tip, [((k + 0.5) / sides + 0.75) % 1, 0.95]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
-}
-function larvaParts(H, sz) { // the head capsule on h5, the legs on h5 and h4 (bone-local: each bone sits at its segment's start, +z ahead)
-  const m = chitinMat(); const add = (bone, g) => { const o = new THREE.Mesh(g, m); o.castShadow = true; bone.add(o); };
-  const r = 0.024 * sz, yc = r * 0.62;
-  add(H[5], tube([V(0, yc, -0.002), V(0, yc + 0.001, 0.012), V(0, yc + 0.001, 0.026), V(0, yc - 0.001, 0.036), V(0, yc - 0.003, 0.043)], [0.82, 0.92, 0.86, 0.66, 0.36].map((k) => k * r), 8, 0.72, V(0, yc - 0.004, 0.048))); // the head capsule: a long, flattened, sutured shield
-  for (const s of [1, -1]) {
-    add(H[5], tube([V(0.011 * s, yc - 0.008, 0.038), V(0.013 * s, yc - 0.009, 0.046), V(0.007 * s, yc - 0.01, 0.053)], [0.0042, 0.0034, 0.0022], 4, 0.7, V(0.001 * s, yc - 0.0105, 0.055))); // a mandible, crossing its fellow
-    add(H[5], tube([V(0.015 * s, yc - 0.011, 0.034), V(0.019 * s, yc - 0.015, 0.041)], [0.0018, 0.0014], 4, 1, V(0.02 * s, yc - 0.018, 0.045))); // a palp
-    for (const [bi, z] of [[5, -0.006], [4, 0.014], [4, -0.008]]) add(H[bi], tube([V(0.75 * r * s, 0.3 * r, z), V(1.45 * r * s, 0.62 * r, z + 0.004), V(1.72 * r * s, 0.08 * r, z + 0.01)], [0.0036, 0.0028, 0.002], 4, 1, V(1.78 * r * s, 0.0, z + 0.015))); // coxa-femur, tibia, tarsal claw
-  }
-}
-
 export function createBookworm({ seed = 1, robe = null, scarf = null, monocle = false, book = '#6a2a24', side = 1 } = {}) {
   const r = mulberry32(seed * 31 + 7); const root = new THREE.Group(); root.name = 'bookworm'; const body = new THREE.Group(); root.add(body);
   // skeleton: mid -> h1..h5 (towards +z, the head) and mid -> t1..t5 (towards -z, the tail)
@@ -95,7 +71,6 @@ export function createBookworm({ seed = 1, robe = null, scarf = null, monocle = 
   const skel = new THREE.Skeleton(bones); const sz = 0.92 + r() * 0.16;
   const bodyR = (u, groove) => R0(u) * sz * (groove && !(u > CLIT[0] && u < CLIT[1]) ? 0.93 : 1);
   const mesh = new THREE.SkinnedMesh(annuli(0, 1, bodyR, idx, { cap: true }), skinMat()); mesh.add(mid); mesh.bind(skel); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; body.add(mesh);
-  larvaParts(H, sz);
   // the worn robe wraps the segments just behind the clitellum; its hem is frayed (alternate facets hang lower)
   if (robe) { const g = annuli(0.44, 0.65, (u) => R0(u) * sz + 0.007 + (u < 0.47 ? 0.004 : 0), idx); const pp = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < pp.count; i++) if (uv.getX(i) < 0.446 && (Math.round(uv.getY(i) * SIDES) % 2)) pp.setZ(i, pp.getZ(i) - 0.008); g.computeVertexNormals();
     const rm = new THREE.SkinnedMesh(g, stdM({ map: robeTex(robe, seed), roughness: 0.95, side: THREE.DoubleSide })); rm.bind(skel); rm.castShadow = true; rm.frustumCulled = false; body.add(rm); }

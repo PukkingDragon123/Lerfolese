@@ -48,7 +48,7 @@ for s, L in ((1, 'L'), (-1, 'R')):
     for k in range(3):
         p = md[3 + 2 * k]
         hard.append(K.loft('mtooth', [p, p + V(-0.03 * s, -0.005, 0)], lambda t: (0.01 * (1 - t) + 0.002, 0.008 * (1 - t) + 0.002), sides=4, n=2, part=PART['fang'], bone='mand' + L))
-    ant = K.catmull([V(0.09 * s, -0.98, 0.62), V(0.2 * s, -1.12, 0.85), V(0.34 * s, -1.08, 1.12), V(0.5 * s, -0.92, 1.3)], 12)
+    ant = K.catmull([V(0.09 * s, -0.98, 0.62), V(0.17 * s, -1.12, 0.74), V(0.26 * s, -1.2, 0.86), V(0.34 * s, -1.22, 0.95)], 12)
     for k in range(len(ant) - 1):  # serrate segments
         hard.append(K.loft('antseg', [ant[k], ant[k + 1]], lambda t: (0.018 * (1 - 0.4 * t) * (1 - k / 14), 0.012 * (1 - 0.4 * t) * (1 - k / 14) + 0.012 * t), sides=5, n=2, part=PART['leg'], bone='ant' + L))
 # the pronotum's gilt kranok inlay, a jewel at its heart, a gilt rim along its rear edge
@@ -60,10 +60,10 @@ LEGS = [(-0.62, -0.9, (0.0, -0.32)), (-0.32, -0.18, (0.0, 0.0)), (-0.05, 0.55, (
 JL = {}
 for s, L in ((1, 'L'), (-1, 'R')):
     for i, (y0, y1, _) in enumerate(LEGS):
-        cx = V(0.2 * s, y0, 0.46); kn = V(0.6 * s, (y0 + y1) * 0.5, 0.8); ft = V(0.8 * s, y1, 0.04)
+        cx = V(0.22 * s, y0, 0.42); kn = V(0.5 * s, (y0 + y1) * 0.5, 0.52); ft = V(0.66 * s, y1 * 0.85, 0.04)
         JL[(i, L)] = (cx, kn, ft)
-        hard.append(K.loft('femur', [cx, cx.lerp(kn, 0.5) + V(0, 0, 0.03), kn], lambda t: (0.055 - 0.015 * t, 0.04 - 0.01 * t), sides=8, n=6, part=PART['leg'], bone=f'leg{i + 1}a{L}'))
-        hard.append(K.loft('tibia', [kn, kn.lerp(ft, 0.5) + V(0.04 * s, 0, 0), ft + V(0, 0, 0.05)], lambda t: (0.035 - 0.012 * t, 0.03 - 0.01 * t), sides=7, n=6, part=PART['leg'], bone=f'leg{i + 1}b{L}'))
+        hard.append(K.loft('femur', [cx, cx.lerp(kn, 0.5) + V(0, 0, 0.03), kn], lambda t: (0.07 - 0.015 * t, 0.05 - 0.01 * t), sides=8, n=6, part=PART['leg'], bone=f'leg{i + 1}a{L}'))
+        hard.append(K.loft('tibia', [kn, kn.lerp(ft, 0.5) + V(0.04 * s, 0, 0), ft + V(0, 0, 0.05)], lambda t: (0.046 - 0.014 * t, 0.036 - 0.01 * t), sides=7, n=6, part=PART['leg'], bone=f'leg{i + 1}b{L}'))
         for k in range(3):  # tibial spurs
             p = kn.lerp(ft, 0.3 + 0.22 * k)
             hard.append(K.loft('spur', [p, p + V(-0.04 * s, 0, -0.02)], lambda t: (0.009 * (1 - t) + 0.002, 0.009 * (1 - t) + 0.002), sides=4, n=2, part=PART['fang'], bone=f'leg{i + 1}b{L}'))
@@ -77,7 +77,7 @@ for s, L in ((1, 'L'), (-1, 'R')):
 rows = [('root', None, (0, 0, 0), (0, 0, 0.2)), ('pelvis', 'root', (0, 0.45, 0.5), (0, -0.3, 0.56)), ('spine', 'pelvis', (0, -0.3, 0.6), (0, -0.74, 0.63)),
         ('head', 'spine', (0, -0.74, 0.6), (0, -1.08, 0.52))]
 for s, L in ((1, 'L'), (-1, 'R')):
-    rows += [('mand' + L, 'head', (0.09 * s, -1.02, 0.46), (0.06 * s, -1.3, 0.44)), ('ant' + L, 'head', (0.09 * s, -0.98, 0.62), (0.5 * s, -0.92, 1.3)),
+    rows += [('mand' + L, 'head', (0.09 * s, -1.02, 0.46), (0.06 * s, -1.3, 0.44)), ('ant' + L, 'head', (0.09 * s, -0.98, 0.62), (0.34 * s, -1.22, 0.95)),
              ('ely' + L, 'pelvis', (0.16 * s, -0.33, 0.7), (0.06 * s, 1.2, 0.5))]
     for i in range(3):
         cx, kn, ft = JL[(i, L)]

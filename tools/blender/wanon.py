@@ -103,7 +103,7 @@ def paint_wanon(pt):
         ST.fur(pt, face & (r > 0.016) & (r < 0.034), PALE, size=0.008)
     ST.fur(pt, face & (z < Hn[2] - 0.02) & (P[:, 1] < Hn[1] - 0.11), PALE, size=0.01)  # the pale muzzle
     ST.skin(pt, face & (z < Hn[2] + 0.08), FACE, age=0.4, pores=False)
-    ST.fur(pt, b & ((pt.N[:, 2] < -0.3) | (z < 0.45)), PALE, size=0.02)  # pale belly and lower legs
+    ST.fur(pt, b & (np.abs(P[:, 0]) < 0.07) & (z > 1.1) & (z < 1.36) & (P[:, 1] < -0.05) & (pt.N[:, 1] < -0.5), PA.ramp('#2a2a30', '#44444c', '#5e5e66', '#7a7a82', '#96969c'), size=0.018)  # a soft grey chest blaze
     ST.fur(pt, b, FUR, size=0.022)
 
 HM.finish(arm, mesh, NAME, paint_wanon, A, ao=0.2, h=1.8, close=[(tuple(H + V(0, -0.06, 0.03)), 0.6, -25), ((0, 0, 1.0), 2.0, 35)])

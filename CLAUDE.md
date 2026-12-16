@@ -110,6 +110,6 @@
 - MODEL STYLE (user, 2026-12-15, NEWEST): the old models are bad, ANIMALS especially. Target = STYLISED + BEAUTIFUL but REALISTIC anatomy and proportions (a real wolf skull, legs, stance). NEVER round/circle forms, malformed "inbred" anatomy, or the "AI sculpted" look.
 
 ## Detail pass (user, 2026-12-16, NEWEST)
-- MODELS still look lazy. Quality bar = the best stylised models on Sketchfab. Make EVERY model (Greek and Thai) super detailed and richly textured and a little higher poly, but do NOT change the faces or the shapes (keep each current design and silhouette).
+- MODELS (user, final): use the ORIGINAL models (the pre-remake set, restored from commit 90f2a49; the continuous-body/edge-loop remake is dropped). Improve them only a little: more fine detail and texture, cool detailed animations, a more realistic look. Do NOT change the faces or the shapes. Quality bar = the best stylised models on Sketchfab.
 - ACT II gets 8 MORE Thai monsters.
 - UI needs more polish. LOADING SCREEN must be better.

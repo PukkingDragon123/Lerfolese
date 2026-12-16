@@ -17,25 +17,20 @@ import { THREE, K, hex, limboBeast, mount, recolor, near, lum } from './humanoid
 import { prop, quadRows, sculptQuad, asset, createGeneric, add, fallSide } from './kit.js';
 
 const OBS = hex('#1c1822'), OBS2 = hex('#2e2838'), OBS3 = hex('#3e3648'), GOLD = hex('#c8963a'), GOLD2 = hex('#e8c060'), IVORY = hex('#e6dcc6'), IVORY2 = hex('#c8bca4');
-/** the continuous body's flesh as polished stone: keeps its painted anatomy (each texel's light against the skin
- *  colour) and lays the stone over it: obsidian clouded with gold-leaf veins, ivory, the king split down the middle, or
- *  the rook's coursed basalt. The clothes, armour and trim are the body's own layers (c.lay), left as painted. */
-const FL = hex('#4a4256'), FL2 = hex('#5a5068'); // polished obsidian flesh, lit enough that a face reads at battle distance
-const fleshHook = ({ skin = 'obsidian' } = {}) => (paint, P, spec) => {
-  const H = P.H, sk = spec.skin, sL = Math.max(1, lum(sk));
-  const put = (o, col, k) => { o[0] = Math.min(255, col[0] * k); o[1] = Math.min(255, col[1] * k); o[2] = Math.min(255, col[2] * k); };
-  const marble = (c, o, r, base, cloud, vein, f = 16) => { const n = K.vnoise(c.x * f / H + 3, c.y * f / H, c.z * f / H), w = Math.abs(Math.sin((c.x * 7 + c.y * 11 + c.z * 5) / H + n * 7));
-    if (w < 0.035) return put(o, vein, Math.max(0.85, Math.min(1.2, r)) * (w < 0.012 ? 1.12 : 1)); put(o, n > 0.6 ? cloud : base, r * (1 + (n - 0.5) * 0.1)); };
-  return wrapAll(paint, (c, o, key) => {
-    if (c.lay || key === 'shoe') return; const r = lum(o) / sL;
-    if (skin === 'split') { const ax = Math.abs(c.x); if (ax < 0.0045 * H) return put(o, GOLD2, Math.max(0.9, r)); return c.x > 0 ? marble(c, o, r, IVORY, IVORY2, IVORY2, 20) : marble(c, o, r, FL, FL2, GOLD); }
-    if (skin === 'basalt') { // coursed ashlar: blocks offset per course, dark mortar, the odd gold-inlaid block
-      const cy = c.y / (0.042 * H), row = Math.floor(cy), cx = (Math.atan2(c.x, c.z) / Math.PI) * 6 + (row % 2) * 0.5, fy = cy - row, fx = cx - Math.floor(cx); const id = K.vnoise(Math.floor(cx) * 3.1, row * 1.7, 0.5);
-      if (fy < 0.08 || fx < 0.04) return put(o, [26, 22, 30], r); return put(o, id > 0.82 ? GOLD : id > 0.55 ? hex('#6a6272') : id > 0.3 ? hex('#57505e') : hex('#463f4c'), r * (fy > 0.84 ? 1.12 : fx > 0.92 ? 0.88 : 1) * (1 + (id - 0.5) * 0.12));
-    }
-    marble(c, o, r, FL, FL2, GOLD);
-  });
-};
+const TEE = [150, 150, 150], SKIRT = [110, 70, 40];
+const lumOf = (o) => Math.max(1, lum(o));
+const T3 = [0, 0, 0];
+/** recolour a flesh texel to `col`, keeping only a soft share of the engine's (bright) skin shading */
+// (the engine's page is sampled as linear data, so a painted colour shows lifted: pre-darken by the display gamma to show it true)
+const lin = (v) => 255 * Math.pow(Math.max(0, Math.min(255, v)) / 255, 2.0);
+function rc(o, col, ref, add = 0) { const r = lum(o) / Math.max(1, lum(ref)); const L = Math.max(0.22, Math.min(0.68, 0.47 + (r - 1) * 0.2 + add)); const c = K.tone(col, K.band(L), T3); o[0] = lin(c[0]); o[1] = lin(c[1]); o[2] = lin(c[2]); }
+// polished obsidian marble: deep violet-black, cloudy, thin marble veins filled with gold leaf
+function obsidian(c, o, ref, H, { vein = GOLD, base = OBS, cloud = OBS2, add: a = 0 } = {}) {
+  const n = K.vnoise(c.x * 16 / H + 3, c.y * 16 / H, c.z * 16 / H); const w = Math.abs(Math.sin((c.x * 7 + c.y * 11 + c.z * 5) / H + n * 7));
+  if (w < 0.04) return rc(o, vein, ref, 0.12 + a);
+  rc(o, n > 0.6 ? cloud : base, ref, (n - 0.5) * 0.12 + a + (c.ny > 0.55 ? 0.1 : 0)); // a polished top-light sheen
+}
+function ivoryTex(c, o, ref, H, a = 0) { const n = K.vnoise(c.x * 20 / H, c.y * 20 / H + 5, c.z * 20 / H); const w = Math.abs(Math.sin((c.x * 6 - c.y * 9 + c.z * 4) / H + n * 6)); rc(o, w < 0.03 ? IVORY2 : IVORY, ref, (n - 0.5) * 0.1 + a); }
 const wrapAll = (paint, fn) => { const w = (f, key) => (f ? (c, o) => { f(c, o); fn(c, o, key); } : f); return { ...paint, acc: w(paint.acc || paint.body, 'acc'), body: w(paint.body, 'body'), skin: w(paint.skin, 'skin'), hand: w(paint.hand, 'hand'), head: w(paint.head, 'head'), shoe: w(paint.shoe || paint.body, 'shoe') }; }; // fn(c, o, painterKey)
 /** a Greek key (meander) band test in (s, t) cell space: true on the key's strokes */
 function meander(s, t) { const x = ((s % 1) + 1) % 1, y = ((t % 1) + 1) % 1; const X = Math.floor(x * 5), Y = Math.floor(y * 5); return Y === 0 || Y === 4 && X < 4 || X === 0 && Y > 0 || X === 4 && Y < 4 && Y > 0 || Y === 2 && X > 0 && X < 3; }
@@ -72,6 +67,34 @@ const PAL = {
 };
 const P_OPT = (n = 2400, atlas = 256, cell = 0.008) => ({ cell, target: n, atlas });
 
+/** the black pieces' paint: obsidian flesh, an ebony lacquered cuirass with a gold meander, black pteruges, gold greaves */
+const pieceHook = ({ robe = false, skin = 'obsidian', greaves = true, trim = GOLD, cuirass = false } = {}) => (paint, P, spec) => {
+  const H = P.H, sk = spec.skin;
+  return wrapAll(paint, (c, o, key) => {
+    if (near(o, SKIRT, 0.16) && lumOf(o) > 20) {
+      if (robe) { const hem = c.y < P.kneeY - 0.16 * H; const key = hem && meander(Math.atan2(c.x, c.z) * 4, (c.y / H) * 22); return rc(o, key ? trim : hem ? OBS : OBS2, SKIRT, Math.cos(Math.atan2(c.x, c.z) * 13 + c.y * 9) * 0.08); }
+      const a = Math.atan2(c.x, c.z); const f = ((a / Math.PI) * 10 % 1 + 1) % 1; const tip = c.y < P.kneeY + 0.07 * H; return rc(o, f < 0.1 || f > 0.9 ? [16, 12, 18] : tip ? trim : OBS2, SKIRT, 0);
+    }
+    if (near(o, TEE, 0.1) && lumOf(o) > 40) {
+      const band = Math.abs(c.y - P.waistY) < 0.016 * H || Math.abs(c.y - P.neckBase + 0.01 * H) < 0.01 * H; const orph = robe && Math.abs(c.x) < 0.011 * H && c.nz > 0.3;
+      const ab = !robe && c.nz > 0.3 && Math.abs(c.x) < 0.07 * H && c.y < P.bustY && Math.abs((((c.y / H) * 28) % 1) - 0.5) < 0.08;
+      return rc(o, band || orph ? trim : robe ? OBS2 : OBS, TEE, (ab ? -0.2 : 0) + (robe ? Math.cos(Math.atan2(c.x, c.z) * 11 + c.y * 7) * 0.07 : 0.08));
+    }
+    const bright = o[0] + o[1] + o[2] > 660 || Math.max(o[0], o[1], o[2]) - Math.min(o[0], o[1], o[2]) > 90; // eye whites, irises, lips stay as painted
+    if (!(key === 'skin' || key === 'hand' || key === 'body' ? true : key === 'head' ? near(o, sk, 0.35) && !bright : near(o, sk, 0.3))) return; // the flesh, found by its painter (the engine shades skin warm, past a tight colour match)
+    if (greaves && c.part === 'calf' && c.nz > -0.2) return rc(o, GOLD, sk, 0.05);
+    if (cuirass && c.y > P.pelvisY - 0.01 * H && c.y < P.neckBase - 0.012 * H && c.part !== 'uarm' && c.part !== 'farm' && c.part !== 'hand' && Math.abs(c.x) < 0.14 * H) { // an ebony muscle cuirass with a gold meander at the waist and a gold gorget
+      const band = Math.abs(c.y - P.waistY) < 0.02 * H && meander(Math.atan2(c.x, c.z) * 3, (c.y - P.waistY) / (0.04 * H) + 0.5); const gorget = c.y > P.neckBase - 0.03 * H; const ab = c.nz > 0.3 && Math.abs(c.x) < 0.07 * H && c.y < P.bustY && Math.abs((((c.y / H) * 28) % 1) - 0.5) < 0.08;
+      return rc(o, band || gorget ? GOLD : OBS, sk, (ab ? -0.2 : 0.1) + (c.ny > 0.4 ? 0.12 : 0) + (Math.abs(c.y - P.waistY) < 0.022 * H && !band ? -0.15 : 0));
+    }
+    if (skin === 'split') return c.x >= 0 ? (Math.abs(c.x) < 0.006 * H ? rc(o, GOLD2, sk, 0.2) : ivoryTex(c, o, sk, H)) : (Math.abs(c.x) < 0.006 * H ? rc(o, GOLD2, sk, 0.2) : obsidian(c, o, sk, H));
+    if (skin === 'basalt') { // coursed ashlar: blocks offset per course, dark mortar, the odd gold-inlaid block
+      const cy = c.y / (0.042 * H); const row = Math.floor(cy); const cx = (Math.atan2(c.x, c.z) / Math.PI) * 6 + (row % 2) * 0.5; const fy = cy - row, fx = cx - Math.floor(cx);
+      const mortar = fy < 0.09 || fx < 0.05; const id = K.vnoise(Math.floor(cx) * 3.1, row * 1.7, 0.5); return rc(o, mortar ? [16, 14, 20] : id > 0.8 ? GOLD : id > 0.55 ? hex('#6a6272') : id > 0.3 ? hex('#57505e') : hex('#463f4c'), sk, mortar ? -0.3 : (id - 0.5) * 0.25 + (fy > 0.82 ? 0.14 : 0) - (fx > 0.9 ? 0.1 : 0));
+    }
+    obsidian(c, o, sk, H);
+  });
+};
 const polish = (ctx, ro = 0.42) => { const m = ctx.L.mesh.material; m.roughness = Math.max(0.55, ro + 0.15); m.metalness = 0; m.envMapIntensity = 0.22; }; // a low sheen: the obsidian stays black under a bright sky
 
 
@@ -120,10 +143,8 @@ const PAWN_CLIPS = { attack: [[0, {}], [0.25, { chest: [-0.05, 0.35, 0], uarmR: 
 export const warmPawn = () => { prop('chess-pawn-helm', pawnHelm, PAL, P_OPT(3200)); prop('chess-dory', dory, PAL, P_OPT(1200, 256)); prop('chess-pawn-crown', pawnCrown, PAL, P_OPT(1200, 128, 0.006)); };
 export const createChessPawn = (seed = 1) => limboBeast({
     id: 'black_pawn', height: 1.9, blood: [0.55, 0.38, 0.08], speed: 1.0, sway: 0.45, impact: 0.45, attack: 'attack', clips: PAWN_CLIPS, expr: 'cool', angry: 'angry',
-    app: { skin: 0x4a4256, hair: 0x111111, hairStyle: 'bald', build: 'broad', age: 0.3, eyeColor: 0xffc860, height: 1 },
-    outfit: {}, overrides: { eyeH: 1.2 }, hook: fleshHook(), hover: onBase,
-    body: { traps: 0.5, greaves: { col: 0xc8963a, patina: 0 }, // an ebony muscle cuirass on a gold girdle, black leather pteruges tipped in gold, gold greaves
-      dress: { top: 'tunic', kind: 'metal', anat: true, col: 0x2c2834, patina: 0, len: 'thigh', skirtKind: 'leather', skirtCol: 0x231e2a, trim: 0xc8963a, tabs: true, flare: 0.05, belt: 0xc8963a, beltKind: 'metal' } },
+    app: { skin: 0x9a90a4, hair: 0x111111, hairStyle: 'bald', build: 'broad', age: 0.3, eyeColor: 0xffc860, height: 1 },
+    outfit: { legs: { tex: 'c_skirt', color: 0x6e4628 }, legsKind: 'skirt' }, overrides: { eyeH: 1.2 }, hook: pieceHook({ cuirass: true }), hover: onBase,
     build(ctx) {
       const { sc } = ctx; polish(ctx);
       const hm = prop('chess-pawn-helm', pawnHelm, PAL, P_OPT(3200)); const hg = new THREE.Group(); const hmesh = K.mesh(hm.geo, hm.mat); hmesh.position.set(0, -1.593, -0.0216); hg.add(hmesh); hg.scale.setScalar(1.05); mount(ctx, 'head', hg, { at: [0, 0, 0.01 * sc] });
@@ -174,8 +195,7 @@ const KHCLIPS = {
 const KRCLIPS = { attack: [[0, {}], [0.25, { chest: [0, 0.35, 0], uarmR: [-0.4, 0, -0.5], farmR: [-1.4, 0, 0] }], [0.48, { chest: [0.12, -0.3, 0], uarmR: [-1.4, 0, -0.1], farmR: [-0.2, 0, 0] }], [0.9, {}]] }; // the lance couched, then driven home
 const RIDER = {
   id: 'chess-knight-rider', height: 1.8, attack: 'idle', clips: KRCLIPS, impact: 0.48, sway: 0.5, blood: [0.55, 0.38, 0.08], fall: false,
-  app: { skin: 0x4a4256, hair: 0x111111, hairStyle: 'bald', build: 'broad', age: 0.4, eyeColor: 0xffc860, height: 1 }, outfit: {}, severed: ['thigh_l', 'thigh_r'], hook: fleshHook(),
-  body: { traps: 0.5, dress: { top: 'tunic', kind: 'metal', anat: true, col: 0x2c2834, patina: 0, len: 'none', belt: 0xc8963a, beltKind: 'metal' } },
+  app: { skin: 0x9a90a4, hair: 0x111111, hairStyle: 'bald', build: 'broad', age: 0.4, eyeColor: 0xffc860, height: 1 }, outfit: { torso: { tex: 'c_tee', color: 0x969696 } }, severed: ['thigh_l', 'thigh_r'], hook: pieceHook({ greaves: false }),
   build(ctx) {
     const { sc } = ctx; polish(ctx);
     const hm = prop('chess-horse-helm', horseHelm, PAL, P_OPT(3600)); const hg = new THREE.Group(); const hmesh = K.mesh(hm.geo, hm.mat); hmesh.position.set(0, -1.593, -0.0216); hg.add(hmesh); hg.scale.setScalar(1.08); mount(ctx, 'head', hg, { at: [0, 0, 0.01 * sc] });
@@ -229,14 +249,13 @@ const BISHOP_CLIPS = {
 export const warmBishop = () => { prop('chess-mitre', mitre, PAL, P_OPT(2600, 256, 0.007)); prop('chess-sunstaff', sunStaff, PAL, P_OPT(1800, 256)); };
 export const createChessBishop = (seed = 1) => limboBeast({
   id: 'oracle_bishop', height: 2.05, blood: [0.55, 0.38, 0.08], speed: 0.8, sway: 0.6, impact: 0.45, attack: 'attack', clips: BISHOP_CLIPS, expr: 'cool', angry: 'angry',
-  app: { skin: 0x4a4256, hair: 0xe6dcc6, hairStyle: 'long', facialHair: 'beard', build: 'slim', age: 0.85, eyeColor: 0xffe8a0, height: 1 },
-  outfit: {}, overrides: { hairVolume: 1.2 }, hook: fleshHook(), hover: onBase,
-  body: { dress: { top: 'robe', sleeves: 'long', col: 0x2a2434, over: 0.74, overCol: 0xd2c6aa, trim: 0xc8963a, pat: 'key', trimW: 3, orphrey: 0xc8963a, len: 'ankle', flare: 0.16, folds: 0.02, belt: 0xc8963a } }, // a black robe under an ivory chasuble, gold meander hems, a gold orphrey, a gold cincture
+  app: { skin: 0x9a90a4, hair: 0xe6dcc6, hairStyle: 'long', facialHair: 'beard', build: 'slim', age: 0.85, eyeColor: 0xffe8a0, height: 1 },
+  outfit: { torso: { tex: 'c_tee', color: 0x969696, sleeve: 'long' }, legs: { tex: 'c_skirt', color: 0x6e4628 }, legsKind: 'skirt' }, overrides: { hairVolume: 1.2 }, hook: pieceHook({ robe: true, greaves: false }), hover: onBase,
   build(ctx) {
     const { sc } = ctx; polish(ctx, 0.5);
     const mt = prop('chess-mitre', mitre, PAL, P_OPT(2600, 256, 0.007)); const g = new THREE.Group(); const mm = K.mesh(mt.geo, mt.mat); mm.position.set(0, -1.593, -0.0216); g.add(mm); g.scale.setScalar(1.06); mount(ctx, 'head', g, { at: [0, 0.0, 0.0] });
     const st = prop('chess-sunstaff', sunStaff, PAL, P_OPT(1800, 256)); const sm = K.mesh(st.geo, st.mat); sm.rotation.x = Math.PI / 2; mount(ctx, 'handR', sm, { at: [0, -0.06 * sc, 0.02 * sc] }); ctx.vars.staffMat = sm.material;
-    if (!ctx.L.face) robe(ctx, robeMat('bishop', OBS2, GOLD), 2.0);
+    robe(ctx, robeMat('bishop', OBS2, GOLD), 2.0);
     ctx.root.add(pieceBase(0.55));
   },
   pose(addp, t, st, ctx) { addp('spine', 0.06); addp('head', -0.04, Math.sin(t * 0.4) * 0.12); if (ctx.anim.mode === 'idle') { addp('uarmR', -0.35, 0, -0.18); addp('farmR', -0.9); addp('uarmL', -0.25, 0, 0.12); addp('farmL', -1.2); addp('handL', 0.3); } },
@@ -259,10 +278,10 @@ const ROOK_CLIPS = {
 export const warmRook = () => { prop('chess-gate', gate, ROOK_PAL, P_OPT(2200, 256, 0.007)); chessPiece('rook', 'ebony'); };
 export const createChessRook = (seed = 1) => limboBeast({
   id: 'rook_titan', height: 3.0, chest: [1.22, 1.06, 1.2], blood: [0.3, 0.26, 0.22], speed: 0.6, sway: 0.3, impact: 0.5, attack: 'attack', clips: ROOK_CLIPS, wounds: false,
-  app: { skin: 0x57505e, hair: 0x222222, hairStyle: 'bald', build: 'heavy', age: 0.9, eyeColor: 0xff8a3a, height: 1 }, outfit: {}, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: fleshHook({ skin: 'basalt' }), hover: onBase, body: { headK: 1, traps: 1.4, hand: 1.2, belt: { kind: 'metal', col: 0xc8963a, y: 1.1, w: 0.036, buckle: null } },
+  app: { skin: 0x4a4650, hair: 0x222222, hairStyle: 'bald', build: 'heavy', age: 0.9, eyeColor: 0xff8a3a, height: 1 }, outfit: { legs: { tex: 'c_skirt', color: 0x6e4628 }, legsKind: 'skirt' }, overrides: { eyeW: 0.02, eyeH: 0.02 }, hook: pieceHook({ skin: 'basalt', greaves: false }), hover: onBase,
   build(ctx) {
     const { sc } = ctx; const m = ctx.L.mesh.material; m.roughness = 0.85;
-    const crown = chessPiece('rook', 'ebony'); crown.children[0].visible = false; crown.children[1].visible = false; crown.scale.setScalar(0.8); mount(ctx, 'head', crown, { at: [0, (ctx.L.face ? 0.17 : 0.22) * sc - 0.48, -0.01 * sc] }); // the rook's crenellated top as his crown
+    const crown = chessPiece('rook', 'ebony'); crown.children[0].visible = false; crown.children[1].visible = false; crown.scale.setScalar(0.8); mount(ctx, 'head', crown, { at: [0, 0.22 * sc - 0.48, -0.01 * sc] }); // the rook's crenellated top as his crown
     for (const [b, x] of [['uarmL', 0.05], ['uarmR', -0.05]]) { const t = chessPiece('rook', 'ebony'); t.scale.setScalar(0.42); mount(ctx, b, t, { at: [x * sc, -0.1 * sc, 0] }); } // two turrets for pauldrons
     robe(ctx, robeMat('rook-tower', hex('#4a4452'), GOLD), 1.55); // the lower body widens into a tower's base
     const ga = prop('chess-gate', gate, ROOK_PAL, P_OPT(2200, 256, 0.007)); const gm = K.mesh(ga.geo, ga.mat); gm.scale.setScalar(1.3); mount(ctx, 'chest', gm, { at: [0, 0.0, 0.17 * sc] }); ctx.vars.gate = gm.material;
@@ -291,14 +310,13 @@ const QUEEN_CLIPS = {
 export const warmQueen = () => { prop('chess-coronet', coronet, PAL, P_OPT(2400, 256, 0.006)); prop('chess-sceptre', sceptre, PAL, P_OPT(1200, 128)); qSnakeMat(); };
 export const createChessQueen = (seed = 1) => limboBeast({
   id: 'black_queen', height: 2.25, blood: [0.2, 0.6, 0.3], speed: 0.9, sway: 1.0, impact: 0.45, attack: 'attack', clips: QUEEN_CLIPS, expr: 'cool', angry: 'angry',
-  app: { skin: 0x4a4256, hair: 0x111111, hairStyle: 'buzz', bodyShape: 1, build: 'slim', age: 0.1, eyeColor: 0x3aff9a, mouth: 1, face: 7, brows: 3, height: 1 },
-  outfit: {}, overrides: { makeup: { liner: 1, lash: 1, shadow: [30, 120, 80] }, lipstick: 0x1a0a20 }, hook: fleshHook(),
-  body: { dress: { top: 'peplos', col: 0x2a2236, over: true, overCol: 0x1c4636, trim: 0xc8963a, pat: 'key', trimW: 3, len: 'ankle', flare: 0.2, folds: 0.02, belt: 0xc8963a, beltKind: 'metal' } }, // a black peplos under an emerald overfold, gold meanders, a gold girdle hover: onBase,
+  app: { skin: 0x9a90a4, hair: 0x111111, hairStyle: 'buzz', bodyShape: 1, build: 'slim', age: 0.1, eyeColor: 0x3aff9a, mouth: 1, face: 7, brows: 3, height: 1 },
+  outfit: { torso: { tex: 'c_tee', color: 0x969696, sleeve: 'none' }, legs: { tex: 'c_skirt', color: 0x6e4628 }, legsKind: 'skirt' }, overrides: { makeup: { liner: 1, lash: 1, shadow: [30, 120, 80] }, lipstick: 0x1a0a20 }, hook: pieceHook({ robe: true, greaves: false }), hover: onBase,
   build(ctx) {
     const { L, P, sc } = ctx; polish(ctx, 0.38);
     const cr = prop('chess-coronet', coronet, PAL, P_OPT(2400, 256, 0.006)); const cm = K.mesh(cr.geo, cr.mat); mount(ctx, 'head', cm, { at: [0, (P.browY + 0.05 - L.restOf('head').y) * sc, (P.hcz - L.restOf('head').z) * sc] });
     const sp = prop('chess-sceptre', sceptre, PAL, P_OPT(1200, 128)); const sm = K.mesh(sp.geo, sp.mat); sm.rotation.x = Math.PI / 2; mount(ctx, 'handL', sm, { at: [0, -0.06 * sc, 0.02 * sc] });
-    if (!L.face) robe(ctx, robeMat('queen', OBS, hex('#2a8a5a')), 2.3);
+    robe(ctx, robeMat('queen', OBS, hex('#2a8a5a')), 2.3);
     // serpents for hair (like Medusa's, black and gold, emerald-eyed), lagging behind the head
     const g = new THREE.Group(); mount(ctx, 'head', g, { at: [0, 0, 0] }); const smat = qSnakeMat(); const snakes = []; const hr = L.restOf('head'); const hc = new THREE.Vector3(0, (P.hairY + P.eyeY) / 2 + 0.01 - hr.y, P.hcz - 0.01 - hr.z);
     for (let i = 0; i < 15; i++) { const az = -2.3 + (i / 14) * 4.6 + Math.PI, el = 0.2 + (i % 3) * 0.3; const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); const base = hc.clone().add(new THREE.Vector3(dir.x * P.hw * 0.95, dir.y * 0.08, dir.z * P.hd * 0.95)); const l = new K.Loft(18, 10); K.mesh(l.geo, smat, g); snakes.push({ l, base, dir, len: 0.2 + (i % 4) * 0.03, ph: i * 1.7 }); }
@@ -334,13 +352,12 @@ const GOD_CLIPS = {
 export const warmGod = () => { prop('chess-king-crown', kingCrown, PAL, P_OPT(2600, 256, 0.006)); prop('chess-white-pawn', whitePawn, PAL, P_OPT(600, 64, 0.004)); capeMat(); };
 export const createGrandmaster = (seed = 1) => limboBeast({
   id: 'pessokrator', height: 3.3, chest: [1.08, 1.02, 1.06], blood: [1.0, 0.92, 0.7], speed: 0.7, sway: 0.5, impact: 0.5, attack: 'attack', clips: GOD_CLIPS, expr: 'cool', angry: 'angry',
-  app: { skin: 0x4a4256, hair: 0xe6dcc6, hairStyle: 'long', facialHair: 'beard', build: 'broad', age: 0.65, eyeColor: 0xffffff, height: 1 },
-  outfit: {}, overrides: { hairVolume: 1.4 }, hook: fleshHook({ skin: 'split' }), hover: onBase,
-  body: { traps: 0.8, dress: { top: 'robe', sleeves: 'long', col: 0x1a1834, trim: 0xe6dcc6, trim2: 0x1c1822, pat: 'checker', trimW: 3, orphrey: 0xc8963a, len: 'ankle', flare: 0.22, folds: 0.022, belt: 0xc8963a, beltKind: 'metal' } }, // the night robe hemmed in a checkerboard
+  app: { skin: 0x9a90a4, hair: 0xe6dcc6, hairStyle: 'long', facialHair: 'beard', build: 'broad', age: 0.65, eyeColor: 0xffffff, height: 1 },
+  outfit: { torso: { tex: 'c_tee', color: 0x969696, sleeve: 'long' }, legs: { tex: 'c_skirt', color: 0x6e4628 }, legsKind: 'skirt' }, overrides: { hairVolume: 1.4 }, hook: pieceHook({ robe: true, skin: 'split', greaves: false }), hover: onBase,
   build(ctx) {
     const { L, P, sc } = ctx; polish(ctx, 0.45); const m = ctx.L.mesh.material; m.emissive = new THREE.Color(0.25, 0.22, 0.4); m.emissiveIntensity = 0.12; ctx.vars.glow = m;
     const cr = prop('chess-king-crown', kingCrown, PAL, P_OPT(2600, 256, 0.006)); const cm = K.mesh(cr.geo, cr.mat); mount(ctx, 'head', cm, { at: [0, (P.browY + 0.04 - L.restOf('head').y) * sc, (P.hcz - L.restOf('head').z) * sc] });
-    if (!L.face) robe(ctx, robeMat('god', hex('#14122a'), GOLD, true), 2.1);
+    robe(ctx, robeMat('god', hex('#14122a'), GOLD, true), 2.1);
     const wp = prop('chess-white-pawn', whitePawn, PAL, P_OPT(600, 64, 0.004)); const pm = K.mesh(wp.geo, wp.mat); pm.name = 'heldPawn'; pm.scale.setScalar(1.6); mount(ctx, 'handL', pm, { at: [0.02 * sc, -0.09 * sc, 0.05 * sc] });
     // the cloak of night: a lofted mantle from the shoulders, swaying
     const cape = new K.Loft(10, 14); const cmat = capeMat(); cmat.side = THREE.DoubleSide; const cg = new THREE.Group(); mount(ctx, 'chest', cg, { at: [0, 0.05 * sc, -0.12 * sc] }); K.mesh(cape.geo, cmat, cg); ctx.vars.cape = cape; ctx.vars.capeH = (P.shoulderY - 0.02) * sc;

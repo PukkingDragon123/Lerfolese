@@ -74,6 +74,9 @@ EARIN = PA.ramp('#2a1418', '#4e2a2e', '#7a4a4a', '#a06a66', '#c49088')
 CAPA = PA.ramp('#2a0606', '#4a0c0c', '#6e1414', '#922018', '#b4321e', '#d0502a')
 IRIS = PA.ramp('#1a0e04', '#3a2208', '#6a3e0c', '#9a6418', '#c89a30')
 
+LION = PA.ramp('#2a1606', '#4e2c0e', '#7a4a18', '#a46e2a', '#c8923e', '#e2b660', '#f4d68a')
+MANEC = PA.ramp('#1e0e04', '#3a1e08', '#5e3410', '#86501c', '#ac6e2a', '#cc9040')
+
 def paint_gaja(pt):
     P = pt.P; z = P[:, 2]; b = pt.part == PART['body']
     for e in EYES: ST.eye(pt, (pt.part == PART['eye']) & (np.linalg.norm(P - np.array(tuple(e)), axis=1) < 0.06), tuple(e), (0.8 * np.sign(e.x), -0.6, 0.0), IRIS, iris_r=0.75, pupil_r=0.25, glow=0.2)
@@ -97,6 +100,10 @@ def paint_gaja(pt):
     edge = capa & ((z < 0.92 * S0) | (np.abs(P[:, 1] + 0.34 * S0) < 0.04) | (np.abs(P[:, 1] - 0.42 * S0) < 0.04))
     ST.gold_leaf(pt, edge, sheet=0.025)
     ST.brocade(pt, capa, CAPA, cell=0.06)
+    head = (np.linalg.norm(P - np.array(tuple(H)), axis=1) < 0.36 * KH) | near
+    ny = J['neck1'].y
+    ST.hair(pt, b & ~head & (P[:, 1] < ny + 0.28 * S0) & (z > 0.75 * S0), MANEC, axis=(0, 0.45, -1), k=80.0, sheen=(1.6, 0.25))
+    ST.fur(pt, b & ~head & (P[:, 1] > ny - 0.1), LION, size=0.03)
     ST.wrinkled(pt, b, HIDE, age=0.7)
 
 HM.finish(arm, mesh, NAME, paint_gaja, A, ao=0.28, h=2.4, close=[(tuple(H + V(0, -0.2, -0.2)), 1.4, -30), ((0, 0, 1.1), 3.0, 40)])

@@ -15,8 +15,7 @@
 //   clips: cast (fingers splayed, throat ballooning), tongue (catches a firefly), tap (staff), scratch, hop, shuffle,
 //   nod, ribbit; idle breathing with throat pulse, slow blinks, talk mouth; head and eyes track the viewer.
 // API (gallery.js): createFrog() -> { root, crystal, headTop(), act(name), lookAt(v3), update(dt, t) }
-import { K, THREE, hex, cageAsset, createGeneric, rigidSkinned, add } from './beasts/kit.js';
-import { sweep, PROF, ramp, lowN, mixq, sst, v3, eyeMat } from './beasts/wolf.js';
+import { K, THREE, hex, asset, createGeneric, rigidSkinned, add } from './beasts/kit.js';
 import { onBone } from './beasts/kit.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -41,77 +40,74 @@ function bones() {
 const BONES = bones(); const J = Object.fromEntries(BONES.map(([n, , p]) => [n, p]));
 const off = (p, d) => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
 
-// ---------------------------------------------------------------- the cage (authored loops, beasts/wolf.js sweep)
-// A toad's real build under the kit: a broad flat-topped skull with an overbite over a separate lower jaw, a throat sac on
-// its own bone, big domed eyes in raised turrets, tympana, lanky arms in bell sleeves, long fingers with round pads, folded
-// legs and long webbed toes peeking from the hem. The robe is one lofted, fluted skirt (four panel bones swing its hem),
-// with a rust mantle, a belt and pouches; the floppy hat is a ring brim and a crumpled crown bending back to its tip.
-const l3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const sideFor = (a, b) => (Math.abs(v3.norm(v3.sub(b, a))[0]) < 0.7 ? [1, 0, 0] : [0, 1, 0]);
-const ringPts = (y, rx, rz, cz, n, flute = 0, fray = 0) => Array.from({ length: n }, (_, k) => { const a = (k / n) * Math.PI * 2, f = k % 2 ? 1 - flute : 1; return [Math.sin(a) * rx * f, y - (k % 2 ? fray : 0), cz + Math.cos(a) * rz * f]; });
-const PANEL = (p) => { const a = Math.atan2(p[0], p[2] + 0.02), c = Math.cos(a), s = Math.sin(a); const w = [['robeF', Math.max(0, c)], ['robeB', Math.max(0, -c)], ['robeL', Math.max(0, s)], ['robeR', Math.max(0, -s)]].filter((x) => x[1] > 0.01); const t = w.reduce((q, x) => q + x[1], 0); return w.map(([n, x]) => [n, x / t]); };
-const robeW = (p) => { if (p[1] > 0.7) return [['spine2', sst(0.7, 0.8, p[1])], ['spine1', 1 - sst(0.7, 0.8, p[1])]]; const k = sst(0.56, 0.16, p[1]) * 0.85; if (k <= 0.01) return [[p[1] > 0.6 ? 'spine1' : 'hips', 1]]; return [['hips', 1 - k], ...PANEL(p).map(([n, x]) => [n, x * k])]; };
-const RB = [[0.86, 0.17, 0.15, 0.02, 0, 0], [0.76, 0.235, 0.215, 0.05, 0, 0], [0.66, 0.26, 0.26, 0.075, 0, 0], [0.585, 0.27, 0.255, 0.055, 0, 0], [0.45, 0.3, 0.28, 0.02, 0.03, 0], [0.3, 0.34, 0.31, 0.0, 0.045, 0], [0.17, 0.38, 0.35, -0.01, 0.05, 0], [0.085, 0.4, 0.37, -0.02, 0.05, 0.03]];
-const HEADP = [[0, 1], [0.55, 0.95], [0.9, 0.6], [1, 0.1], [0.92, -0.5], [0.5, -0.9], [0, -1], [-0.5, -0.9], [-0.92, -0.5], [-1, 0.1], [-0.9, 0.6], [-0.55, 0.95]]; // broad and flat on top
-const POUCH = [[0.2, 0.53, 0.24], [-0.25, 0.51, 0.13]];
-function frogBuild(C) {
-  C.loft(RB.map(([y, rx, rz, cz, fl, fr]) => ({ pts: ringPts(y, rx, rz, cz, 16, fl, fr), w: robeW, c: [0, y, cz] })), { start: [0, 0.9, 0.02], end: 'flat' }); // the robe
-  C.loft([[0.935, 0.1, 0.09, 0.04, 0], [0.885, 0.22, 0.17, 0.02, 0], [0.805, 0.295, 0.235, 0.0, 0], [0.735, 0.305, 0.245, 0.0, 0.03]].map(([y, rx, rz, cz, fr]) => ({ pts: ringPts(y, rx, rz, cz, 14, 0, fr), w: (p) => (Math.abs(p[0]) > 0.17 && p[1] < 0.86 ? [['spine2', 0.6], ['clav' + (p[0] > 0 ? '_L' : '_R'), 0.4]] : [['spine2', 1]]), c: [0, y, cz] })), { start: [0, 0.95, 0.04], end: null }); // the mantle
-  sweep(C, Array.from({ length: 17 }, (_, k) => { const a = (k / 16) * Math.PI * 2; return { p: [Math.sin(a) * 0.279, 0.6, 0.055 + Math.cos(a) * 0.263], w: 0.012, h: 0.022 }; }), { up: [0, 1, 0], prof: PROF.hex, b: 'hips', start: null, end: null }); // the belt
-  for (const c of POUCH) { const r = v3.norm([c[0], 0, c[2] - 0.05]); sweep(C, [{ p: v3.add(c, [0, 0.035, 0]), w: 0.05, h: 0.028 }, { p: v3.add(c, [0, -0.035, 0]), w: 0.046, h: 0.032 }], { up: r, prof: PROF.oct, b: 'hips', start: 'flat', end: 'flat' }); }
-  // head: the skull with its overbite, the jaw, the throat sac
-  sweep(C, [[-0.02, 0.975, 0.13, 0.06], [0.05, 0.99, 0.19, 0.07], [0.13, 1.0, 0.21, 0.075], [0.22, 0.995, 0.2, 0.065], [0.29, 0.985, 0.17, 0.055], [0.34, 0.978, 0.13, 0.045], [0.375, 0.97, 0.08, 0.032]].map(([z, y, w, h]) => ({ p: [0, y, z], w, h })), { prof: HEADP, b: 'head', start: [0, 0.96, -0.05], end: [0, 0.965, 0.392] });
-  sweep(C, [[0.04, 0.925, 0.18, 0.03], [0.14, 0.925, 0.2, 0.032], [0.24, 0.93, 0.18, 0.028], [0.31, 0.935, 0.14, 0.022], [0.36, 0.94, 0.085, 0.016]].map(([z, y, w, h]) => ({ p: [0, y, z], w, h })), { prof: HEADP, b: 'jaw', start: [0, 0.925, 0.0], end: [0, 0.942, 0.38] });
-  sweep(C, [{ p: [0, 0.905, 0.1], w: 0.11, h: 0.03 }, { p: [0, 0.893, 0.2], w: 0.13, h: 0.042 }, { p: [0, 0.905, 0.29], w: 0.1, h: 0.03 }], { prof: PROF.oct, b: 'throat', start: [0, 0.912, 0.05], end: [0, 0.914, 0.33] });
-  for (const [s, L] of [[1, '_L'], [-1, '_R']]) {
-    const e = J['eye' + L], n = v3.norm([0.35 * s, 0.35, 0.87]); sweep(C, [{ p: v3.add(e, v3.mul(n, -0.085)), w: 0.06, h: 0.058 }, { p: v3.add(e, v3.mul(n, -0.03)), w: 0.077, h: 0.074 }, { p: v3.add(e, v3.mul(n, 0.006)), w: 0.073, h: 0.07 }], { up: [0, 1, 0], prof: PROF.oct, b: 'head', end: null }); // the eye turret
-    // arms: a bell sleeve, the bare forearm, palm and four long fingers with round pads
-    const sh = J['uparm' + L], el = J['forearm' + L], wr = J['hand' + L], U = 'uparm' + L, Fo = 'forearm' + L, H = 'hand' + L, ew = (k) => l3(el, wr, k);
-    sweep(C, [{ p: v3.add(sh, [-0.03 * s, 0.01, 0]), w: 0.075, h: 0.07, b: U }, { p: l3(sh, el, 0.5), w: 0.072, h: 0.068, b: U }, { p: el, w: 0.078, h: 0.074, b: [[U, 0.5], [Fo, 0.5]] }, { p: ew(0.3), w: 0.098, h: 0.09, b: Fo }, { p: ew(0.52), w: 0.118, h: 0.105, b: Fo }], { side: sideFor(sh, el), prof: PROF.oct, end: 'flat' });
-    sweep(C, [{ p: ew(0.3), w: 0.034, h: 0.032, b: Fo }, { p: ew(0.75), w: 0.028, h: 0.027, b: Fo }, { p: wr, w: 0.03, h: 0.026, b: [[Fo, 0.5], [H, 0.5]] }], { side: sideFor(el, wr), prof: PROF.oct, start: null, end: null });
-    const kc = [0, 1, 2].map((j) => FING.reduce((q, _, k) => q + J[`f${k}a${L}`][j], 0) / 4);
-    sweep(C, [{ p: wr, w: 0.035, h: 0.018 }, { p: l3(wr, kc, 0.6), w: 0.05, h: 0.016 }], { side: sideFor(wr, kc), prof: PROF.oct, b: H, end: kc });
-    FING.forEach(([dx], k) => { const a = J[`f${k}a${L}`], bb = J[`f${k}b${L}`], fa = `f${k}a${L}`, fb = `f${k}b${L}`; const tip = [bb[0] + dx * s * 0.8, bb[1] - 0.06, bb[2] + 0.06]; const d = v3.norm(v3.sub(tip, bb));
-      sweep(C, [{ p: l3(wr, a, 0.5), w: 0.014, h: 0.012, b: H }, { p: a, w: 0.013, h: 0.011, b: [[H, 0.5], [fa, 0.5]] }, { p: l3(a, bb, 0.5), w: 0.012, h: 0.01, b: fa }, { p: bb, w: 0.011, h: 0.01, b: [[fa, 0.5], [fb, 0.5]] }, { p: l3(bb, tip, 0.7), w: 0.012, h: 0.01, b: fb }, { p: tip, w: 0.019, h: 0.013, b: fb }], { side: sideFor(a, tip), prof: PROF.hex, end: v3.add(tip, v3.mul(d, 0.014)) }); });
-    // legs folded under the robe; long webbed toes out from the hem
-    const th = J['thigh' + L], kn = J['shin' + L], an = J['ankle' + L], ft = J['foot' + L], to = J['toes' + L], T = 'thigh' + L, Sh = 'shin' + L, An = 'ankle' + L, Ft = 'foot' + L, To = 'toes' + L;
-    sweep(C, [{ p: th, w: 0.085, h: 0.08, b: T }, { p: l3(th, kn, 0.6), w: 0.075, h: 0.07, b: T }, { p: kn, w: 0.06, h: 0.055, b: [[T, 0.5], [Sh, 0.5]] }, { p: l3(kn, an, 0.5), w: 0.05, h: 0.045, b: Sh }, { p: an, w: 0.04, h: 0.038, b: [[Sh, 0.5], [An, 0.5]] }], { side: [1, 0, 0], prof: PROF.oct });
-    sweep(C, [{ p: an, w: 0.038, h: 0.036, b: An }, { p: ft, w: 0.036, h: 0.024, b: [[An, 0.5], [Ft, 0.5]] }, { p: l3(ft, to, 0.5), w: 0.038, h: 0.02, b: Ft }, { p: to, w: 0.036, h: 0.016, b: [[Ft, 0.5], [To, 0.5]] }], { up: [0, 1, 0], prof: PROF.oct });
-    const tips = []; for (let k = 0; k < 4; k++) { const a = (k - 1.5) * 0.32 + s * 0.1; const tip = [to[0] + Math.sin(a) * 0.15, 0.012, to[2] + Math.cos(a) * 0.15]; const d = v3.norm(v3.sub(tip, to)); tips.push(tip);
-      sweep(C, [{ p: to, w: 0.017, h: 0.01 }, { p: l3(to, tip, 0.5), w: 0.013, h: 0.009 }, { p: v3.sub(tip, v3.mul(d, 0.012)), w: 0.019, h: 0.011 }], { up: [0, 1, 0], prof: PROF.hex, b: To, end: v3.add(tip, v3.mul(d, 0.006)) }); }
-    for (let k = 0; k < 3; k++) { const m = v3.norm(v3.sub(l3(tips[k], tips[k + 1], 0.5), to)); sweep(C, [{ p: v3.add(to, v3.mul(m, 0.02)), w: 0.032, h: 0.003 }], { up: [0, 1, 0], prof: [[-1, 0], [0, 1], [1, 0], [0, -1]], b: To, start: v3.add(to, [0, 0.004, 0]), end: v3.add(to, v3.mul(m, 0.1), [0, -0.002, 0]) }); } // webs
-  }
-  // the hat: a floppy ring brim, a crumpled crown bending back to a drooping tip
-  sweep(C, Array.from({ length: 19 }, (_, k) => { const a = (k / 18) * Math.PI * 2, dx = Math.sin(a) * 0.205, dz = Math.cos(a) * 0.205; return { p: [dx, 1.155 + dz * 0.2 - dx * 0.06 + Math.sin(a * 3) * 0.018, -0.035 + dz], w: 0.077, h: 0.009 }; }), { up: [0, 1, 0], prof: PROF.oct, b: 'hat', start: null, end: null });
-  const crown = PROF.oct.map(([a, b], i) => (i % 2 ? [a * 0.86, b * 0.86] : [a, b]));
-  sweep(C, [[[0, 1.155, -0.045], 0.15, 'hat'], [[0.012, 1.3, -0.065], 0.115, 'hat'], [[0.04, 1.41, -0.105], 0.08, [['hat', 0.5], ['hatTip', 0.5]]], [[0.085, 1.47, -0.195], 0.048, 'hatTip'], [[0.11, 1.475, -0.29], 0.022, 'hatTip']].map(([p, r, b]) => ({ p, w: r, h: r * 0.95, b })), { side: [1, 0, 0], prof: crown, start: [0, 1.14, -0.045], end: [0.12, 1.465, -0.33] });
+// ---------------------------------------------------------------- painter palette
+const PORE = hex('#2e3418'), SHEEN = hex('#a4a868');
+const mottle = (c, o) => { const n = K.vnoise(c.x * 9 + 3, c.y * 9, c.z * 9); const n2 = K.vnoise(c.x * 26 + 7, c.y * 26, c.z * 26); const pp = K.vnoise(c.x * 140, c.y * 140, c.z * 140); if (pp > 0.86) K.mixc(o.col, PORE, 0.45); else if (pp < 0.08 && c.ny > 0.2) K.mixc(o.col, SHEEN, 0.35); /* pores, a damp sheen on the top-lit skin */ if (n > 0.64) K.mixc(o.col, OCHRE, 0.5); else if (n < 0.32) K.mixc(o.col, VIOLET, 0.42); if (n2 > 0.84) K.mixc(o.col, DARK, 0.55); if (Math.sin(c.y * 90 + n * 8 + c.x * 20) > 0.94) K.mixc(o.col, DARK, 0.35); };
+const speckle = (c, o) => { if (K.vnoise(c.x * 40, c.y * 40, c.z * 40) > 0.8) K.mixc(o.col, SPECK, 0.7); };
+const robeFx = (c, o) => { if ((Math.floor(c.x * 180) + Math.floor(c.y * 180) + Math.floor(c.z * 180)) & 1) K.mixc(o.col, hex('#141020'), 0.1); // coarse homespun weave
+  if (K.vnoise(c.x * 12, c.y * 40, c.z * 12) > 0.78) K.mixc(o.col, hex('#7a7a8a'), 0.18); // sun-faded streaks
+  const C = K.cells3(c.x / 0.11, c.y / 0.13, c.z / 0.11); const id = C[5] ?? C[2]; const patch = (id * 7.3) % 1;
+  if (patch > 0.8) { K.mixc(o.col, patch > 0.9 ? hex('#7a5a2a') : hex('#5a3a4a'), 0.7); if (C[1] - C[0] < 0.07 && Math.sin((c.x + c.y + c.z) * 160) > 0) K.mixc(o.col, hex('#d8c890'), 0.8); }
+  if (K.vnoise(c.x * 34, c.y * 34, c.z * 34) > 0.86) { const s = Math.abs(((c.x * 60) % 1 + 1) % 1 - 0.5) < 0.12 || Math.abs(((c.y * 60) % 1 + 1) % 1 - 0.5) < 0.12; if (s) K.mixc(o.col, GOLD, 0.8); }
+  if (c.y < 0.2) K.mixc(o.col, hex('#2a2418'), (0.2 - c.y) * 3.5); }; // frayed, grimy hem
+const PAL = {
+  skin: { s: 'skin', c: hex('#6c7a3a'), cavK: 0.9, fn: mottle }, belly: { s: 'skin', c: hex('#d6cc98'), fn: speckle }, sac: { s: 'skin', c: hex('#e2d8a8'), L: 0.04, fn: speckle },
+  wart: { s: 'skin', c: hex('#8a8a44'), L: 0.06, fn: (c, o) => { if (K.vnoise(c.x * 60, c.y * 60, c.z * 60) > 0.7) K.mixc(o.col, hex('#c8b870'), 0.6); } }, tymp: { s: 'skin', c: hex('#7a6a3a'), L: -0.04 },
+  pad: { s: 'skin', c: hex('#c8b47a'), L: 0.05 }, web: { s: 'skin', c: hex('#8a9050'), L: 0.06 },
+  eye: { s: 'eye', c: hex('#b8862e'), pupil: 'bar', rim: [40, 34, 20], iris: 0.84 }, mouth: { s: 'dark', c: hex('#3a1420') },
+  robe: { s: 'cloth', c: hex('#3a3c6a'), folds: 11, fn: robeFx }, mantle: { s: 'cloth', c: hex('#7a3a26'), folds: 7, fn: robeFx },
+  hat: { s: 'cloth', c: hex('#4a3a5a'), folds: 5, fn: (c, o) => { robeFx(c, o); if (c.y > 1.17 && c.y < 1.215) K.mixc(o.col, hex('#7a2a2a'), 0.85); } }, leather: { s: 'leather', c: hex('#6a4a2a') },
+  default: { s: 'skin', c: hex('#6c7a3a'), fn: mottle },
+};
+
+// ---------------------------------------------------------------- sculpt
+function sculpt(S) {
+  // body: hunched spine, pot belly, back hump
+  S.blob([0, 0.66, 0.08], [0.22, 0.2, 0.21], 'spine1', { k: 0.08, tag: 'belly', imp: 2 });
+  S.blob([0, 0.8, 0.0], [0.2, 0.13, 0.17], 'spine2', { k: 0.07, tag: 'skin' }); S.blob([0, 0.84, -0.08], [0.16, 0.1, 0.12], 'spine2', { k: 0.06, tag: 'skin' });
+  // the robe: eight lobed panels flaring to a frayed hem (folds come from the lobes), a belt, pouches; a rust mantle and hood
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const d = [Math.sin(a), 0, Math.cos(a)]; const bone = Math.abs(d[2]) > Math.abs(d[0]) ? (d[2] > 0 ? 'robeF' : 'robeB') : d[0] > 0 ? 'robeL' : 'robeR';
+    S.limb([d[0] * 0.04, 0.64, d[2] * 0.04 - 0.02], [d[0] * 0.2, 0.15, d[2] * 0.2 - 0.02], 0.22, 0.19, ['hips', bone], { k: 0.06, tag: 'robe', imp: 1 }); }
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + 0.1; const r = 0.38 + Math.sin(i * 2.3) * 0.02; const p = [Math.sin(a) * r, 0.17, Math.cos(a) * r - 0.02]; S.limb(p, [p[0] * 1.04, 0.07 + (i % 3) * 0.02, p[2] * 1.04], 0.035, 0.012, Math.abs(Math.cos(a)) > 0.7 ? (Math.cos(a) > 0 ? 'robeF' : 'robeB') : Math.sin(a) > 0 ? 'robeL' : 'robeR', { k: 0.02, tag: 'robe' }); }
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; S.limb([Math.sin(a) * 0.29, 0.6, Math.cos(a) * 0.29 + 0.01], [Math.sin(a + 0.66) * 0.29, 0.6, Math.cos(a + 0.66) * 0.29 + 0.01], 0.025, 0.025, 'hips', { k: 0.01, tag: 'leather' }); }
+  S.blob([0.2, 0.53, 0.22], [0.06, 0.07, 0.04], 'hips', { k: 0.02, tag: 'leather', rot: [0, -0.7, 0] }); S.blob([-0.25, 0.51, 0.12], [0.05, 0.06, 0.04], 'hips', { k: 0.02, tag: 'leather', rot: [0, 0.9, 0] });
+  S.blob([0, 0.86, 0.0], [0.27, 0.09, 0.22], 'spine2', { k: 0.05, tag: 'mantle' }); S.blob([0, 0.93, -0.13], [0.15, 0.1, 0.09], 'spine2', { k: 0.05, tag: 'mantle' });
+  // head: broad flat skull, snout with an overbite, lower jaw, throat sac, tympana, bulging eyes on top, brow lids
+  S.blob([0, 1.0, 0.17], [0.2, 0.085, 0.17], 'head', { k: 0.05, tag: 'skin', imp: 3 }); S.blob([0, 0.985, 0.31], [0.13, 0.055, 0.075], 'head', { k: 0.04, tag: 'skin', imp: 3 });
+  S.blob([0, 0.932, 0.24], [0.175, 0.04, 0.12], 'jaw', { k: 0.03, tag: 'skin', imp: 3 }); S.blob([0, 0.895, 0.25], [0.13, 0.05, 0.1], 'throat', { k: 0.03, tag: 'sac', imp: 3 });
+  S.box([0, 0.958, 0.27], [0.19, 0.007, 0.1], 0.004, 'head', { k: 0.008, tag: 'mouth', sub: true, rot: [0.08, 0, 0] });
+  S.sym((s) => {
+    S.blob([0.175 * s, 0.99, 0.11], [0.036, 0.036, 0.012], 'head', { k: 0.012, tag: 'tymp', dir: [s, 0.1, 0.2], imp: 3 });
+    S.blob([0.113 * s, 1.052, 0.198], [0.08, 0.064, 0.074], 'head', { k: 0.03, tag: 'skin', imp: 3 });
+    S.blob([0.12 * s, 1.088, 0.238], [0.071, 0.071, 0.071], 'eye' + (s > 0 ? '_L' : '_R'), { k: 0.006, tag: 'eye', dir: [0.35 * s, 0.35, 0.87], imp: 5 });
+  });
+  // warts across the head, back and shoulders
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 46; i++) { const a = rnd() * Math.PI * 2, e = rnd() * 1.2; const onHead = i < 26; const c = onHead ? [Math.cos(a) * Math.sin(e) * 0.2, 1.0 + Math.cos(e) * 0.085, 0.17 + Math.sin(a) * Math.sin(e) * 0.17] : [Math.cos(a) * 0.19, 0.82 + rnd() * 0.06, -0.06 - Math.abs(Math.sin(a)) * 0.08];
+    if (onHead && Math.hypot(Math.abs(c[0]) - 0.115, c[2] - 0.2) < 0.09) continue; const r = 0.009 + rnd() * 0.01; S.blob(c, [r, r * 0.8, r], onHead ? 'head' : 'spine2', { k: 0.008, tag: 'wart' }); }
+  // arms: sleeves over lanky arms, knobbly elbows, long webbed fingers with pads
+  S.sym((s, L) => {
+    const sh = J['uparm' + L], el = J['forearm' + L], wr = J['hand' + L];
+    S.limb(J['clav' + L], sh, 0.06, 0.07, 'clav' + L, { k: 0.04, tag: 'mantle' }); S.limb(sh, el, 0.075, 0.085, 'uparm' + L, { k: 0.03, tag: 'robe' });
+    S.limb(el, off(wr, [(el[0] - wr[0]) * 0.3, (el[1] - wr[1]) * 0.3, (el[2] - wr[2]) * 0.3]), 0.09, 0.12, 'forearm' + L, { k: 0.02, tag: 'robe' });
+    S.limb(el, wr, 0.034, 0.028, 'forearm' + L, { k: 0.02, tag: 'skin' }); S.blob(el, [0.04, 0.04, 0.04], 'forearm' + L, { k: 0.015, tag: 'wart' });
+    S.blob(wr, [0.045, 0.022, 0.05], 'hand' + L, { k: 0.02, tag: 'skin', imp: 2 });
+    FING.forEach(([dx], k) => { const a = J[`f${k}a${L}`], b = J[`f${k}b${L}`]; const tip = off(b, [dx * s * 0.8, -0.06, 0.06]);
+      S.limb(wr, a, 0.017, 0.014, 'hand' + L, { k: 0.01, tag: 'skin', imp: 2 }); S.limb(a, b, 0.014, 0.012, `f${k}a${L}`, { k: 0.008, tag: 'skin', imp: 2 }); S.limb(b, tip, 0.012, 0.01, `f${k}b${L}`, { k: 0.006, tag: 'skin', imp: 2 });
+      S.blob(tip, [0.02, 0.016, 0.02], `f${k}b${L}`, { k: 0.006, tag: 'pad', imp: 3 });
+      if (k < 3) { const n = J[`f${k + 1}a${L}`]; S.blob([(a[0] + n[0]) / 2, (a[1] + n[1]) / 2 + 0.008, (a[2] + n[2]) / 2], [0.016, 0.006, 0.026], `f${k}a${L}`, { k: 0.01, tag: 'web', dir: [0, -0.7, 0.7] }); } });
+    // legs folded under the robe, big webbed feet with long toes
+    const th = J['thigh' + L], kn = J['shin' + L], an = J['ankle' + L], ft = J['foot' + L], to = J['toes' + L];
+    S.limb(th, kn, 0.09, 0.06, 'thigh' + L, { k: 0.04, tag: 'skin' }); S.limb(kn, an, 0.055, 0.04, 'shin' + L, { k: 0.03, tag: 'skin' }); S.limb(an, ft, 0.04, 0.038, 'ankle' + L, { k: 0.02, tag: 'skin' }); S.limb(ft, to, 0.04, 0.03, 'foot' + L, { k: 0.02, tag: 'skin' });
+    for (let k = 0; k < 4; k++) { const a = (k - 1.5) * 0.32 + s * 0.1; const tip = [to[0] + Math.sin(a) * 0.12, 0.012, to[2] + Math.cos(a) * 0.12]; S.limb(to, tip, 0.02, 0.012, 'toes' + L, { k: 0.01, tag: 'skin', imp: 2 }); S.blob(tip, [0.022, 0.012, 0.022], 'toes' + L, { k: 0.006, tag: 'pad', imp: 3 });
+      if (k < 3) { const b2 = (k - 0.5 - 1.0) * 0.32 + s * 0.1 + 0.16; S.blob([to[0] + Math.sin(b2) * 0.07, 0.012, to[2] + Math.cos(b2) * 0.07], [0.03, 0.005, 0.04], 'toes' + L, { k: 0.01, tag: 'web', dir: [Math.sin(b2), 0, Math.cos(b2)] }); } }
+  });
+  // the battered floppy hat: a wide brim, a crumpled crown bending back to a drooping tip, a dent
+  S.blob([0, 1.15, -0.035], [0.28, 0.017, 0.23], 'hat', { k: 0.02, tag: 'hat', rot: [-0.2, 0, 0.06] });
+  const cp = [[0, 1.155, -0.045], [0.012, 1.3, -0.065], [0.04, 1.41, -0.105], [0.085, 1.48, -0.195], [0.11, 1.48, -0.3]]; const cr = [0.15, 0.115, 0.08, 0.048, 0.02];
+  S.chain(cp, cr, ['hat', 'hat', 'hatTip', 'hatTip'], { k: 0.04, tag: 'hat' }); S.blob([0.07, 1.28, 0.03], [0.05, 0.04, 0.04], 'hat', { k: 0.02, sub: true, tag: 'hat' });
 }
-const FX = { skin: hex('#6c7a3a'), skinD: hex('#525e2c'), ochre: hex('#a08a34'), violet: hex('#5e4a5e'), belly: hex('#d6cc98'), sac: hex('#e2d8a8'), pad: hex('#c8b47a'), web: hex('#8a9050'), mouth: hex('#2a1418'), tymp: hex('#6a5a32'),
-  robe: hex('#3a3c6a'), robeD: hex('#26284a'), patch: hex('#7a5a2a'), patch2: hex('#5a3a4a'), stitch: hex('#e0b040'), mantle: hex('#7a3a26'), mantleD: hex('#56261a'), hat: hex('#4a3a5a'), hatD: hex('#33283f'), band: hex('#7a2a2a'), leather: hex('#6a4a2a') };
-const segD = (p, a, b) => { const ab = v3.sub(b, a), t = Math.max(0, Math.min(1, v3.dot(v3.sub(p, a), ab) / v3.dot(ab, ab))); return Math.hypot(...v3.sub(p, v3.add(a, v3.mul(ab, t)))); };
-function frogPaint(c, o) {
-  const b = c.b, P = [c.x, c.y, c.z], ax = Math.abs(c.x), n1 = lowN(c, 5) - 0.5, n2 = lowN(c, 13) - 0.5; let L = 0.5 + c.ny * 0.05 + n2 * 0.04, col; o.ro = 0.85;
-  const skin = () => { let k = mixq(FX.skin, FX.skinD, sst(0.05, 0.25, n1), 2); if (lowN(c, 3) > 0.7) k = FX.ochre; else if (lowN(c, 4) < 0.24) k = FX.violet; if (lowN(c, 36) > 0.86) k = mixq(k, FX.ochre, 0.5, 2); o.ro = 0.55; return k; };
-  if (b === 'hat' || b === 'hatTip') col = c.y > 1.17 && c.y < 1.215 && Math.hypot(c.x, c.z + 0.045) < 0.165 && Math.abs(c.ny) < 0.7 ? FX.band : mixq(FX.hat, FX.hatD, sst(0.2, -0.5, c.ny), 2);
-  else if (b === 'head') { col = skin(); if (c.ny < -0.3 && c.y < 0.96) col = FX.mouth; else if (Math.hypot(c.y - 0.99, c.z - 0.1) < 0.034 && ax > 0.15 && Math.abs(c.nx) > 0.6) col = FX.tymp; }
-  else if (b === 'jaw') col = c.ny < -0.3 ? FX.belly : skin();
-  else if (b === 'throat') col = FX.sac;
-  else if (b.startsWith('uparm') || b.startsWith('forearm')) { const L2 = b.endsWith('_L') ? '_L' : '_R'; const d = segD(P, J['forearm' + L2], J['hand' + L2]); if (b.startsWith('forearm') && d < 0.04) col = skin(); else { const ax2 = v3.norm(v3.sub(J['hand' + L2], J['forearm' + L2])); col = Math.abs(v3.dot([c.nx, c.ny, c.nz], ax2)) > 0.8 && b.startsWith('forearm') ? FX.robeD : mixq(FX.robe, FX.robeD, sst(0.1, -0.6, c.ny), 2); if (col === FX.robeD && Math.abs(v3.dot([c.nx, c.ny, c.nz], ax2)) > 0.8) L = 0.3; } }
-  else if (b.startsWith('hand') || b[0] === 'f' && b[1] !== 'o') { col = skin(); if (b[2] === 'b' && Math.hypot(...v3.sub(P, J[b])) > 0.075) col = FX.pad; }
-  else if (b.startsWith('toes')) { col = c.y < 0.02 && c.ny > 0.8 && Math.hypot(c.x - J[b][0], c.z - J[b][2]) < 0.1 ? FX.web : skin(); if (Math.hypot(c.x - J[b][0], c.z - J[b][2]) > 0.125) col = FX.pad; }
-  else if (/^(thigh|shin|ankle|foot)/.test(b)) col = skin();
-  else if ((b === 'spine2' || b.startsWith('clav')) && c.y > 0.725) col = mixq(FX.mantle, FX.mantleD, sst(0.8, 0.74, c.y) * 0.6 + sst(0.2, -0.6, c.ny) * 0.5, 2); // the rust mantle
-  else { // the robe: folds, two darned patches with gold stitching, the belt and pouches, a grimy frayed hem
-    const a = Math.atan2(c.x, c.z - 0.02);
-    if (Math.abs(c.y - 0.6) < 0.025 && Math.hypot(c.x, (c.z - 0.055) * (0.279 / 0.263)) > 0.268) col = FX.leather;
-    else if (POUCH.some((q) => Math.hypot(...v3.sub(P, q)) < 0.075)) col = FX.leather;
-    else { col = mixq(FX.robe, FX.robeD, sst(0.15, -0.55, c.nz * Math.cos(a) + c.nx * Math.sin(a) - 0.2 + c.ny * 0.3), 2);
-      for (const [a0, a1, y0, y1, pc] of [[0.3, 0.75, 0.25, 0.4, FX.patch], [-2.6, -2.1, 0.38, 0.52, FX.patch2]]) if (a > a0 && a < a1 && c.y > y0 && c.y < y1) { const edge = Math.min(a - a0, a1 - a) * 0.3 < 0.01 || Math.min(c.y - y0, y1 - c.y) < 0.01; col = edge ? ((((c.y + a) * 90) | 0) % 2 ? FX.stitch : pc) : pc; }
-      if (c.y < 0.17) { col = mixq(col, FX.robeD, sst(0.17, 0.09, c.y), 2); L -= 0.04; } }
-  }
-  ramp(col, L, o.col);
-}
-const A = () => cageAsset('frog_wizard', { bones: BONES, build: frogBuild, paint: frogPaint, atlas: 1024, maxChart: 0.02, woundOk: () => false });
+const A = () => asset('frog_wizard', { bones: BONES, sculpt, pal: PAL, cell: 0.011, target: 14000, atlas: 1024, maxChart: 0.02, wounds: 0 });
 
 // ---------------------------------------------------------------- clips (additive bone eulers; _pos = body offset)
 const splay = (L, k) => Object.fromEntries(FING.flatMap((_, i) => [[`f${i}a${L}`, [-0.3 * k, 0, (i - 1.5) * 0.35 * k * (L === '_L' ? 1 : -1)]], [`f${i}b${L}`, [-0.25 * k, 0, 0]]]));
@@ -156,14 +152,8 @@ const SPEC = {
     for (const [x, z, len] of [[-0.06, 0.32, 0.13], [0.0, 0.34, 0.16], [0.06, 0.32, 0.12], [0.1, 0.28, 0.09]]) cp.push([atU(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, 0.905, z), V(x * 1.1, 0.905 - len * 0.5, z + 0.02), V(x * 1.2, 0.905 - len, z - 0.01)]), 8, 0.004, 4), 2), 'jaw']);
     rigidSkinned(B, cp, misc, model);
     const skinLid = own(K.uvMat('frog-lid', 8, 8, (u, v, o) => K.tone(hex('#8a9050'), K.band(0.55 + v * 0.2, 4), o.col)));
-    const lp = []; for (const [s, L] of [[1, '_L'], [-1, '_R']]) { const e = J['lid' + L]; const g = new THREE.SphereGeometry(0.078, 9, 3, 0, Math.PI * 2, 0, Math.PI * 0.4); g.rotateX(Math.PI * 0.62); g.translate(e[0] + 0.003 * s, e[1] + 0.008, e[2] + 0.015); lp.push([g, 'lid' + L]); }
-    void lp; void skinLid; // (the sphere-cap lids are retired: he blinks by drawing the domed eyes down into their turrets, as toads do)
-    const dome = (e, n, R) => { const ax = v3.norm(v3.cross([0, 1, 0], n)), bx = v3.cross(n, ax); const pos = [], uv = []; const PH = [0, 0.45, 0.9, 1.35, 1.75], N = 10;
-      const P = (j, k) => { const f = PH[j], t = (k / N) * Math.PI * 2; const d = v3.add(v3.mul(n, Math.cos(f)), v3.mul(ax, Math.cos(t) * Math.sin(f)), v3.mul(bx, Math.sin(t) * Math.sin(f))); return v3.add(e, v3.mul(d, R)); };
-      const push = (...q) => { const [a, b, c] = q; const nn = v3.cross(v3.sub(b, a), v3.sub(c, a)); if (v3.dot(nn, v3.sub(a, e)) < 0) q = [a, c, b]; for (const p of q) { pos.push(...p); const r = v3.sub(p, e); uv.push(0.5 + 0.5 * v3.dot(r, ax) / R, 0.5 + 0.3 * v3.dot(r, bx) / R); } };
-      for (let j = 0; j + 1 < PH.length; j++) for (let k = 0; k < N; k++) { const a = P(j, k), b = P(j, k + 1), c = P(j + 1, k), d = P(j + 1, k + 1); if (j > 0) push(a, b, c); push(b, d, c); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
-    rigidSkinned(B, [[1, '_L'], [-1, '_R']].map(([s, L]) => [dome(J['eye' + L], v3.norm([0.35 * s, 0.35, 0.87]), 0.071), 'eye' + L]), own(eyeMat('frog', [[96, 64, 16], [224, 174, 64], [196, 144, 40]], 'bar')), model); // the great domed eyes
+    const lp = []; for (const [s, L] of [[1, '_L'], [-1, '_R']]) { const e = J['lid' + L]; const g = new THREE.SphereGeometry(0.076, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.55); g.rotateX(Math.PI * 0.62); g.translate(e[0] + 0.003 * s, e[1] + 0.008, e[2] + 0.015); lp.push([g, 'lid' + L]); }
+    rigidSkinned(B, lp, skinLid, model);
     const tongueM = own(K.uvMat('frog-tongue', 8, 16, (u, v, o) => K.tone(hex('#d86a7a'), K.band(0.5 + Math.cos(u * 6.28) * 0.2, 4), o.col)));
     const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.935, 0.2), V(0, 0.938, 0.25), V(0, 0.94, 0.3)]), 8, 0.02, 8); const tip = new THREE.OctahedronGeometry(0.03, 1); tip.scale(1, 0.6, 1.2); tip.translate(0, 0.94, 0.3);
     rigidSkinned(B, [[tg, 'tongue'], [tip, 'tongue']], tongueM, model);

@@ -252,7 +252,7 @@ function adjacency(nv, idx) {
 }
 
 /** split the mesh into compact charts of near-parallel normals, project each flat, shelf-pack into a square atlas */
-export function unwrap(P3, N3, { SI, SW }, idx, { atlas, pad, maxChart }) {
+function unwrap(P3, N3, { SI, SW }, idx, { atlas, pad, maxChart }) {
   const nt = idx.length / 3; const FN = new Float32Array(nt * 3), FA = new Float32Array(nt);
   for (let f = 0; f < nt; f++) {
     const a = idx[f * 3], b = idx[f * 3 + 1], c = idx[f * 3 + 2];

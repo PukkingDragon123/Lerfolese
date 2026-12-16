@@ -75,7 +75,7 @@ const HIDE = hex('#6a3a2a'), HIDE_K = hex('#4e2c22'), FUR = hex('#2e1c12'), SKIR
 const minoHook = (king) => (paint, P, spec) => {
   const H = P.H; const skinC = spec.skin;
   const wrap = (fn) => (c, o) => {
-    fn(c, o); if (c.lay) return; // (the continuous body paints its own kilt, fur legs and harness)
+    fn(c, o);
     if (near(o, SKIRT, 0.14)) { const a = Math.atan2(c.x, c.z); const f = ((a / Math.PI) * 9 % 1 + 1) % 1; if (f < 0.07 || f > 0.93) recolor(o, [40, 26, 20], SKIRT); else recolor(o, king ? hex('#7a1a22') : hex('#5a3420'), SKIRT, 0, c, 'leather'); if (king && Math.abs(c.y - (P.kneeY + 0.12 * H)) < 0.012 * H) recolor(o, hex('#b8923e'), SKIRT, 0.2); return; }
     if (!near(o, skinC, 0.12)) return;
     if (c.y < P.ankleY + 0.01 * H) return recolor(o, hex('#262022'), skinC);
@@ -93,12 +93,9 @@ export function createMinotaur(seed = 1, king = false) {
     id: king ? 'minotaur_king' : 'minotaur', height: king ? 3.15 : 3.0, headScale: 0.01, chest: [1.32, 1.08, 1.25], blood: [0.12, 0.004, 0.005],
     app: { skin: 0x9a5a40, hair: 0x2a1810, hairStyle: 'bald', build: 'heavy', age: 0.5, height: 1 }, outfit: { legs: { tex: 'c_skirt', color: 0x7c4a28 }, legsKind: 'skirt' },
     overrides: { eyeW: 0.3, eyeH: 0.3 }, hook: minoHook(king), speed: 0.85, sway: 0.7, impact: 0.45,
-    body: { traps: 1.2, potBelly: 0.03, girth: 1.05, arm: 1.15, hand: 1.15, legs: 'goat', furCol: king ? 0x1e1410 : 0x2e1c12, furTop: 0.9, hoofCol: 0x262022, // a bull's hocked legs on cloven hooves
-      dress: { top: 'none', kind: 'leather', col: king ? 0x6a1a20 : 0x5a3420, trim: king ? 0xb8923e : null, len: 'thigh', tabs: true, flare: 0.06, belt: king ? 0x2a1410 : 0x3a2214, beltKind: 'leather', buckle: king ? 0xc8a046 : 0x8a6a3a },
-      straps: king ? [{ from: 'L', col: 0x3a2014, w: 0.05, studs: 0xb8923e }] : [] },
     build(ctx) {
       const { L, sc } = ctx; const head = bullHead(king); const hs = 1.0; const hg = new THREE.Group(); hg.add(head); hg.scale.setScalar(hs); mount(ctx, 'head', hg, { cancel: 0.01 }); ctx.vars.head = head;
-      const hf = prop('mino-hoof', hoof, HOOF_PAL, { cell: 0.012, target: 900, atlas: 128 }); if (!L.face) for (const b of ['footL', 'footR']) mount(ctx, b, K.mesh(hf.geo, hf.mat), { at: [0, 0.02 * sc, 0.02 * sc] });
+      const hf = prop('mino-hoof', hoof, HOOF_PAL, { cell: 0.012, target: 900, atlas: 128 }); for (const b of ['footL', 'footR']) mount(ctx, b, K.mesh(hf.geo, hf.mat), { at: [0, 0.02 * sc, 0.02 * sc] });
       const ax = labrys(king); ax.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))); // haft forward along the grip, blades up and down const axG = new THREE.Group(); axG.add(ax); mount(ctx, 'handR', axG, { at: [0, -0.08 * sc, 0.01 * sc] });
       // tufted tail on its own bone chain
       const tg = new THREE.Group(); mount(ctx, 'hips', tg, { at: [0, -0.02 * sc, -0.12 * sc] }); const tm = mat('mino-tail', 32, 64, (u, v, o) => K.fur2(u, v, o, hex('#2e1c12'), 8, 14, 0.5));
