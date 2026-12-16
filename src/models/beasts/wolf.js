@@ -172,6 +172,169 @@ export function lock(c, f, size, stretch) {
 const pw = (tab, s) => { const i = Math.max(0, Math.min(tab.length - 1.001, s)); const k = Math.floor(i); return tab[k] + (tab[k + 1] - tab[k]) * (i - k); };
 const mixc = (a, b, t, out = [0, 0, 0]) => { t = clamp01(t); for (let k = 0; k < 3; k++) out[k] = a[k] + (b[k] - a[k]) * t; return out; };
 const fh = (f) => { const h = Math.sin(f * 91.17 + 3.1) * 43758.5453; return h - Math.floor(h); };
+export { pw, mixc, fh, clamp01 };
+
+// =====================================================================================================================
+// THE GENERIC QUADRUPED (every four-legged animal of the bestiary): anatomy tables -> rings -> one continuous faceted
+// body on the quadruped template's bones (quadRows names; joints moved onto the species' landmarks)
+// =====================================================================================================================
+// trunk ring stations s: 0 rump .. 8 front of the shoulder, 9-11 neck, 12 head. Rings carry 9-point halves at F7.
+export const FR = [0.06, 0.2, 0.45, 0.72, 0.92], F7 = [0.05, 0.15, 0.29, 0.45, 0.62, 0.78, 0.92];
+export const w7 = (W) => F7.map((f) => { if (f <= FR[0]) return (W[0] * f) / FR[0]; let i = 0; while (i < FR.length - 2 && f > FR[i + 1]) i++; return W[i] + (W[i + 1] - W[i]) * Math.min(1, (f - FR[i]) / (FR[i + 1] - FR[i])); });
+export const TRUNK_W = [[['pelvis', 1]], [['pelvis', 1]], [['pelvis', 0.65], ['spine1', 0.35]], [['spine1', 1]], [['spine1', 0.5], ['spine2', 0.5]], [['spine2', 1]], [['spine2', 0.5], ['spine3', 0.5]], [['spine3', 1]],
+  [['spine3', 0.8], ['neck1', 0.2]], [['neck1', 0.7], ['spine3', 0.3]], [['neck1', 0.4], ['neck2', 0.6]], [['neck2', 0.75], ['head', 0.25]], [['head', 0.8], ['neck2', 0.2]]];
+export const wAtTab = (TW, s) => { const i = Math.max(0, Math.min(TW.length - 1.001, s)), k = Math.floor(i), t = i - k; const m = new Map(); for (const [b, x] of TW[k]) m.set(b, (m.get(b) || 0) + x * (1 - t)); for (const [b, x] of TW[k + 1]) m.set(b, (m.get(b) || 0) + x * t); return [...m].filter(([, x]) => x > 0.01); };
+/** limb ring weights: the buried top ring shares the parent, a ring at a joint is split across it, else the segment's bone */
+export function limbW(parent, chain, k, y, tol) {
+  if (k === 0) return [[parent, 0.6], [chain[0][0], 0.4]];
+  for (let i = 0; i < chain.length; i++) {
+    if (i > 0 && Math.abs(y - chain[i][1]) <= tol) return [[chain[i - 1][0], 0.5], [chain[i][0], 0.5]];
+    if (i === chain.length - 1 || y > chain[i + 1][1] + tol) return [[chain[i][0], 1]];
+  }
+  return [[chain[chain.length - 1][0], 1]];
+}
+/** weights along a bone chain (tails, necks, trunks): the nearest segment, blended across its joint */
+export function polyW(parent, names, pts, p, blend = 0.25) {
+  let best = null;
+  for (let i = 0; i + 1 < pts.length; i++) { const ab = sub(pts[i + 1], pts[i]); const t = dot(sub(p, pts[i]), ab) / (dot(ab, ab) || 1e-9); const tc = Math.max(0, Math.min(1, t)); const d = Math.hypot(...sub(p, addv(pts[i], ab, tc))); if (!best || d < best.d) best = { i, t, d }; }
+  const { i, t } = best; if (i === 0 && t < 0) return parent ? [[parent, 0.5], [names[0], 0.5]] : [[names[0], 1]];
+  if (i > 0 && t < blend) { const w = 0.5 + (t / blend) * 0.5; return [[names[i - 1], 1 - w], [names[i], w]]; }
+  return [[names[Math.min(i, names.length - 1)], 1]];
+}
+/** an eye frame: centre E, gaze, slant; C = socket corners {UB, LB, LF, UF: [u, v, k]} in the frame */
+export function makeEye(E, gaze, slant, len, hgt, C) {
+  const n = nrm(gaze); const up = nrm(sub([0, 1, 0], n.map((x) => x * n[1]))); const t = nrm(cross(n, up));
+  const T = nrm(addv(t.map((x) => x * Math.cos(slant)), up, -Math.sin(slant))), U = nrm(addv(up.map((x) => x * Math.cos(slant)), t, Math.sin(slant)));
+  const at = (u, v, k = 0) => addv(addv(addv(E, T, u), U, v), n, k); const o = { E, n, T, U, at, len, hgt }; for (const k in C) o[k] = at(...C[k]); return o;
+}
+export function eyeUV(c, EYE) { const S = c.x < 0 ? -1 : 1; const d = sub([c.x * S, c.y, c.z], EYE.E); const u = dot(d, EYE.T) / EYE.len, v = dot(d, EYE.U) / EYE.hgt; return [u, v / Math.max(0.2, 1 - 0.28 * u * u)]; }
+const _e = [0, 0, 0];
+/** a small realistic eye: dark lid rim, a wet highlight, the pupil (round / slit / bar) and a fibred iris */
+export function paintEye(c, o, EYE, { iris, irisL, rim = [30, 26, 26], pupil = 'round', pr = 0.3 }) {
+  const [u, v] = eyeUV(c, EYE); const r = Math.hypot(u, v); const ir = Math.hypot(u - 0.04, (v - 0.06) * 0.9); let col, L; o.ro = 0.12;
+  const pu = pupil === 'slit' ? Math.abs(u - 0.04) < 0.09 && Math.abs(v - 0.06) < 0.82 : pupil === 'bar' ? Math.abs(v - 0.04) < 0.2 && Math.abs(u - 0.04) < 0.52 : ir < pr;
+  if (r > 0.84) { col = rim; L = 0.4; } else if (Math.hypot(u - 0.2, v - 0.42) < 0.15) { col = [232, 228, 216]; L = 0.6; } else if (pu) { col = [12, 9, 9]; L = 0.4; }
+  else if (ir < 0.68) { col = mixc(irisL, iris, (ir - 0.3) / 0.38, _e); L = 0.5 + (K.vnoise(Math.atan2(v, u) * 5, ir * 3, 1) - 0.5) * 0.12 - (v > 0.45 ? 0.1 : 0); } else { col = mixc(iris, [50, 34, 20], 0.6, _e); L = 0.42; }
+  ramp(col, L, o.col);
+}
+/** an upright ear (pointed or rounded) on the head: a cupped inner face and a furred back, base at B along up / fwd */
+export function ear(M, S, eb, { base, up, fwd, h = 0.079, w = 0.031, d = 0.0175, mid = 0.55, midW = 0.72, tipW = 0.13, cup = 0.35, wB = null, tagIn = 'earIn', tag = 'ear' }) {
+  const au = nrm(up), af = nrm(fwd), al = nrm(cross(au, af)); const P = (u, f, l) => S(addv(addv(addv(base, au, u), af, f), al, l));
+  const wb = wB || [['head', 0.65], [eb, 0.35]], wE = [[eb, 1]];
+  const A = M.v(P(0, d * 0.86, -w * 0.97), wb, [0, 0]), B = M.v(P(0, d * 0.8, w * 1.03), wb, [0, 1]), C = M.v(P(0, -d * 1.14, w * 0.94), wb, [0, 1]), Dd = M.v(P(0, -d * 1.14, -w * 0.87), wb, [0, 0]);
+  const A2 = M.v(P(h * mid, d * 0.51, -w * midW * 0.94), wE, [0.5, 0]), B2 = M.v(P(h * mid * 0.95, d * 0.46, w * midW), wE, [0.5, 1]), C2 = M.v(P(h * mid * 0.95, -d * 0.63, w * midW * 0.92), wE, [0.5, 1]), D2 = M.v(P(h * mid, -d * 0.63, -w * midW * 0.85), wE, [0.5, 0]);
+  const T = M.v(P(h, -d * 0.17, w * tipW), wE, [1, 0.6]), I = M.v(P(h * cup, -d * 0.29, w * 0.03), wE, [0.3, 0.5]);
+  const sx = S([1, 0, 0])[0] - S([0, 0, 0])[0] > 0 ? 1 : -1; const SD = (v) => (sx > 0 ? v : mirX(v));
+  const F = { d: SD(af) }, Bk = { d: SD(af.map((x) => -x)) }, Ou = { d: SD(al) }, In = { d: SD(al.map((x) => -x)) };
+  for (const [a, b] of [[A, B], [B, B2], [B2, T], [T, A2], [A2, A]]) M.face(a, b, I, tagIn, F);
+  M.quad(Dd, C, C2, D2, tag, Bk); M.face(D2, C2, T, tag, Bk); M.quad(B, C, C2, B2, tag, Ou); M.face(B2, C2, T, tag, Ou); M.quad(A, Dd, D2, A2, tag, In); M.face(A2, D2, T, tag, In);
+}
+/** the skeleton rows: quadRows names, joints from the table (mirrored for _R), z compressed by zs */
+export function quadBones(O, JT, zs = 1, tailEnd = null) {
+  const rows = quadRows(O); const JZ = {}; for (const k in JT) JZ[k] = [JT[k][0], JT[k][1], JT[k][2] * zs];
+  for (const r of rows) { const k = r[0].endsWith('_R') ? r[0].slice(0, -2) + '_L' : r[0]; if (JZ[k]) r[2] = r[0].endsWith('_R') ? mirX(JZ[k]) : JZ[k].slice(); }
+  if (tailEnd) rows.tailEnd = [tailEnd[0], tailEnd[1], tailEnd[2] * zs]; return rows;
+}
+
+/**
+ * D: { joints (authored, _L side), body, neck, head (7-point half rings; eye corners at [2], [3] of rings eyeK, eyeK + 1), eye, noseTip, rump,
+ *   jaw / jawBack / chin, fore / hind ([centre, front, back, outer, inner, mul8?] per ring), foot 'paw' | 'hoof', claw [fore, hind] spacing,
+ *   tail [[axis point, radius], ...] / tailTip / tailN / tailClump, HX (head-block transform), zs, legPull(st, h), extras(M, ctx) }
+ */
+export function buildQuad(D) {
+  const M = new LowPoly(); const HX = D.HX || ((p) => p); const J = D.joints; const TW = D.trunkW || TRUNK_W;
+  const legPull = D.legPull || ((st, h) => { if (h < 0.4 || h > 0.97) return null; const k = Math.min(1, (h - 0.4) / 0.3); const sh = st >= 6 && st <= 9 ? 0.3 - Math.max(0, Math.abs(st - 7.5) - 0.5) * 0.15 : 0, hp = st <= 2 ? (st <= 1.5 ? 0.32 : 0.16) : 0; return sh ? ['farm_L', sh * k] : hp ? ['thigh_L', hp * k] : null; });
+  const wTrunk = (st) => (i) => { const base = wAtTab(TW, st); const p = legPull(st, i / 8); return p ? [...base.map(([b, x]) => [b, x * (1 - p[1])]), p] : base; };
+  const BN = [];
+  for (const [st, z, top, bot, W, bulge = {}] of D.body) { const ww = w7(W).map((x, i) => x * (bulge[i] ?? 1)); BN.push(M.ring([[0, top, z], ...F7.map((f, i) => [ww[i], top + (bot - top) * f, z]), [0, bot, z]], wTrunk(st), (i) => [i / 8, st])); }
+  D.neck.forEach(([T, B, W, bulge = {}], j) => { const st = 9 + j, ww = w7(W).map((x, i) => x * (bulge[i] ?? 1)); BN.push(M.ring([[0, T[0], T[1]], ...F7.map((f, i) => [ww[i], T[0] + (B[0] - T[0]) * f, T[1] + (B[1] - T[1]) * f]), [0, B[0], B[1]]], wTrunk(st), (i) => [i / 8, st])); });
+  M.tube(BN, 'fur');
+  const H = D.head.map((half, j) => M.ring(half.map(HX), j === 0 ? wTrunk(12) : [['head', 1]], (i) => [i / 6, 12 + j]));
+  M.zip(BN[BN.length - 1], H[0], 'head');
+  const eyeK = D.eyeK ?? 1, mouthK = D.mouthK ?? 1;
+  M.tube(H, (k, i) => { const seg = i < 6 ? i : 11 - i; return k >= mouthK && seg === 5 ? 'mouth' : 'head'; }, (k, i) => k === eyeK && (i === 2 || i === 9));
+  M.fan(BN[0], D.rump, [['pelvis', 1]], [0.5, -0.5], 'fur', M.centre(BN[1]));
+  M.fan(H[H.length - 1], HX(D.noseTip), [['head', 1]], [0.4, 20], 'nose', M.centre(H[H.length - 2]));
+  const EYE = D.eye; // an almond inset into each socket, the lids as facets around it
+  for (const s of [1, -1]) {
+    const S = (p) => HX(s > 0 ? p : mirX(p)); const ci = s > 0 ? [2, 3] : [10, 9]; const r0 = H[eyeK], r1 = H[eyeK + 1];
+    const UB = r0[ci[0]], LB = r0[ci[1]], UF = r1[ci[0]], LF = r1[ci[1]]; const ring = [];
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, ca = Math.cos(a); ring.push(M.v(S(EYE.at(ca * EYE.len, Math.sin(a) * EYE.hgt * (1 - 0.28 * ca * ca), -0.0014)), [['head', 1]], [0.42, 13.5])); }
+    const lid = S(addv(EYE.E, EYE.n, -0.012)); const cor = [UF, UB, LB, LF];
+    for (let k = 0; k < 8; k++) M.face(ring[k], ring[(k + 1) % 8], cor[Math.floor(((k + 0.5) / 8) * 4) % 4], 'head', lid);
+    for (let q = 0; q < 4; q++) M.face(cor[q], cor[(q + 1) % 4], ring[(q * 2 + 2) % 8], 'head', lid);
+    M.fan(ring, S(EYE.at(0, 0, -0.0004)), [['head', 1]], [0.42, 13.5], 'eye', S(addv(EYE.E, EYE.n, -0.01)));
+  }
+  let JR = null;
+  if (D.jaw) { // the hinged lower jaw: mouth floor (tongue), lips, the lower side, the underside
+    JR = D.jaw.map(([z, fl, lip, low, bot], k) => M.ring([[0, fl, z], [lip[0], lip[1], z], [low[0], low[1], z], [0, bot, z]].map(HX), k === 0 ? [['jaw', 0.5], ['head', 0.5]] : [['jaw', 1]], (i) => [i / 3, k]));
+    M.tube(JR, (k, i) => ((i < 1 || i > 4) ? 'tongue' : 'jaw'));
+    M.fan(JR[0], HX(D.jawBack), [['jaw', 0.5], ['head', 0.5]], [0.5, -0.5], 'jaw', M.centre(JR[1]));
+    M.fan(JR[JR.length - 1], HX(D.chin), [['jaw', 1]], [0.5, 6], (i) => (i === 0 || i === 5 ? 'tongue' : 'jaw'), M.centre(JR[JR.length - 2]));
+  }
+  const legs = { fore: [], hind: [] };
+  const legRing = ([c, f, b, wo, wi, m], s, w, k, n) => {
+    const pts = [[0, f], [wo * 0.74, f * 0.72], [wo, (f - b) * 0.12], [wo * 0.74, -b * 0.72], [0, -b], [-wi * 0.74, -b * 0.72], [-wi, (f - b) * 0.12], [-wi * 0.74, f * 0.72]];
+    const ww = s > 0 ? w : w.map(([bn, x]) => [mirB(bn), x]);
+    return pts.map(([x, z], i) => { const g = m ? m[i] : 1; return M.v([(c[0] + x * g) * s, c[1], c[2] + z * g], ww, [k / (n - 1), x]); });
+  };
+  const hoof = D.foot === 'hoof', tol = D.legTol ?? 0.022;
+  for (const s of [1, -1]) for (const [TAB, ch, par, key, claw] of [[D.fore, ['farm_L', 'fore_L', 'fpaw_L'], 'spine3', 'fore', D.claw?.[0] ?? 0.0115], [D.hind, ['thigh_L', 'shin_L', 'hock_L'], 'pelvis', 'hind', D.claw?.[1] ?? 0.0105]]) {
+    if (!TAB) continue; const chain = ch.map((n) => [n, J[n][1]]); const n = TAB.length;
+    const WT = TAB.map((r, k) => limbW(par, chain, k, r[0][1], tol));
+    const rings = TAB.map((r, k) => legRing(r, s, WT[k], k, n)); legs[key].push(rings);
+    M.tube(rings, (k) => (hoof ? (k >= n - 2 ? 'hoof' : 'leg') : k >= n - 3 ? 'paw' : 'leg'));
+    const last = TAB[n - 1], lw = WT[n - 1].map(([b, x]) => [s > 0 ? b : mirB(b), x]);
+    M.fan(rings[n - 1], [last[0][0] * s, 0.002, last[0][2] - 0.004], lw, [1, 0], hoof ? 'sole' : 'pad', [last[0][0] * s, 0.06, last[0][2]]);
+    if (!hoof && claw) for (let t = 0; t < 4; t++) { const x = (t - 1.5) * claw, zf = last[0][2] + last[1] - 0.006 - Math.abs(t - 1.5) * 0.004; M.spike([(last[0][0] + x) * s, 0.009 * (D.clawY ?? 1), zf], [0, -0.55, 1], 0.013 * (D.clawL ?? 1), 0.0032 * (D.clawL ?? 1), lw, 'claw', 3); }
+  }
+  let TR = null;
+  if (D.tail) { // rings perpendicular to the axis, alternate points pulled in (faceted fur clumps), twisted per ring
+    const names = []; for (let i = 1; i <= D.tailN; i++) names.push('tail' + i); const pts = names.map((n) => J[n]).concat([D.tailEnd]); const T = D.tail, cl = D.tailClump ?? 0.84, nS = D.tailSides ?? 8;
+    TR = T.map(([p, r], k) => {
+      const nx = T[Math.min(k + 1, T.length - 1)][0], pv = T[Math.max(k - 1, 0)][0]; const d = nrm(sub(k === T.length - 1 ? D.tailTip : nx, k === 0 ? p : pv));
+      const s1 = [1, 0, 0], s2 = nrm(cross(d, s1)); const w = polyW('pelvis', names, pts, p); const out = [];
+      for (let i = 0; i < nS; i++) { const a = ((i + (k % 2) * 0.5) / nS) * Math.PI * 2; const rr = r * (i % 2 ? cl : 1); out.push(M.v(addv(addv(p, s1, Math.sin(a) * rr * 0.92), s2, -Math.cos(a) * rr), w, [k / T.length, (1 + Math.cos(a)) / 2])); }
+      return out;
+    });
+    M.tube(TR, 'tail'); M.fan(TR[TR.length - 1], D.tailTip, [[names[names.length - 1], 1]], [1, 0.5], 'tail', T[T.length - 1][0]);
+  }
+  D.extras?.(M, { H, BN, JR, TR, legs, HX, J, EYE });
+  if (D.zs && D.zs !== 1) { const seen = new Set(); for (const p of M.P) if (!seen.has(p)) { seen.add(p); p[2] *= D.zs; } }
+  return M;
+}
+/** a ruff / mane of broad flat locks along trunk rings: rows of [ring index, profile points, len, width, droop] */
+export function ruff(M, BN, rows, wOf, tag = 'fur') {
+  for (const [ri, pts, len, w, droop = 0.6, out = 0.45] of rows) {
+    const R = BN[ri], c = M.centre(R);
+    for (const i of pts) for (const s of i === 0 || i === 8 ? [1] : [1, -1]) {
+      const v = s > 0 ? R[i] : R[R.length - i]; const p = M.P[v]; const n = nrm([p[0], p[1] - c[1], (p[2] - c[2]) * 0.3]);
+      const dir = nrm(addv([0, -droop, -0.75], n, out)); M.tuft(addv(p, n, -0.004), dir, len, w, w * 0.22, cross(dir, n), M.W[v], tag, M.Q[v]);
+    }
+  }
+}
+/** shared painters for the hard parts: teeth, claws, pads, hooves, tongue, gums; returns true when handled */
+export function paintParts(c, o, P) {
+  const t = c.tag;
+  if (t === 'tooth') { ramp(P.tooth || [221, 210, 184], 0.5 + c.ny * 0.06 + (fh(c.f) - 0.5) * 0.08, o.col); o.ro = 0.35; return true; }
+  if (t === 'claw' || t === 'horn' || t === 'tusk') { const b = P[t] || [46, 41, 37]; const k = t === 'claw' ? 0 : c.q0; ramp(b, 0.46 + c.ny * 0.1 + (t !== 'claw' && Math.sin(k * 60) > 0.6 ? -0.06 : 0) + k * (P[t + 'Tip'] ?? 0), o.col); o.ro = 0.4; return true; }
+  if (t === 'pad') { ramp(P.pad || [51, 46, 47], 0.42 + (K.cells3(c.x / 0.007, 0, c.z / 0.007)[0] < 0.25 ? 0.05 : 0), o.col); o.ro = 0.75; return true; }
+  if (t === 'hoof' || t === 'sole') { const b = P.hoof || [40, 34, 30]; const g = Math.sin(c.y * 900) > 0.7 ? -0.05 : 0; ramp(b, (t === 'sole' ? 0.36 : 0.46 + c.ny * 0.08) + g + (P.cloven && Math.abs(c.x * (c.x < 0 ? -1 : 1) - P.cloven[c.z > 0 ? 0 : 1]) < 0.0025 && c.nz > 0.2 ? -0.12 : 0), o.col); o.ro = 0.45; return true; }
+  if (t === 'tongue') { ramp(c.q0 > 0.27 && c.q1 > 0.6 ? P.lip || [30, 26, 28] : P.tongue || [150, 80, 86], 0.48 + (Math.abs(c.x) < 0.0025 ? -0.1 : 0) + Math.sin(c.z * 420) * 0.03, o.col); o.ro = 0.5; return true; }
+  if (t === 'mouth') { ramp(c.q0 < 0.86 ? P.lip || [30, 26, 28] : P.gum || [74, 37, 41], 0.45 + (Math.sin(c.z * 520) > 0.55 ? 0.07 : 0), o.col); o.ro = 0.5; return true; }
+  return false;
+}
+/** finish an lpGeometry asset: painted material (crisp texels), wound map from sites on the allowed tags */
+export function lpAsset(M, names, coat, { atlas = 512, dens = {}, ok = (t) => t === 'fur' || t === 'leg' || t === 'tail', wounds = 12, wl = 1, gap = 0.13, cone } = {}) {
+  const G = lpGeometry(M, names, { atlas, dens, cone }); const mat = K.paintedMat(lpPaint(M, G, atlas, coat));
+  for (const k of ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap']) if (mat[k]) { mat[k].magFilter = THREE.NearestFilter; mat[k].minFilter = THREE.NearestMipmapLinearFilter; mat[k].needsUpdate = true; }
+  const sites = []; let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let tries = 0; tries < 800 && sites.length < wounds; tries++) { const f = Math.floor(rnd() * M.F.length); if (!ok(M.F[f].tag)) continue; const [a, b, c] = M.F[f].v; const p = [0, 1, 2].map((k) => (M.P[a][k] + M.P[b][k] + M.P[c][k]) / 3);
+    if (sites.some((s) => Math.hypot(...sub(s.p, p)) < gap * wl)) continue; sites.push({ p, n: G.FN[f], len: (0.07 + (sites.length % 3) * 0.03) * 0.85 * wl, wid: (0.011 + (sites.length % 2) * 0.005) * 0.85 * wl }); }
+  const wf = paintWounds(null, { sites, seed: 3, select: (c) => ok(c.tag) });
+  const wound = woundTex(lpPaint(M, G, atlas, (c, o) => { wf(c, o); }, { bg: [255, 0, 0], orm: false }).canvas);
+  return { geo: G.geo, mat, wound };
+}
 
 // =====================================================================================================================
 // THE WOLF
@@ -184,21 +347,17 @@ const HP = [0, 0.895, 0.535], HS = 1.05, HT = [0, -0.014, -0.026], STOP = 0.66, 
 const HX = (p) => { const z = p[2] > STOP ? STOP + (p[2] - STOP) * MZ : p[2]; return [HP[0] + (p[0] - HP[0]) * HS + HT[0], HP[1] + (p[1] - HP[1]) * HS + HT[1], HP[2] + (z - HP[2]) * HS + HT[2]]; };
 const HXi = (c) => { c.x = HP[0] + (c.x - HT[0] - HP[0]) / HS; c.y = HP[1] + (c.y - HT[1] - HP[1]) / HS; const z = HP[2] + (c.z - HT[2] - HP[2]) / HS; c.z = z > STOP ? STOP + (z - STOP) / MZ : z; };
 const O = { Lb: 0.95, Hw: 0.85, W: 0.16, Ln: 0.34, Lh: 0.4, Hd: 0, tail: 4, tailDir: [0, -0.55, -1], tailLen: 0.72 };
-const BONES = quadRows(O);
 const JOINT = {
   pelvis: [0, 0.7, -0.36], spine1: [0, 0.71, -0.14], spine2: [0, 0.72, 0.08], spine3: [0, 0.725, 0.28], neck1: [0, 0.73, 0.39], neck2: [0, 0.79, 0.47], head: [0, 0.85, 0.548], jaw: [0, 0.8, 0.575],
   ear_L: [0.05, 0.9, 0.552], tail1: [0, 0.695, -0.45], tail2: [0, 0.632, -0.525], tail3: [0, 0.548, -0.585], tail4: [0, 0.455, -0.622],
   farm_L: [0.072, 0.585, 0.372], fore_L: [0.078, 0.44, 0.335], fpaw_L: [0.073, 0.148, 0.345], thigh_L: [0.072, 0.645, -0.37], shin_L: [0.09, 0.425, -0.272], hock_L: [0.081, 0.208, -0.428],
 };
 for (const k of ['head', 'jaw', 'ear_L']) JOINT[k] = HX(JOINT[k]);
-const ZS = 0.94; for (const k in JOINT) JOINT[k][2] *= ZS;
-for (const r of BONES) { const k = r[0].endsWith('_R') ? r[0].slice(0, -2) + '_L' : r[0]; if (JOINT[k]) r[2] = r[0].endsWith('_R') ? mirX(JOINT[k]) : JOINT[k].slice(); }
-BONES.tailEnd = [0, 0.33, -0.65 * ZS];
+const ZS = 0.94; // a wolf is only a little longer than tall: the whole animal is compressed front-to-back
+const BONES = quadBones(O, JOINT, ZS, [0, 0.33, -0.65]);
 
 // ---------------------------------------------------------------- anatomy tables (metres; +z forward, +x = left)
-// trunk rings at stations s (the coat and weight tables are indexed by s): [s, z, dorsal y, ventral y, half-widths at FR,
-// landmark bulges {profile index: factor}]; neck rings 9-11: [[top y, z], [throat y, z], widths]. Rings carry 9-point halves.
-const FR = [0.06, 0.2, 0.45, 0.72, 0.92], F7 = [0.05, 0.15, 0.29, 0.45, 0.62, 0.78, 0.92];
+// trunk rings: [s, z, dorsal y, ventral y, half-widths at FR, landmark bulges {profile index: factor}]; neck rings: [[top y, z], [throat y, z], widths, bulges]
 const BODY = [
   [0, -0.468, 0.69, 0.575, [0.03, 0.056, 0.072, 0.064, 0.036]], // rump: ischium, under the tail
   [1, -0.415, 0.737, 0.548, [0.047, 0.086, 0.11, 0.104, 0.058], { 2: 1.05, 3: 1.03 }], // croup, the hip joints
@@ -210,21 +369,18 @@ const BODY = [
   [6, 0.16, 0.784, 0.415, [0.055, 0.098, 0.123, 0.108, 0.056]], // deepest chest, just behind the elbows
   [6.5, 0.21, 0.795, 0.414, [0.054, 0.098, 0.124, 0.109, 0.057], { 1: 1.05, 2: 1.06 }], // behind the scapula
   [7, 0.258, 0.806, 0.42, [0.052, 0.097, 0.124, 0.11, 0.058], { 1: 1.07, 2: 1.07 }], // withers, the shoulder blades
-  [7.5, 0.3, 0.803, 0.432, [0.052, 0.097, 0.123, 0.11, 0.059], { 1: 1.06, 2: 1.05, 4: 1.03 }], // scapula spine, the shoulder mass
-  [8, 0.34, 0.796, 0.45, [0.052, 0.096, 0.12, 0.108, 0.06], { 4: 1.05 }], // front of the shoulder
+  [7.5, 0.3, 0.803, 0.432, [0.054, 0.1, 0.126, 0.114, 0.062], { 1: 1.06, 2: 1.05, 4: 1.04 }], // scapula spine, the shoulder mass
+  [8, 0.34, 0.798, 0.444, [0.056, 0.104, 0.128, 0.118, 0.066], { 4: 1.06, 5: 1.04 }], // front of the shoulder, the chest ruff
 ];
+// the neck carries the ruff: thick, alternate profile points pushed out (shaggy facets)
+const SHAG = { 1: 1.04, 2: 0.98, 3: 1.06, 4: 0.97, 5: 1.07, 6: 0.98 };
 const NECK = [
-  [[0.804, 0.38], [0.495, 0.46], [0.054, 0.096, 0.116, 0.1, 0.052]], // base of the neck, prosternum
-  [[0.838, 0.43], [0.56, 0.522], [0.054, 0.096, 0.112, 0.096, 0.05]], // the ruff, deepest under the throat
-  [[0.87, 0.476], [0.645, 0.542], [0.05, 0.088, 0.102, 0.086, 0.046]], // throat latch
+  [[0.806, 0.38], [0.482, 0.462], [0.062, 0.112, 0.134, 0.122, 0.066], SHAG], // base of the neck, prosternum
+  [[0.842, 0.43], [0.55, 0.52], [0.062, 0.11, 0.13, 0.116, 0.062], SHAG], // the ruff, deepest under the throat
+  [[0.872, 0.476], [0.642, 0.542], [0.054, 0.096, 0.112, 0.096, 0.052], { 3: 1.04, 5: 1.05 }], // throat latch
 ];
 // the eye: centre, gaze (forward-lateral), slant; the socket corners become head-ring vertices
-const EYE = (() => {
-  const E = [0.054, 0.866, 0.611], n = nrm([0.72, 0.06, 0.69]); const up = nrm(sub([0, 1, 0], n.map((x) => x * n[1]))); const t = nrm(cross(n, up)); // forward-medial
-  const th = 0.24, T = nrm(addv(t.map((x) => x * Math.cos(th)), up, -Math.sin(th))), U = nrm(addv(up.map((x) => x * Math.cos(th)), t, Math.sin(th)));
-  const at = (u, v, k = 0) => addv(addv(addv(E, T, u), U, v), n, k);
-  return { E, n, T, U, at, len: 0.0118, hgt: 0.0058, UB: at(-0.0175, 0.0165, 0.004), LB: at(-0.02, -0.0145), LF: at(0.018, -0.0135, -0.001), UF: at(0.0148, 0.0152, 0.0045) };
-})();
+const EYE = makeEye([0.054, 0.866, 0.611], [0.72, 0.06, 0.69], 0.24, 0.0118, 0.0058, { UB: [-0.0175, 0.0165, 0.004], LB: [-0.02, -0.0145], LF: [0.018, -0.0135, -0.001], UF: [0.0148, 0.0152, 0.0045] });
 const HEAD = [
   [[0, 0.905, 0.535], [0.042, 0.9, 0.54], [0.07, 0.876, 0.548], [0.083, 0.826, 0.556], [0.074, 0.788, 0.562], [0.052, 0.762, 0.568], [0, 0.748, 0.578]], // behind the skull, cheek ruff
   [[0, 0.913, 0.582], [0.04, 0.908, 0.585], EYE.UB, EYE.LB, [0.071, 0.806, 0.597], [0.05, 0.786, 0.606], [0, 0.792, 0.61]], // zygomatic arch
@@ -235,69 +391,34 @@ const HEAD = [
   [[0, 0.837, 0.776], [0.014, 0.835, 0.778], [0.021, 0.826, 0.78], [0.024, 0.81, 0.782], [0.022, 0.795, 0.782], [0.019, 0.779, 0.781], [0, 0.783, 0.781]], // nose leather
   [[0, 0.829, 0.789], [0.011, 0.827, 0.791], [0.017, 0.82, 0.793], [0.019, 0.809, 0.795], [0.017, 0.798, 0.794], [0.013, 0.787, 0.79], [0, 0.789, 0.789]], // the nose's front face
 ];
-const NOSE_TIP = [0, 0.81, 0.798];
 // lower jaw rings: [z, mouth-floor y, lip [x, y], lower side [x, y], underside y]
 const JAW = [[0.568, 0.768, [0.048, 0.778], [0.048, 0.75], 0.756], [0.61, 0.768, [0.042, 0.784], [0.039, 0.747], 0.737], [0.66, 0.769, [0.033, 0.784], [0.03, 0.751], 0.741],
   [0.71, 0.769, [0.027, 0.78], [0.025, 0.755], 0.746], [0.752, 0.769, [0.021, 0.776], [0.019, 0.759], 0.752], [0.77, 0.77, [0.014, 0.775], [0.013, 0.762], 0.757]];
-const CHIN = [0, 0.766, 0.779];
-// legs (the _L side): horizontal 8-point rings [centre, front, back, outer, inner]; buried tops, flat soles
-const FORE = [[[0.064, 0.61, 0.36], 0.056, 0.062, 0.036, 0.03], [[0.07, 0.52, 0.352], 0.052, 0.074, 0.038, 0.031], [[0.077, 0.44, 0.33], 0.04, 0.054, 0.035, 0.029],
-  [[0.077, 0.37, 0.333], 0.037, 0.033, 0.03, 0.027], [[0.075, 0.25, 0.34], 0.026, 0.024, 0.022, 0.021], [[0.073, 0.15, 0.345], 0.024, 0.029, 0.023, 0.022],
-  [[0.072, 0.098, 0.352], 0.022, 0.02, 0.022, 0.021], [[0.071, 0.048, 0.368], 0.036, 0.024, 0.029, 0.027], [[0.071, 0.014, 0.372], 0.048, 0.032, 0.032, 0.03]];
-const FORE_W = [[['spine3', 0.65], ['farm_L', 0.35]], [['farm_L', 1]], [['farm_L', 0.45], ['fore_L', 0.55]], [['fore_L', 1]], [['fore_L', 1]], [['fore_L', 0.5], ['fpaw_L', 0.5]], [['fpaw_L', 1]], [['fpaw_L', 1]], [['fpaw_L', 1]]];
-const HIND = [[[0.058, 0.665, -0.365], 0.07, 0.07, 0.04, 0.035], [[0.074, 0.575, -0.345], 0.085, 0.094, 0.05, 0.035], [[0.084, 0.485, -0.31], 0.074, 0.08, 0.046, 0.034],
-  [[0.089, 0.415, -0.298], 0.054, 0.07, 0.04, 0.032], [[0.087, 0.33, -0.355], 0.036, 0.054, 0.032, 0.028], [[0.084, 0.255, -0.403], 0.027, 0.04, 0.025, 0.023],
-  [[0.081, 0.205, -0.427], 0.024, 0.042, 0.024, 0.022], [[0.078, 0.12, -0.418], 0.021, 0.02, 0.02, 0.019], [[0.076, 0.047, -0.405], 0.031, 0.022, 0.026, 0.024],
-  [[0.076, 0.013, -0.398], 0.043, 0.028, 0.029, 0.027]];
-const HIND_W = [[['pelvis', 0.6], ['thigh_L', 0.4]], [['thigh_L', 1]], [['thigh_L', 1]], [['thigh_L', 0.5], ['shin_L', 0.5]], [['shin_L', 1]], [['shin_L', 1]], [['shin_L', 0.45], ['hock_L', 0.55]], [['hock_L', 1]], [['hock_L', 1]], [['hock_L', 1]]];
-// tail: axis points, radii (bushy in the middle), bones
+// legs (the _L side): horizontal 8-point rings [centre, front, back, outer, inner, muscle multipliers per point]; buried tops, flat soles
+// fore: the triceps behind the elbow, the forearm's extensor (front-outer) and flexor (back-inner) masses over a slim cannon
+const FORE = [[[0.064, 0.61, 0.36], 0.06, 0.066, 0.042, 0.034], [[0.071, 0.52, 0.352], 0.058, 0.084, 0.046, 0.036, [1, 1.08, 1, 1.1, 1.06, 1, 1, 1]],
+  [[0.078, 0.44, 0.33], 0.048, 0.062, 0.042, 0.034, [1, 1.12, 1.04, 1, 1.08, 1.12, 1, 1]], [[0.078, 0.37, 0.333], 0.043, 0.038, 0.036, 0.031, [1.04, 1.14, 1, 0.96, 1, 1.12, 1, 1.04]],
+  [[0.075, 0.25, 0.34], 0.029, 0.027, 0.025, 0.023], [[0.073, 0.15, 0.345], 0.026, 0.031, 0.025, 0.023], [[0.072, 0.098, 0.352], 0.023, 0.021, 0.023, 0.022],
+  [[0.071, 0.048, 0.368], 0.037, 0.025, 0.03, 0.028], [[0.071, 0.014, 0.372], 0.049, 0.033, 0.033, 0.031]];
+// hind: the quadriceps over the stifle, the hamstring (biceps femoris) behind, the gaskin, the Achilles tendon to the hock
+const HIND = [[[0.058, 0.665, -0.365], 0.074, 0.074, 0.046, 0.038], [[0.075, 0.575, -0.345], 0.092, 0.1, 0.058, 0.04, [1.06, 1.1, 1, 1.12, 1.04, 1, 1, 1]],
+  [[0.085, 0.485, -0.31], 0.08, 0.088, 0.054, 0.038, [1.1, 1.08, 1, 1.1, 1.06, 1, 1, 1.04]], [[0.09, 0.415, -0.298], 0.06, 0.078, 0.047, 0.035, [1.08, 1.04, 1, 1.06, 1.1, 1.04, 1, 1]],
+  [[0.088, 0.33, -0.355], 0.04, 0.06, 0.036, 0.031, [1, 1, 1, 1.08, 1.12, 1.06, 1, 1]], [[0.084, 0.255, -0.403], 0.029, 0.043, 0.027, 0.024],
+  [[0.081, 0.205, -0.427], 0.025, 0.043, 0.025, 0.023], [[0.078, 0.12, -0.418], 0.022, 0.021, 0.021, 0.02], [[0.076, 0.047, -0.405], 0.032, 0.023, 0.027, 0.025],
+  [[0.076, 0.013, -0.398], 0.044, 0.029, 0.03, 0.028]];
+// tail: axis points, radii (bushy in the middle)
 const TAIL = [[[0, 0.712, -0.425], 0.032], [[0, 0.692, -0.47], 0.04], [[0, 0.648, -0.522], 0.045], [[0, 0.588, -0.563], 0.048], [[0, 0.518, -0.598], 0.048], [[0, 0.447, -0.623], 0.044], [[0, 0.382, -0.638], 0.034]];
-const TAIL_TIP = [0, 0.312, -0.646];
-const TAIL_W = [[['pelvis', 0.5], ['tail1', 0.5]], [['tail1', 1]], [['tail1', 0.5], ['tail2', 0.5]], [['tail2', 1]], [['tail2', 0.4], ['tail3', 0.6]], [['tail3', 0.5], ['tail4', 0.5]], [['tail4', 1]]];
-const wAt = (s) => { const i = Math.max(0, Math.min(TRUNK_W.length - 1.001, s)), k = Math.floor(i), t = i - k; const m = new Map(); for (const [b, x] of TRUNK_W[k]) m.set(b, (m.get(b) || 0) + x * (1 - t)); for (const [b, x] of TRUNK_W[k + 1]) m.set(b, (m.get(b) || 0) + x * t); return [...m].filter(([, x]) => x > 0.01); };
-const TRUNK_W = [[['pelvis', 1]], [['pelvis', 1]], [['pelvis', 0.65], ['spine1', 0.35]], [['spine1', 1]], [['spine1', 0.5], ['spine2', 0.5]], [['spine2', 1]], [['spine2', 0.5], ['spine3', 0.5]], [['spine3', 1]],
-  [['spine3', 0.8], ['neck1', 0.2]], [['neck1', 0.7], ['spine3', 0.3]], [['neck1', 0.4], ['neck2', 0.6]], [['neck2', 0.75], ['head', 0.25]], [['head', 0.8], ['neck2', 0.2]]];
 
-function build() {
-  const M = new LowPoly();
-  // ---- trunk: rump -> chest -> neck (16-vertex rings), zipped into the skull -> nose (12-vertex rings)
-  const legPull = (st, h) => { // the body wall over the shoulder and the haunch follows the limb a little
-    if (h < 0.4 || h > 0.97) return null; const k = Math.min(1, (h - 0.4) / 0.3); const sh = st >= 6 && st <= 9 ? 0.3 - Math.max(0, Math.abs(st - 7.5) - 0.5) * 0.15 : 0, hp = st <= 2 ? (st <= 1.5 ? 0.32 : 0.16) : 0;
-    return sh ? ['farm_L', sh * k] : hp ? ['thigh_L', hp * k] : null;
-  };
-  const wTrunk = (st) => (i) => { const base = wAt(st); const p = legPull(st, i / 8); return p ? [...base.map(([b, x]) => [b, x * (1 - p[1])]), p] : base; };
-  const w7 = (W) => F7.map((f) => { if (f <= FR[0]) return (W[0] * f) / FR[0]; let i = 0; while (i < FR.length - 2 && f > FR[i + 1]) i++; return W[i] + (W[i + 1] - W[i]) * Math.min(1, (f - FR[i]) / (FR[i + 1] - FR[i])); });
-  const BN = [];
-  for (const [st, z, top, bot, W, bulge = {}] of BODY) { const ww = w7(W).map((x, i) => x * (bulge[i] ?? 1)); BN.push(M.ring([[0, top, z], ...F7.map((f, i) => [ww[i], top + (bot - top) * f, z]), [0, bot, z]], wTrunk(st), (i) => [i / 8, st])); }
-  NECK.forEach(([T, B, W], j) => { const st = 9 + j, ww = w7(W); BN.push(M.ring([[0, T[0], T[1]], ...F7.map((f, i) => [ww[i], T[0] + (B[0] - T[0]) * f, T[1] + (B[1] - T[1]) * f]), [0, B[0], B[1]]], wTrunk(st), (i) => [i / 8, st])); });
-  M.tube(BN, 'fur');
-  const H = HEAD.map((half, j) => M.ring(half.map(HX), j === 0 ? wTrunk(12) : [['head', 1]], (i) => [i / 6, 12 + j]));
-  M.zip(BN[BN.length - 1], H[0], 'head');
-  const eyeSeg = (k, i) => k === 1 && (i === 2 || i === 9); // the quad between the eye-socket corners (both sides)
-  M.tube(H, (k, i) => { const seg = i < 6 ? i : 11 - i; return k >= 1 && seg === 5 ? 'mouth' : 'head'; }, eyeSeg);
-  M.fan(BN[0], [0, 0.625, -0.485], [['pelvis', 1]], [0.5, -0.5], 'fur', M.centre(BN[1]));
-  M.fan(H[H.length - 1], HX(NOSE_TIP), [['head', 1]], [0.4, 20], 'nose', M.centre(H[H.length - 2]));
-  // ---- the cheek ruff: broad flat blades flaring out and back below the ears (the wolf's wide face)
+function wolfExtras(M, { H, BN }) {
+  // the cheek ruff: broad flat blades flaring out and back below the ears (the wolf's wide face)
   for (const s of [1, -1]) {
     const X = (p) => (s > 0 ? p : mirX(p)), D = (d) => (s > 0 ? d : mirX(d));
     for (const [b, d, len, w, q] of [[[0.078, 0.836, 0.553], [0.72, -0.2, -0.66], 0.042, 0.02, 0.42], [[0.074, 0.806, 0.557], [0.7, -0.45, -0.55], 0.04, 0.019, 0.58], [[0.06, 0.776, 0.563], [0.55, -0.7, -0.45], 0.034, 0.016, 0.74]])
       M.tuft(HX(X(b)), D(d), len, w, 0.007, [0, 0.4, -1], [['head', 0.7], ['neck2', 0.3]], 'head', [q, 12.2]);
   }
-  // ---- eyes: an almond inset into each socket, the lids as facets around it
-  for (const s of [1, -1]) {
-    const S = (p) => HX(s > 0 ? p : mirX(p)); const r13 = H[1], r14 = H[2]; const ci = s > 0 ? [2, 3] : [10, 9];
-    const UB = r13[ci[0]], LB = r13[ci[1]], UF = r14[ci[0]], LF = r14[ci[1]]; const ring = [];
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, ca = Math.cos(a); ring.push(M.v(S(EYE.at(ca * EYE.len, Math.sin(a) * EYE.hgt * (1 - 0.28 * ca * ca), -0.0014)), [['head', 1]], [0.42, 13.5])); }
-    const lid = S(addv(EYE.E, EYE.n, -0.012)); const cor = [UF, UB, LB, LF]; // corners by angle: 45, 135, 225, 315 degrees
-    for (let k = 0; k < 8; k++) M.face(ring[k], ring[(k + 1) % 8], cor[Math.floor(((k + 0.5) / 8) * 4) % 4], 'head', lid);
-    for (let q = 0; q < 4; q++) M.face(cor[q], cor[(q + 1) % 4], ring[(q * 2 + 2) % 8], 'head', lid);
-    M.fan(ring, S(EYE.at(0, 0, -0.0004)), [['head', 1]], [0.42, 13.5], 'eye', S(addv(EYE.E, EYE.n, -0.01)));
-  }
-  // ---- lower jaw (hinged), tongue floor, black lips, teeth
-  const J = JAW.map(([z, fl, lip, low, bot], k) => M.ring([[0, fl, z], [lip[0], lip[1], z], [low[0], low[1], z], [0, bot, z]].map(HX), k === 0 ? [['jaw', 0.5], ['head', 0.5]] : [['jaw', 1]], (i) => [i / 3, k]));
-  M.tube(J, (k, i) => ((i < 1 || i > 4) ? 'tongue' : 'jaw'));
-  M.fan(J[0], HX([0, 0.762, 0.556]), [['jaw', 0.5], ['head', 0.5]], [0.5, -0.5], 'jaw', M.centre(J[1]));
-  M.fan(J[J.length - 1], HX(CHIN), [['jaw', 1]], [0.5, 6], (i) => (i === 0 || i === 5 ? 'tongue' : 'jaw'), M.centre(J[J.length - 2]));
+  // the neck and chest ruff: heavy locks lying back and down over the throat, a bib on the chest
+  ruff(M, BN, [[12, [4, 5, 6], 0.05, 0.028, 0.75, 0.16], [13, [3, 5, 7], 0.054, 0.03, 0.8, 0.18], [14, [4, 6], 0.046, 0.026, 0.75, 0.16], [11, [6, 7, 8], 0.046, 0.028, 1.4, 0.2]]);
+  // lower jaw teeth
   for (const s of [1, -1]) {
     const S = (p) => HX(s > 0 ? p : mirX(p)); const up = [['head', 1]], lo = [['jaw', 1]];
     M.spike(S([0.021, 0.785, 0.749]), [-0.05 * s, -1, 0.15], 0.022, 0.0045, up, 'tooth', 3, [0, 0, 1]); // upper canine
@@ -305,52 +426,18 @@ function build() {
     for (const [x, z] of [[0.036, 0.664], [0.033, 0.694], [0.029, 0.722]]) M.spike(S([x, 0.787, z]), [0, -1, 0], 0.012, 0.0048, up, 'tooth', 3, [0, 0, 1]);
     for (const [x, z] of [[0.031, 0.68], [0.027, 0.71]]) M.spike(S([x, 0.771, z]), [0, 1, 0], 0.011, 0.0045, lo, 'tooth', 3, [0, 0, 1]);
     for (const x of [0.006, 0.014]) { M.spike(S([x, 0.783, 0.775 - x * 0.3]), [0, -1, 0.1], 0.008, 0.003, up, 'tooth', 3, [0, 0, 1]); M.spike(S([x * 0.9, 0.771, 0.773 - x * 0.3]), [0, 1, 0.1], 0.007, 0.0028, lo, 'tooth', 3, [0, 0, 1]); }
+    // ears: upright triangles with a cupped inner face, tilted out a little
+    ear(M, (p) => HX(s > 0 ? p : mirX(p)), 'ear' + (s > 0 ? '_L' : '_R'), { base: [0.05, 0.89, 0.553], up: [0.2, 1, -0.07], fwd: [0.28, 0.02, 1] });
   }
-  // ---- ears: upright triangles with a cupped inner face, tilted out a little
-  for (const s of [1, -1]) {
-    const S = (p) => HX(s > 0 ? p : mirX(p)); const eb = 'ear' + (s > 0 ? '_L' : '_R');
-    const Bc = [0.05, 0.89, 0.553], au = nrm([0.2, 1, -0.07]), af = nrm([0.28, 0.02, 1]), al = nrm(cross(au, af)); // al: outward (+x)
-    const P = (u, f, l) => S(addv(addv(addv(Bc, au, u), af, f), al, l));
-    const wB = [['head', 0.65], [eb, 0.35]], wE = [[eb, 1]];
-    const A = M.v(P(0, 0.015, -0.03), wB, [0, 0]), B = M.v(P(0, 0.014, 0.032), wB, [0, 1]), C = M.v(P(0, -0.02, 0.029), wB, [0, 1]), D = M.v(P(0, -0.02, -0.027), wB, [0, 0]);
-    const A2 = M.v(P(0.044, 0.009, -0.021), wE, [0.5, 0]), B2 = M.v(P(0.042, 0.008, 0.024), wE, [0.5, 1]), C2 = M.v(P(0.042, -0.011, 0.022), wE, [0.5, 1]), D2 = M.v(P(0.044, -0.011, -0.019), wE, [0.5, 0]);
-    const T = M.v(P(0.079, -0.003, 0.004), wE, [1, 0.6]), I = M.v(P(0.028, -0.005, 0.001), wE, [0.3, 0.5]);
-    const SD = (d) => (s > 0 ? d : mirX(d)); const F = { d: SD(af) }, Bk = { d: SD(af.map((x) => -x)) }, Ou = { d: SD(al) }, In = { d: SD(al.map((x) => -x)) };
-    for (const [a, b] of [[A, B], [B, B2], [B2, T], [T, A2], [A2, A]]) M.face(a, b, I, 'earIn', F);
-    M.quad(D, C, C2, D2, 'ear', Bk); M.face(D2, C2, T, 'ear', Bk);
-    M.quad(B, C, C2, B2, 'ear', Ou); M.face(B2, C2, T, 'ear', Ou);
-    M.quad(A, D, D2, A2, 'ear', In); M.face(A2, D2, T, 'ear', In);
-  }
-  // ---- legs: 8-point rings, front .. outer .. back .. inner; flat padded soles, four claws
-  const legRing = ([c, f, b, wo, wi], s, w, k, n) => {
-    const pts = [[0, f], [wo * 0.74, f * 0.72], [wo, (f - b) * 0.12], [wo * 0.74, -b * 0.72], [0, -b], [-wi * 0.74, -b * 0.72], [-wi, (f - b) * 0.12], [-wi * 0.74, f * 0.72]];
-    const ww = s > 0 ? w : w.map(([bn, x]) => [mirB(bn), x]);
-    return pts.map(([x, z]) => M.v([(c[0] + x) * s, c[1], c[2] + z], ww, [k / (n - 1), x]));
-  };
-  for (const s of [1, -1]) for (const [TAB, WT, claw] of [[FORE, FORE_W, 0.0115], [HIND, HIND_W, 0.0105]]) {
-    const rings = TAB.map((r, k) => legRing(r, s, WT[k], k, TAB.length)); M.tube(rings, (k) => (k >= TAB.length - 3 ? 'paw' : 'leg'));
-    const last = TAB[TAB.length - 1], lw = WT[WT.length - 1].map(([b, x]) => [s > 0 ? b : mirB(b), x]);
-    M.fan(rings[rings.length - 1], [last[0][0] * s, 0.002, last[0][2] - 0.004], lw, [1, 0], 'pad', [last[0][0] * s, 0.06, last[0][2]]);
-    for (let t = 0; t < 4; t++) { const x = (t - 1.5) * claw, zf = last[0][2] + last[1] - 0.006 - Math.abs(t - 1.5) * 0.004; M.spike([(last[0][0] + x) * s, 0.009, zf], [0, -0.55, 1], 0.013, 0.0032, lw, 'claw', 3); }
-  }
-  // ---- tail: rings perpendicular to the axis, alternate points pulled in (faceted fur clumps), twisted per ring
-  const TR = TAIL.map(([p, r], k) => {
-    const nx = TAIL[Math.min(k + 1, TAIL.length - 1)][0], pv = TAIL[Math.max(k - 1, 0)][0]; const d = nrm(sub(k === TAIL.length - 1 ? TAIL_TIP : nx, k === 0 ? p : pv));
-    const s1 = [1, 0, 0], s2 = nrm(cross(d, s1)); const pts = [];
-    for (let i = 0; i < 8; i++) { const a = ((i + (k % 2) * 0.5) / 8) * Math.PI * 2; const rr = r * (i % 2 ? 0.84 : 1); pts.push(M.v(addv(addv(p, s1, Math.sin(a) * rr * 0.92), s2, -Math.cos(a) * rr), TAIL_W[k], [k / TAIL.length, (1 + Math.cos(a)) / 2])); }
-    return pts;
-  });
-  M.tube(TR, 'tail'); M.fan(TR[TR.length - 1], TAIL_TIP, [['tail4', 1]], [1, 0.5], 'tail', TAIL[TAIL.length - 1][0]);
-  // a wolf is only a little longer than tall: compress the whole animal front-to-back (joints follow below)
-  const seen = new Set(); for (const p of M.P) if (!seen.has(p)) { seen.add(p); p[2] *= ZS; }
-  return M;
 }
+const WOLF = { joints: JOINT, body: BODY, neck: NECK, head: HEAD, eye: EYE, noseTip: [0, 0.81, 0.798], rump: [0, 0.625, -0.485], jaw: JAW, jawBack: [0, 0.762, 0.556], chin: [0, 0.766, 0.779],
+  fore: FORE, hind: HIND, foot: 'paw', claw: [0.0115, 0.0105], tail: TAIL, tailTip: [0, 0.312, -0.646], tailN: 4, tailEnd: [0, 0.33, -0.65], HX, zs: ZS, extras: wolfExtras };
 
-// ---------------------------------------------------------------- the coat
+// ---------------------------------------------------------------- the coat (values set for the bright battle light)
 const C = {
-  black: hex('#24211f'), dark: hex('#3e3a36'), griz: hex('#5c5650'), grizL: hex('#857c70'), grey: hex('#756f66'), tan: hex('#8a6c48'), buff: hex('#97805c'),
-  cream: hex('#b3a68b'), white: hex('#c2b79f'), nose: hex('#262326'), lip: hex('#1e1a1c'), gum: hex('#4a2529'), mouth: hex('#63303a'), tongue: hex('#965056'),
-  tooth: hex('#ddd2b8'), pad: hex('#332e2f'), claw: hex('#2e2925'), iris: hex('#c08a2a'), irisL: hex('#dcae4e'), stripe: hex('#4e4339'), earIn: hex('#a99c82'),
+  black: hex('#1d1a18'), dark: hex('#33302c'), griz: hex('#4c4741'), grizL: hex('#70675b'), grey: hex('#625b52'), tan: hex('#7a5a36'), buff: hex('#866b48'),
+  cream: hex('#a19275'), white: hex('#afa287'), nose: hex('#221f22'), lip: hex('#1a1618'), gum: hex('#4a2529'), mouth: hex('#63303a'), tongue: hex('#965056'),
+  tooth: hex('#ddd2b8'), pad: hex('#2e2a2b'), claw: hex('#2a2521'), iris: hex('#c08a2a'), irisL: hex('#dcae4e'), stripe: hex('#433a31'), earIn: hex('#95886e'),
 };
 const FLOW = { body: [0, -0.32, -1], neck: [0, -0.72, -0.7], head: [0, 0.12, -1], leg: [0, -1, 0.06], tail: [0, -0.76, -0.64], ear: [0, 1, 0] };
 // coat bands along the trunk ring index: dorsal saddle depth, the cream underside start
@@ -358,21 +445,16 @@ const SADDLE = [0.24, 0.28, 0.3, 0.3, 0.3, 0.31, 0.35, 0.46, 0.41, 0.35, 0.33, 0
 const PALE = [0.6, 0.74, 0.82, 0.76, 0.78, 0.82, 0.84, 0.82, 0.7, 0.62, 0.56, 0.52, 0.6];
 const HEADY = new Set(['eye', 'tooth', 'tongue', 'mouth', 'nose', 'head', 'jaw', 'ear', 'earIn']);
 const _m = [0, 0, 0], _m2 = [0, 0, 0];
-function eyeLocal(c) { const S = c.x < 0 ? -1 : 1; const d = sub([c.x * S, c.y, c.z], EYE.E); const u = dot(d, EYE.T) / EYE.len, v = dot(d, EYE.U) / EYE.hgt; return [u, v / Math.max(0.2, 1 - 0.28 * u * u)]; }
 /** guard hairs: a thin strand along the axis of some locks (pale agouti or black-tipped), 1-2 texels wide, never blotches */
-const tick = (T, k) => (T.r > 0.21 || Math.abs(T.u) > 0.6 ? 0 : T.g > 0.55 ? 0.17 * k : T.g < 0.22 ? -0.12 * k : 0);
+export const tick = (T, k) => (T.r > 0.21 || Math.abs(T.u) > 0.6 ? 0 : T.g > 0.55 ? 0.17 * k : T.g < 0.22 ? -0.12 * k : 0);
 /** the quiet part of a lock: a little darker at the root, a hair lighter at the tip, faint partings */
-const lockL = (T, a = 1) => ((T.h - 0.5) * 0.03 + Math.max(-0.6, Math.min(0.6, T.u)) * 0.035 + (T.e < 0.04 && T.u < -0.1 ? -0.04 : 0)) * a;
+export const lockL = (T, a = 1) => ((T.h - 0.5) * 0.03 + Math.max(-0.6, Math.min(0.6, T.u)) * 0.035 + (T.e < 0.04 && T.u < -0.1 ? -0.04 : 0)) * a;
+const WEYE = { iris: C.iris, irisL: C.irisL, rim: C.lip };
 function coat(c, o) {
   c.z /= ZS; if ((HEADY.has(c.tag) && c.tag !== 'head') || (c.tag === 'head' && c.q1 >= 11.9)) HXi(c); // paint the head block in its authored space
   const tag = c.tag, S = c.x < 0 ? -1 : 1, ax = Math.abs(c.x); let col = C.grey, L = 0.485 + (fh(c.f) - 0.5) * 0.035; o.ro = 0.93;
   const lowN = K.vnoise(c.x * 6 + 3.1, c.y * 6, c.z * 6) - 0.5;
-  if (tag === 'eye') {
-    const [u, v] = eyeLocal(c); const r = Math.hypot(u, v); const ir = Math.hypot(u - 0.04, (v - 0.06) * 0.9); o.ro = 0.12;
-    if (r > 0.84) { col = C.lip; L = 0.4; } else if (Math.hypot(u - 0.2, v - 0.42) < 0.15) { col = [232, 228, 216]; L = 0.6; } else if (ir < 0.3) { col = [12, 9, 9]; L = 0.4; }
-    else if (ir < 0.68) { col = mixc(C.irisL, C.iris, (ir - 0.3) / 0.38, _m); L = 0.5 + (K.vnoise(Math.atan2(v, u) * 5, ir * 3, 1) - 0.5) * 0.12 - (v > 0.45 ? 0.1 : 0); } else { col = mixc(C.iris, [70, 44, 20], 0.6, _m); L = 0.42; }
-    ramp(col, L, o.col); return;
-  }
+  if (tag === 'eye') { paintEye(c, o, EYE, WEYE); return; }
   if (tag === 'tooth') { ramp(C.tooth, 0.5 + c.ny * 0.06 + (fh(c.f) - 0.5) * 0.08, o.col); o.ro = 0.35; return; }
   if (tag === 'claw') { ramp(C.claw, 0.48 + c.ny * 0.1, o.col); o.ro = 0.4; return; }
   if (tag === 'pad') { ramp(C.pad, 0.42 + (K.cells3(c.x / 0.007, 0, c.z / 0.007)[0] < 0.25 ? 0.05 : 0), o.col); o.ro = 0.75; return; }
@@ -389,7 +471,7 @@ function coat(c, o) {
       const h = c.q0; // 0 floor .. 1/3 lip .. 2/3 lower side .. 1 underside
       if (h < 0.37) { col = C.lip; L = 0.42 + (fh(c.f) - 0.5) * 0.03; } else col = c.z < 0.63 ? mixc(C.cream, C.griz, h > 0.6 ? 0.45 : 0.2, _m) : h > 0.75 ? C.white : C.cream;
     } else {
-      const h = c.q0, s = c.q1; const [u, v] = eyeLocal(c); const er = Math.hypot(u, v); const v2 = h + (T.h - 0.5) * 0.06;
+      const h = c.q0, s = c.q1; const [u, v] = eyeUV(c, EYE); const er = Math.hypot(u, v); const v2 = h + (T.h - 0.5) * 0.06;
       if (s >= 12.9 && h > 0.805 && h < 0.86) { col = C.lip; L = 0.42; } // the black lip line ahead of the mouth corner
       else if (er < 1.3 && s > 12.5 && s < 14.6) { col = C.lip; L = 0.4 + (er - 1) * 0.15; } // dark lid rims
       else if (Math.hypot(u + 0.15, v - 3.05) < 1.0 && s < 15) { col = C.white; } // pale brow spot above the eye
@@ -431,15 +513,8 @@ const BONE_NAMES = BONES.map((b) => b[0]);
 let ASSET = null;
 function A() {
   if (ASSET) return ASSET;
-  const M = build(); const G = lpGeometry(M, BONE_NAMES, { atlas: 512, dens: { head: 1.7, nose: 1.7, mouth: 1.4, tongue: 1.2, eye: 5, earIn: 1.4, ear: 1.4, tooth: 1.2, claw: 1, paw: 1.2 } });
-  const mat = K.paintedMat(lpPaint(M, G, 512, coat)); for (const k of ['map', 'roughnessMap', 'metalnessMap']) if (mat[k]) { mat[k].magFilter = THREE.NearestFilter; mat[k].minFilter = THREE.NearestMipmapLinearFilter; mat[k].needsUpdate = true; }
-  // gore: gashes scattered over the coat (never the eyes, nose, mouth, paws)
-  const ok = (t) => t === 'fur' || t === 'leg' || t === 'tail'; const sites = []; let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-  for (let tries = 0; tries < 600 && sites.length < 12; tries++) { const f = Math.floor(rnd() * M.F.length); if (!ok(M.F[f].tag)) continue; const [a, b, c] = M.F[f].v; const p = [0, 1, 2].map((k) => (M.P[a][k] + M.P[b][k] + M.P[c][k]) / 3);
-    if (sites.some((s) => Math.hypot(...sub(s.p, p)) < 0.13)) continue; sites.push({ p, n: G.FN[f], len: (0.07 + (sites.length % 3) * 0.03) * 0.85, wid: (0.011 + (sites.length % 2) * 0.005) * 0.85 }); }
-  const wf = paintWounds(null, { sites, seed: 3, select: (c) => ok(c.tag) });
-  const wound = woundTex(lpPaint(M, G, 512, (c, o) => { wf(c, o); }, { bg: [255, 0, 0], orm: false }).canvas);
-  ASSET = { geo: G.geo, mat, wound }; return ASSET;
+  ASSET = lpAsset(buildQuad(WOLF), BONE_NAMES, coat, { atlas: 512, dens: { head: 1.7, nose: 1.7, mouth: 1.4, tongue: 1.2, eye: 5, earIn: 1.4, ear: 1.4, tooth: 1.2, claw: 1, paw: 1.2 } });
+  return ASSET;
 }
 
 const CLIPS = {
@@ -466,5 +541,7 @@ const SPEC = {
   gait(P, g, a) { for (const [n, ph] of [['farm_L', 0], ['farm_R', Math.PI], ['thigh_L', Math.PI], ['thigh_R', 0]]) { add(P, n, Math.sin(g + ph) * 0.6 * a); } add(P, 'fore_L', -Math.max(0, Math.cos(g)) * 0.7 * a); add(P, 'fore_R', -Math.max(0, -Math.cos(g)) * 0.7 * a); add(P, 'hock_L', -Math.max(0, -Math.cos(g)) * 0.5 * a); add(P, 'hock_R', -Math.max(0, Math.cos(g)) * 0.5 * a); },
   death: (T, m, ctx) => fallSide(T, m, ctx, { drop: 0.12, rot: 1.38, lift: 0.08, slide: 0.05, t0: 0.3, t1: 0.62 }),
 };
+/** the wolf's tables, for the canids built from it (the fox) */
+export const WOLF_DATA = WOLF;
 export const createWolf = (seed) => createGeneric(SPEC, seed);
 export const warmWolf = () => void A();
