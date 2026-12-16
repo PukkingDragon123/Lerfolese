@@ -113,3 +113,4 @@
 - MODELS (user, final): use the ORIGINAL models (the pre-remake set, restored from commit 90f2a49; the continuous-body/edge-loop remake is dropped). Improve them only a little: more fine detail and texture, cool detailed animations, a more realistic look. Do NOT change the faces or the shapes. Quality bar = the best stylised models on Sketchfab.
 - ACT II gets 8 MORE Thai monsters.
 - UI needs more polish. LOADING SCREEN must be better.
+- THAI MODELS (user, 2026-12-16, overrides 'made in BLENDER'): the Thai creatures must be the SAME STYLE as the original Greek models: built in JS on the same bases (Limbo human engine for humanoids, the existing beast rigs/painters for animals), same texture and detail language. No Blender .glb creatures. Thai flavour comes from costume and attachments, not a different render style.
