@@ -5,57 +5,72 @@
 // torn ear, a scruffy belly). Oddworld-style character: the belly and the hands are pushed; the face is a real raccoon's.
 // Attacks: 'attack' = rear up and SNATCH (both hand-paws grab forward, then clutch the loot to his chest),
 // 'cast' = sit up and stuff his cheeks (chewing), plus hurt and a weighted belly-flop death. Waddle gait.
-import { K, hex, quadRows, sculptQuad, asset, createGeneric, add } from './kit.js';
+import { K, hex, quadRows, createGeneric, add } from './kit.js';
+import { WOLF_DATA, morphQuad, buildQuad, canidHead, quadBones, lpAsset, paintParts, paintEye, eyeUV, ramp, lock, tick, lockL, mixc, fh } from './wolf.js';
 
-const O = { Lb: 0.48, Hw: 0.34, W: 0.1, Ln: 0.1, Lh: 0.2, Hd: -0.01, tail: 5, tailDir: [0, 0.12, -1], tailLen: 0.5 };
-const BONES = quadRows(O);
-const J = Object.fromEntries(BONES.map(([n, , p]) => [n, p]));
-const HJ = J.head; const hy = HJ[1], hz = HJ[2]; const T0 = J.tail1[2];
-const DARK = hex('#2a2624'), WHITE = hex('#e4ddd0'), RING = hex('#3a332e'), RINGL = hex('#a8987e');
-function face(c, o, q, L) { // the bandit mask, white brows and muzzle, the dark nose stripe
-  if (c.z < hz - 0.02 || c.y < hy - 0.06) return;
-  const ax = Math.abs(c.x); const ey = hy + 0.008;
-  if (ax < 0.008 && c.y > hy - 0.005 && c.z > hz + 0.02 && c.z < hz + 0.115) { K.tone(DARK, L * 0.9, o.col); return; }
-  if (Math.abs(c.y - ey) < 0.017 + Math.max(0, ax - 0.04) * 0.25 && c.z > hz + 0.012 && c.z < hz + 0.098 && ax > 0.006) { K.tone(DARK, L * 0.95, o.col); return; }
-  if (c.y > ey + 0.017 && c.y < ey + 0.032 && c.z > hz + 0.025 && ax < 0.05) { K.tone(WHITE, L + 0.05, o.col); return; }
-}
-function rings(c, o, q, L) { const k = Math.floor((T0 - c.z) / 0.06 + (c.y - J.tail1[1]) * 2); if (c.z < T0 - 0.42) { K.tone(DARK, L, o.col); return; } K.tone(k % 2 ? RING : RINGL, L, o.col); }
-function ear(c, o, q, L) { if (c.y > hy + 0.082 || Math.abs(c.x) > 0.072) K.tone(WHITE, L + 0.08, o.col); if (c.x < -0.07 && c.y > hy + 0.07 && c.y < hy + 0.085) K.tone(hex('#5a3a34'), L, o.col); } // a nick in the right ear
-const PAL = {
-  fur: { s: 'fur', c: hex('#857a6c'), back: hex('#5e564c'), backY: 0.55, belly: hex('#a69a86'), fs: 34, strand: 0.32, age: 0.7, skin: hex('#5a4a44') },
-  belly: { s: 'fur', c: hex('#9c907c'), fs: 26, strand: 0.4, age: 0.85 },
-  face: { s: 'fur', c: WHITE, fs: 46, strand: 0.08, fn: face, age: 0 }, cheek: { s: 'fur', c: hex('#d6cebf'), fs: 30, strand: 0.2, fn: face, age: 0 },
-  head: { s: 'fur', c: hex('#7a7064'), fs: 40, strand: 0.12, fn: face, age: 0 },
-  tail: { s: 'fur', c: RINGL, fs: 28, strand: 0.4, fn: rings, age: 0.5 },
-  hand: { s: 'skin', c: hex('#2e2a2a'), age: 0.3 }, leg: { s: 'fur', c: hex('#4a443e'), fs: 36 },
-  nose: { s: 'skin', c: hex('#161414'), L: 0.06, ro: 0.25 }, eye: { s: 'eye', c: hex('#3a2416'), pupil: 'round', pupilR: 0.42 },
-  mouth: { s: 'dark', c: hex('#4a1418') }, ear: { s: 'fur', c: hex('#5a5248'), fs: 40, fn: ear }, default: { s: 'fur', c: hex('#857a6c') },
+// built on the wolf's carnivore anatomy (one continuous faceted body), warped to a real raccoon: short legs, the
+// arched back (the hips the highest point), a heavy barrel belly, a broad skull with a short pointed muzzle
+const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const bump = (z, c, w) => Math.max(0, 1 - ((z - c) / w) ** 2);
+const RACW = (p) => {
+  let [x, y, z] = p; const z0 = z, mz = sm(0.62, 0.74, z0);
+  x *= z0 < 0.3 ? 1.45 : z0 < 0.5 ? 1.45 - ((z0 - 0.3) / 0.2) * 0.25 : 1.2 + 0.16 * sm(0.5, 0.58, z0) - 0.4 * mz; // a fat barrel; a broad skull and cheeks; a fine muzzle
+  if (z > 0.62) z = 0.62 + (z - 0.62) * 0.62; // a short pointed muzzle
+  if (z < 0.4) z = 0.4 + (z - 0.4) * 0.88; // a compact trunk
+  if (z0 < 0.36 && y < 0.62 && y > 0.3) y = 0.62 - (0.62 - y) * (1 + 0.42 * bump(z0, -0.05, 0.42)); // the sagging belly
+  if (y > 0.5) y += 0.12 * bump(z0, -0.22, 0.5) * sm(0.5, 0.65, y); // the humped back, highest over the loins
+  y = y < 0.56 ? y * 0.64 : y - 0.56 * 0.36; // short legs
+  return [x * 0.42, y * 0.42, z * 0.42];
 };
-function sculpt(S) {
-  sculptQuad(S, J, O, { bulk: 1.55, depth: 1.5, tuck: -0.05, legR: 0.95, tags: { body: 'fur', belly: 'belly', leg: 'leg', paw: 'hand' } });
-  // the belly: a sagging barrel, and round haunches
-  S.blob([0, O.Hw * 0.5, -0.02], [0.16, 0.13, 0.2], 'spine1', { k: 0.05, tag: 'belly' }); S.blob([0, O.Hw * 0.6, 0.1], [0.14, 0.12, 0.13], 'spine2', { k: 0.05, tag: 'belly' });
-  S.sym((s, L) => { S.blob([0.1 * s, O.Hw * 0.72, -0.2], [0.09, 0.11, 0.12], ['pelvis', 'thigh' + L], { k: 0.04, tag: 'fur', t0: 0.3, t1: 0.9 }); });
-  S.blob([0, O.Hw * 0.98, 0.02], [0.13, 0.08, 0.24], 'spine2', { k: 0.05, tag: 'fur' }); // a humped back
-  // head: broad skull, fluffy cheek ruffs, a pointed muzzle, button nose, beady eyes, round ears
-  S.blob([0, hy + 0.012, hz + 0.0], [0.075, 0.06, 0.07], 'head', { k: 0.03, tag: 'head', imp: 3 });
-  S.limb([0, hy - 0.004, hz + 0.04], [0, hy - 0.022, hz + 0.125], 0.04, 0.016, 'head', { k: 0.02, tag: 'face', imp: 3 });
-  S.blob([0, hy - 0.019, hz + 0.13], [0.015, 0.012, 0.012], 'head', { k: 0.006, tag: 'nose', imp: 4 });
-  S.sym((s, L) => {
-    S.blob([0.058 * s, hy - 0.018, hz - 0.004], [0.05, 0.042, 0.046], 'head', { k: 0.02, tag: 'cheek', imp: 3 });
-    for (let i = 0; i < 4; i++) S.limb([0.07 * s, hy - 0.02 - i * 0.012, hz - 0.01], [0.105 * s, hy - 0.04 - i * 0.016, hz - 0.035], 0.022, 0.006, 'head', { k: 0.012, tag: 'cheek' });
-    S.blob([0.031 * s, hy + 0.012, hz + 0.066], [0.011, 0.01, 0.009], 'head', { k: 0.004, tag: 'eye', dir: [0.35 * s, 0.12, 0.92], imp: 4 });
-    S.blob([0.048 * s, hy + 0.072, hz - 0.012], [0.028, 0.03, 0.011], 'ear' + L, { k: 0.012, tag: 'ear', rot: [-0.2, 0.3 * s, -0.25 * s], imp: 2 });
-  });
-  S.limb([0, hy - 0.034, hz + 0.04], [0, hy - 0.036, hz + 0.105], 0.026, 0.012, 'jaw', { k: 0.015, tag: 'face', imp: 3 });
-  S.box([0, hy - 0.03, hz + 0.09], [0.022, 0.004, 0.035], 0.002, 'head', { k: 0.004, tag: 'mouth', sub: true });
-  // clever hand-paws with long fingers
-  S.sym((s, L) => { const w = J['fpaw' + L]; for (let i = 0; i < 5; i++) { const x = w[0] + (i - 2) * 0.012; S.limb([x, 0.02, w[2] + 0.03], [x + (i - 2) * 0.004, 0.006, w[2] + 0.062 - Math.abs(i - 2) * 0.008], 0.008, 0.004, 'fpaw' + L, { k: 0.006, tag: 'hand' }); } });
-  // the bushy ringed tail
-  const T = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5']; const tp = T.map((n) => J[n]); tp.push(BONES.tailEnd);
-  S.chain(tp, [0.045, 0.07, 0.078, 0.074, 0.06, 0.03], T, { k: 0.045, tag: 'tail' });
+const RT = [[[0, 0.7, -0.43], 0.036], [[0, 0.68, -0.5], 0.06], [[0, 0.645, -0.58], 0.072], [[0, 0.6, -0.66], 0.076], [[0, 0.55, -0.74], 0.074], [[0, 0.5, -0.81], 0.066], [[0, 0.455, -0.87], 0.052], [[0, 0.42, -0.912], 0.034]];
+const RD = (() => {
+  const D = morphQuad(WOLF_DATA, RACW, { legK: (k, leg) => (k === 0 ? 1.1 : 1.08) });
+  D.tail = RT.map(([p, r]) => [RACW(p), r * 0.42 * 1.45]); D.tailTip = RACW([0, 0.4, -0.935]); D.tailEnd = RACW([0, 0.41, -0.93]); D.tailN = 5;
+  for (const [k, p] of [['tail1', [0, 0.69, -0.46]], ['tail2', [0, 0.655, -0.56]], ['tail3', [0, 0.61, -0.65]], ['tail4', [0, 0.555, -0.74]], ['tail5', [0, 0.49, -0.82]]]) D.joints[k] = RACW(p);
+  D.claw = [0.0115 * 0.5, 0.0105 * 0.5]; D.clawL = 0.42; D.clawY = 0.5; D.legTol = 0.01;
+  D.extras = (M) => canidHead(M, (p) => RACW(WOLF_DATA.HX(p)), { k: 0.42, cheek: 1.5, ear: { h: 0.062, w: 0.04, d: 0.016, mid: 0.6, midW: 0.98, tipW: 0.55, up: [0.32, 1, -0.12] } });
+  return D;
+})();
+const O = { Lb: 0.48, Hw: 0.34, W: 0.1, Ln: 0.1, Lh: 0.2, Hd: -0.01, tail: 5, tailDir: [0, 0.12, -1], tailLen: 0.5 };
+const BONES = quadBones(O, RD.joints, 1, RD.tailEnd);
+const RC = { body: hex('#6a6157'), back: hex('#463f38'), griz: hex('#958977'), belly: hex('#857b6c'), mask: hex('#181514'), white: hex('#cfc8ba'), cream: hex('#aea493'), dark: hex('#2a2521'),
+  ring: hex('#2b2622'), ringL: hex('#9a8a70'), nose: hex('#151313'), lip: hex('#1a1616'), leg: hex('#36302b'), earIn: hex('#9c9282') };
+const RP = { tooth: hex('#ddd2b8'), claw: hex('#1e1a18'), pad: hex('#2a2626'), lip: RC.lip, tongue: hex('#9a5058'), gum: hex('#4a2529') };
+const RFLOW = { body: [0, -0.4, -1], neck: [0, -0.7, -0.7], head: [0, 0.12, -1], leg: [0, -1, 0.06], tail: [0, -0.45, -1], ear: [0, 1, 0] };
+const _r = [0, 0, 0];
+function racCoat(c, o) {
+  const tag = c.tag; let col = RC.body, L = 0.49 + (fh(c.f) - 0.5) * 0.035; o.ro = 0.93;
+  if (paintParts(c, o, RP)) return;
+  if (tag === 'eye') { paintEye(c, o, RD.eye, { iris: hex('#3a2414'), irisL: hex('#5a3a1e'), rim: RC.mask, pr: 0.42 }); return; }
+  const lowN = K.vnoise(c.x * 14 + 3.1, c.y * 14, c.z * 14) - 0.5;
+  if (tag === 'nose' || (tag === 'head' && c.q1 >= 17.9 && c.q0 < 0.64)) { const NT = RD.noseTip, ax = Math.abs(c.x); const nos = c.nz > 0.45 && Math.hypot((ax - 0.003) / 0.0018, (c.y - NT[1] + 0.0003) / 0.0012) < 1; ramp(nos ? [8, 7, 8] : RC.nose, nos ? 0.38 : 0.46 + c.ny * 0.1, o.col); o.ro = 0.42; return; }
+  if (tag === 'head' || tag === 'jaw') {
+    const T = lock(c, RFLOW.head, 0.003, 2.4); L += lockL(T) + lowN * 0.03 + tick(T, 0.4);
+    if (tag === 'jaw') { col = c.q0 < 0.37 ? RC.lip : RC.white; }
+    else {
+      const h = c.q0, s = c.q1, ax = Math.abs(c.x); const [u0, v0] = eyeUV(c, RD.eye); const u = u0 * RD.eye.plen * 1000, v = v0 * RD.eye.phgt * 1000; const v2 = h + (T.h - 0.5) * 0.06; // u, v in mm around the eye
+      const mask = v > -11 - Math.max(0, u) * 0.35 && v < 6 && u > -26 && u < 16 + Math.max(0, -v) * 0.5; // the bandit mask through the eyes, sweeping down onto the muzzle sides
+      if (s >= 12.9 && h > 0.805 && h < 0.86) { col = RC.lip; L = 0.42; }
+      else if (s > 14.4 && v2 < 0.2 && ax < 0.008) col = RC.dark; // the dark stripe down the nose
+      else if (mask && s > 12.4) col = RC.mask;
+      else if (v >= 6 && v < 13 && u > -18 && u < 12) col = RC.white; // white brows
+      else if (s >= 14.4 && v2 > 0.36) col = RC.white; // white muzzle sides and lips
+      else if (s < 12.6) col = v2 < 0.4 ? RC.body : v2 < 0.6 ? RC.cream : RC.white; // the cheek ruff
+      else col = v2 < 0.3 ? mixc(RC.body, RC.griz, 0.25, _r) : RC.griz;
+    }
+  } else if (tag === 'fur') {
+    const s = c.q1, h = c.q0; const T = lock(c, s > 8.6 ? RFLOW.neck : RFLOW.body, 0.006, 2.6); const v = h + (T.h - 0.5) * 0.08 + lowN * 0.05;
+    col = v < 0.26 ? RC.back : v > 0.8 ? RC.belly : RC.body; L += lockL(T, 1.3) + tick(T, 1.1) + lowN * 0.03;
+  } else if (tag === 'leg' || tag === 'paw') {
+    const k = c.q0, T = lock(c, RFLOW.leg, 0.004, 2.4); col = k > 0.42 ? RC.leg : k > 0.3 ? mixc(RC.body, RC.leg, 0.5, _r) : RC.body; if (tag === 'paw') col = RC.dark; L += lockL(T) + tick(T, 0.4);
+  } else if (tag === 'tail') {
+    const T = lock(c, RFLOW.tail, 0.006, 2.2); const k = c.q0 + (T.h - 0.5) * 0.02; const band = Math.floor(k * 10.5); col = k > 0.86 ? RC.ring : band % 2 ? RC.ring : RC.ringL; L += lockL(T, 1.4) + tick(T, 0.6);
+  } else if (tag === 'ear') { col = c.q0 > 0.68 || c.q1 < 0.12 || c.q1 > 0.9 ? RC.white : RC.dark; }
+  else if (tag === 'earIn') { col = c.q0 > 0.7 ? RC.white : RC.earIn; L += (c.q0 - 0.5) * 0.12 - (c.q0 < 0.4 ? 0.1 : 0); }
+  L += c.ny * 0.03 - (c.ny < -0.55 ? 0.04 : 0); ramp(col, L, o.col);
 }
-const A = () => asset('raccoon', { bones: BONES, sculpt, pal: PAL, cell: 0.0095, target: 9000, atlas: 512, maxChart: 0.016, woundScale: 0.5, woundSkip: ['eye', 'nose', 'mouth', 'hand'] });
+let RA = null;
+const A = () => RA || (RA = lpAsset(buildQuad(RD), BONES.map((b) => b[0]), racCoat, { atlas: 512, wl: 0.45, gap: 0.07, dens: { head: 1.9, nose: 1.8, mouth: 1.4, tongue: 1.2, eye: 6, earIn: 1.3, ear: 1.3, tooth: 1.2, paw: 1.3 } }));
 
 const up = { pelvis: [-0.85, 0, 0], thigh_L: [0.75, 0, 0], thigh_R: [0.75, 0, 0], shin_L: [-0.2, 0, 0], shin_R: [-0.2, 0, 0], hock_L: [0.3, 0, 0], hock_R: [0.3, 0, 0], neck1: [0.45, 0, 0], head: [0.3, 0, 0], tail1: [0.5, 0, 0] }; // reared up on his haunches
 const CLIPS = {
@@ -72,7 +87,7 @@ const CLIPS = {
     [0.9, { farm_L: [-0.4, 0, 0.6], farm_R: [0.3, 0, -0.5], fore_L: [-0.5, 0, 0], thigh_L: [-0.3, 0, 0.5], thigh_R: [0.3, 0, -0.4], neck1: [-0.2, 0.4, 0], head: [0.1, 0.4, 0.3], jaw: [0.5, 0, 0], tail1: [0.5, 0, 0], tail2: [0.4, 0, 0] }]],
 };
 const SPEC = {
-  id: 'raccoon', bones: BONES, height: 0.56, asset: A, clips: CLIPS, impact: 0.42, lungeK: 0.05, claws: { O, legR: 0.95, col: '#1c1816', len: 0.9 },
+  id: 'raccoon', bones: BONES, height: 0.42, asset: A, clips: CLIPS, impact: 0.42, lungeK: 0.05,
   follow: { neck2: [24, 0.5], head: [20, 0.42], ear_L: [12, 0.25], ear_R: [12, 0.25], jaw: [18, 0.3], tail1: [7, 0.32], tail2: [6.5, 0.3], tail3: [6, 0.28], tail4: [5.5, 0.26], tail5: [5, 0.25], spine2: [14, 0.35] },
   idle(P, t, st) {
     const br = Math.sin(t * 2.4), sniff = Math.max(0, Math.sin(t * 0.9)) ** 6;
@@ -88,14 +103,14 @@ const SPEC = {
     add(P, 'fore_L', -Math.max(0, Math.cos(g * 1.3)) * 0.6 * a); add(P, 'fore_R', -Math.max(0, -Math.cos(g * 1.3)) * 0.6 * a);
     add(P, 'spine2', 0, 0, Math.sin(g * 1.3) * 0.16 * a); add(P, 'pelvis', 0, Math.sin(g * 1.3) * 0.1 * a, -Math.sin(g * 1.3) * 0.12 * a); add(P, 'tail1', 0, -Math.sin(g * 1.3) * 0.3 * a, 0);
   },
-  props(ctx) { ctx.B.map.head.scale.setScalar(1.28); ctx.vars.jig = 0; ctx.vars.jv = 0; }, // a big round bandit face on the fat body
+  props(ctx) { ctx.vars.jig = 0; ctx.vars.jv = 0; },
   onAct(m, ctx) { if (m === 'hurt') ctx.vars.jv -= 9; if (m === 'attack') ctx.vars.flop = true; },
   // comedy in the body: puffed cheeks while he stuffs them, a belly that jiggles on every hit and on the landing of a flop
   after(dt, t, ctx) {
     const V = ctx.vars, st = ctx.st, B = ctx.B.map; if (V.flop && st.mode === 'attack' && st.modeT > 0.44) { V.flop = false; V.jv -= 14; }
     V.jv += (-V.jig * 170 - V.jv * 7) * dt; V.jig += V.jv * dt; const j = 1 + Math.max(-0.25, Math.min(0.25, V.jig * 0.5));
     if (B.spine2 && !(st.dead > 0)) B.spine2.scale.set(1 / Math.sqrt(j), j, 1 / Math.sqrt(j));
-    const puff = st.mode === 'cast' ? 1 + Math.min(1, st.modeT * 3) * (0.16 + Math.abs(Math.sin(t * 14)) * 0.05) : 1; if (B.head) B.head.scale.set(1.28 * puff, 1.28, 1.28 * (1 + (puff - 1) * 0.4));
+    const puff = st.mode === 'cast' ? 1 + Math.min(1, st.modeT * 3) * (0.16 + Math.abs(Math.sin(t * 14)) * 0.05) : 1; if (B.head) B.head.scale.set(puff, 1, 1 + (puff - 1) * 0.4);
   },
   hover: (t, st) => 0,
   death: (T, m, ctx) => ragdollFall(T, m, ctx),

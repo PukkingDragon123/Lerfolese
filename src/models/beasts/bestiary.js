@@ -9,6 +9,8 @@
 //   bronze_bull     Khalkotauros: a riveted bronze bull with a furnace glowing through every seam, nostrils and maw
 //   ladon           the hundred-voiced serpent of the Hesperides, coiled round a stump that bears three golden apples
 import { K, THREE, hex, quadRows, sculptQuad, asset, createGeneric, curved, rigidSkinned, add, fallSide } from './kit.js';
+import { WOLF_DATA, morphQuad, buildQuad, canidHead, quadBones, lpAsset, paintParts, paintEye, eyeUV, makeEye, ear, horn, ruff, ramp, lock, tick, lockL, mixc, fh, pw, V3 } from './wolf.js';
+const mirX = V3.mirX, mirB = (n) => (n.endsWith('_L') ? n.slice(0, -2) + '_R' : n.endsWith('_R') ? n.slice(0, -2) + '_L' : n);
 
 const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const J = (rows) => Object.fromEntries(rows.map(([n, , p]) => [n, p]));
@@ -90,39 +92,85 @@ const CRAB_SPEC = {
 };
 
 // ================================================================== ERYMANTHIAN BOAR
+// a real wild boar, giant: the wedge body (a towering shoulder hump of bristle, narrow sloping hindquarters), almost no
+// neck, a head a third of the body long ending in the flat snout disc, small eyes high on the skull, small pointed ears,
+// slim legs on cloven hooves with dewclaws, a thin tasselled tail; lower tusks curving up out of the lips, whetters above
 const BO = { Lb: 1.1, Hw: 0.9, W: 0.19, Ln: 0.2, Lh: 0.45, Hd: -0.12, tail: 3, tailDir: [0, -0.7, -0.6], tailLen: 0.32 };
-const BOAR = quadRows(BO); const BJ = J(BOAR);
-const BOAR_PAL = {
-  hide: { s: 'fur', c: hex('#74604a'), back: hex('#4a3c30'), backY: 0.5, belly: hex('#8a7860'), fs: 20, strand: 0.36, flow: 0.4, age: 0.95, skin: hex('#5a4a40') },
-  bristle: { s: 'fur', c: hex('#3a2e26'), fs: 14, strand: 0.5, flow: 0.6, age: 0.6, fn: (c, o, q, L) => { if (K.vnoise(c.x * 60, c.y * 20, c.z * 60) > 0.62) K.tone(hex('#a89070'), L + 0.1, o.col); } }, belly: { s: 'fur', c: hex('#8a7a62'), fs: 26, age: 0.9 },
-  snout: { s: 'skin', c: hex('#8a6a5a'), age: 1 }, nose: { s: 'skin', c: hex('#3a2a28'), ro: 0.3, L: 0.05 }, hoof: { s: 'keratin', c: hex('#221c1a') }, leg: { s: 'fur', c: hex('#54463a'), fs: 30, age: 0.9 },
-  eye: { s: 'eye', c: hex('#4a1e12'), pupil: 'round', pupilR: 0.35 }, ear: { s: 'fur', c: hex('#3a2e26'), fs: 30 }, mouth: { s: 'dark', c: hex('#4a1a1a') },
-  default: { s: 'fur', c: hex('#4e4034') },
+const BEYE = makeEye([0.104, 0.846, 0.79], [0.86, 0.12, 0.48], 0.12, 0.0105, 0.0068, { UB: [-0.019, 0.016, 0.006], LB: [-0.021, -0.015, 0.002], LF: [0.019, -0.014, 0.001], UF: [0.017, 0.016, 0.006] });
+const BD = {
+  joints: { pelvis: [0, 0.78, -0.6], spine1: [0, 0.82, -0.3], spine2: [0, 0.86, 0], spine3: [0, 0.9, 0.3], neck1: [0, 0.86, 0.5], neck2: [0, 0.84, 0.6], head: [0, 0.82, 0.7], jaw: [0, 0.66, 0.76], ear_L: [0.075, 0.93, 0.71],
+    tail1: [0, 0.76, -0.74], tail2: [0, 0.66, -0.782], tail3: [0, 0.56, -0.792], farm_L: [0.12, 0.55, 0.34], fore_L: [0.125, 0.36, 0.3], fpaw_L: [0.12, 0.17, 0.32], thigh_L: [0.12, 0.66, -0.58], shin_L: [0.14, 0.42, -0.5], hock_L: [0.13, 0.22, -0.63] },
+  body: [
+    [0, -0.75, 0.74, 0.6, [0.05, 0.09, 0.115, 0.1, 0.06]], [1, -0.7, 0.79, 0.52, [0.08, 0.14, 0.17, 0.16, 0.09], { 2: 1.05 }], [1.5, -0.64, 0.81, 0.5, [0.09, 0.155, 0.185, 0.17, 0.1], { 1: 1.06 }],
+    [2, -0.56, 0.82, 0.49, [0.09, 0.16, 0.19, 0.175, 0.1]], [3, -0.38, 0.84, 0.47, [0.085, 0.155, 0.185, 0.17, 0.1]], [4, -0.18, 0.87, 0.43, [0.09, 0.17, 0.2, 0.19, 0.11]],
+    [5, 0.02, 0.91, 0.39, [0.095, 0.18, 0.21, 0.2, 0.115]], [6, 0.18, 0.95, 0.36, [0.095, 0.185, 0.215, 0.2, 0.11]], [6.5, 0.26, 0.975, 0.355, [0.09, 0.185, 0.22, 0.2, 0.11], { 1: 1.05, 2: 1.04 }],
+    [7, 0.33, 0.99, 0.36, [0.085, 0.18, 0.22, 0.205, 0.115], { 1: 1.06, 2: 1.05 }], [7.5, 0.4, 0.99, 0.375, [0.085, 0.18, 0.222, 0.21, 0.12], { 2: 1.04, 4: 1.04 }], [8, 0.46, 0.975, 0.4, [0.085, 0.18, 0.218, 0.205, 0.125], { 4: 1.05 }],
+  ],
+  neck: [[[0.965, 0.52], [0.42, 0.55], [0.088, 0.18, 0.215, 0.2, 0.125]], [[0.95, 0.58], [0.46, 0.63], [0.086, 0.172, 0.2, 0.185, 0.115]], [[0.935, 0.635], [0.5, 0.69], [0.08, 0.16, 0.18, 0.165, 0.1]]],
+  head: [
+    [[0, 0.93, 0.675], [0.07, 0.925, 0.68], [0.118, 0.882, 0.686], [0.138, 0.8, 0.692], [0.134, 0.7, 0.698], [0.104, 0.6, 0.705], [0, 0.56, 0.712]],
+    [[0, 0.915, 0.752], [0.066, 0.91, 0.754], BEYE.UB, BEYE.LB, [0.132, 0.74, 0.766], [0.11, 0.645, 0.775], [0, 0.605, 0.78]],
+    [[0, 0.885, 0.815], [0.058, 0.88, 0.817], BEYE.UF, BEYE.LF, [0.118, 0.73, 0.826], [0.095, 0.662, 0.832], [0, 0.636, 0.836]],
+    [[0, 0.842, 0.876], [0.05, 0.837, 0.877], [0.076, 0.812, 0.879], [0.09, 0.762, 0.881], [0.088, 0.712, 0.883], [0.075, 0.677, 0.885], [0, 0.66, 0.886]],
+    [[0, 0.792, 0.946], [0.042, 0.787, 0.947], [0.062, 0.767, 0.949], [0.072, 0.732, 0.951], [0.07, 0.701, 0.953], [0.06, 0.676, 0.954], [0, 0.668, 0.955]],
+    [[0, 0.748, 1.015], [0.036, 0.744, 1.016], [0.052, 0.729, 1.018], [0.058, 0.705, 1.02], [0.056, 0.682, 1.022], [0.048, 0.665, 1.023], [0, 0.661, 1.024]],
+    [[0, 0.728, 1.068], [0.035, 0.725, 1.07], [0.051, 0.71, 1.072], [0.057, 0.689, 1.074], [0.054, 0.667, 1.075], [0.046, 0.652, 1.076], [0, 0.65, 1.076]],
+    [[0, 0.722, 1.083], [0.031, 0.72, 1.084], [0.046, 0.707, 1.085], [0.051, 0.689, 1.086], [0.048, 0.669, 1.087], [0.041, 0.657, 1.087], [0, 0.655, 1.087]],
+  ],
+  eye: BEYE, eyeK: 1, mouthK: 2, noseTip: [0, 0.689, 1.091], rump: [0, 0.66, -0.775],
+  jaw: [[0.8, 0.612, [0.09, 0.64], [0.094, 0.57], 0.525], [0.86, 0.627, [0.074, 0.662], [0.078, 0.595], 0.562], [0.92, 0.636, [0.061, 0.669], [0.062, 0.614], 0.59],
+    [0.98, 0.642, [0.05, 0.671], [0.05, 0.628], 0.613], [1.03, 0.645, [0.042, 0.668], [0.04, 0.635], 0.627], [1.058, 0.646, [0.033, 0.661], [0.03, 0.638], 0.635]],
+  jawBack: [0, 0.58, 0.785], chin: [0, 0.641, 1.068],
+  fore: [[[0.1, 0.6, 0.36], 0.122, 0.122, 0.085, 0.073], [[0.12, 0.5, 0.34], 0.105, 0.117, 0.088, 0.068, [1, 1.08, 1, 1.08, 1.05, 1, 1, 1]], [[0.125, 0.4, 0.31], 0.081, 0.093, 0.073, 0.061],
+    [[0.125, 0.32, 0.31], 0.063, 0.061, 0.056, 0.051, [1.06, 1.1, 1, 1, 1, 1.06, 1, 1]], [[0.123, 0.23, 0.315], 0.049, 0.046, 0.044, 0.041], [[0.122, 0.17, 0.318], 0.048, 0.049, 0.044, 0.041],
+    [[0.121, 0.11, 0.322], 0.034, 0.036, 0.032, 0.03], [[0.12, 0.068, 0.33], 0.038, 0.043, 0.036, 0.034], [[0.12, 0.04, 0.345], 0.046, 0.035, 0.039, 0.037], [[0.12, 0.0, 0.356], 0.055, 0.031, 0.044, 0.041]],
+  hind: [[[0.1, 0.7, -0.58], 0.134, 0.134, 0.085, 0.073], [[0.13, 0.6, -0.56], 0.146, 0.159, 0.098, 0.073, [1.05, 1.1, 1, 1.1, 1.05, 1, 1, 1]], [[0.14, 0.5, -0.53], 0.122, 0.134, 0.085, 0.067, [1.08, 1.05, 1, 1.08, 1.05, 1, 1, 1]],
+    [[0.145, 0.42, -0.5], 0.085, 0.104, 0.073, 0.059], [[0.14, 0.34, -0.55], 0.059, 0.085, 0.055, 0.049, [1, 1, 1, 1.06, 1.1, 1.04, 1, 1]], [[0.135, 0.27, -0.6], 0.044, 0.061, 0.041, 0.038],
+    [[0.13, 0.22, -0.625], 0.039, 0.057, 0.038, 0.035], [[0.128, 0.14, -0.605], 0.034, 0.034, 0.031, 0.03], [[0.127, 0.075, -0.585], 0.036, 0.04, 0.034, 0.032], [[0.127, 0.04, -0.57], 0.044, 0.035, 0.038, 0.036],
+    [[0.127, 0.0, -0.561], 0.053, 0.031, 0.043, 0.04]],
+  foot: 'hoof', legTol: 0.03,
+  tail: [[[0, 0.78, -0.722], 0.034], [[0, 0.742, -0.764], 0.024], [[0, 0.68, -0.784], 0.019], [[0, 0.6, -0.792], 0.017], [[0, 0.535, -0.795], 0.024], [[0, 0.49, -0.795], 0.027]],
+  tailTip: [0, 0.44, -0.795], tailN: 3, tailEnd: [0, 0.46, -0.795], tailSides: 6,
+  extras(M, { BN, H }) {
+    // the bristle crest: stiff dark blades from the poll down the hump to mid-back
+    ruff(M, BN, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((i) => [i, [0, 1], 0.06 + Math.sin(((i - 5) / 9) * Math.PI) * 0.05, 0.042, 0.25, 0.6]), null, 'crest');
+    for (const s of [1, -1]) {
+      const X = (p) => (s > 0 ? p : mirX(p)), up = [['head', 1]], lo = [['jaw', 1]], ee = 'ear' + (s > 0 ? '_L' : '_R');
+      ear(M, X, ee, { base: [0.064, 0.912, 0.712], up: [0.3, 1, -0.25], fwd: [0.25, 0.05, 1], h: 0.1, w: 0.042, d: 0.02, mid: 0.5, midW: 0.85, tipW: 0.2 });
+      horn(M, [[0.05, 0.645, 0.97], [0.068, 0.672, 0.985], [0.085, 0.705, 0.99], [0.095, 0.74, 0.978], [0.096, 0.765, 0.955]].map(X), [0.012, 0.011, 0.009, 0.006, 0.001], lo, 'tusk', 5); // the lower tusk
+      horn(M, [[0.052, 0.67, 0.955], [0.068, 0.685, 0.958], [0.08, 0.705, 0.95], [0.084, 0.722, 0.936]].map(X), [0.009, 0.008, 0.005, 0.001], up, 'tusk', 5); // the whetter
+      for (const [z, y] of [[0.84, 0.75], [0.82, 0.72], [0.8, 0.69]]) M.tuft(X([0.126, y, z]), X([0.6, -0.5, -0.6]), 0.07, 0.024, 0.006, [0, 1, 0], up, 'crest', [0.6, 13]); // cheek whiskers of bristle
+    }
+  },
 };
-function boarSculpt(S) {
-  const { Hw } = BO;
-  sculptQuad(S, BJ, BO, { bulk: 1.32, depth: 1.2, tuck: 0.04, hoof: true, legR: 0.9, tags: { body: 'hide', belly: 'belly', leg: 'leg', paw: 'hoof' } });
-  S.blob([0, Hw * 1.14, 0.22], [0.27, 0.2, 0.38], ['spine2', 'spine3'], { k: 0.08, tag: 'hide' }); // the great shoulder hump
-  S.limb([0, 0.98, 0.48], [0, 0.94, 0.68], 0.27, 0.19, ['neck1', 'neck2'], { k: 0.06, tag: 'hide' });
-  S.blob([0, 0.93, 0.74], [0.15, 0.17, 0.17], 'head', { k: 0.05, tag: 'hide', imp: 3 });
-  S.limb([0, 0.9, 0.82], [0, 0.8, 1.08], 0.11, 0.072, 'head', { k: 0.04, tag: 'snout', imp: 3 });
-  S.blob([0, 0.79, 1.1], [0.075, 0.062, 0.03], 'head', { k: 0.015, tag: 'nose', imp: 4 });
-  S.sym((s) => S.box([0.028 * s, 0.79, 1.13], [0.012, 0.016, 0.02], 0.006, 'head', { k: 0.004, tag: 'mouth', sub: true }));
-  S.limb([0, 0.82, 0.8], [0, 0.76, 1.0], 0.085, 0.05, 'jaw', { k: 0.03, tag: 'snout', imp: 3 });
-  S.box([0, 0.795, 0.95], [0.05, 0.006, 0.08], 0.003, 'head', { k: 0.006, tag: 'mouth', sub: true, rot: [0.3, 0, 0] });
-  S.sym((s, L) => {
-    S.blob([0.095 * s, 0.985, 0.85], [0.016, 0.014, 0.014], 'head', { k: 0.005, tag: 'eye', dir: [0.6 * s, 0.1, 0.8], imp: 4 });
-    S.blob([0.1 * s, 1.0, 0.86], [0.035, 0.018, 0.03], 'head', { k: 0.012, tag: 'hide', imp: 3 }); // a heavy brow over the small eye
-    S.blob([0.1 * s, 1.07, 0.7], [0.04, 0.07, 0.016], 'ear' + L, { k: 0.02, tag: 'ear', rot: [-0.4, 0.5 * s, -0.4 * s], imp: 2 });
-    for (let i = 0; i < 4; i++) S.limb([0.12 * s, 0.9 - i * 0.03, 0.72], [0.2 * s, 0.84 - i * 0.04, 0.62], 0.04, 0.008, 'head', { k: 0.015, tag: 'bristle' }); // cheek whiskers of bristle
-  });
-  for (let i = 0; i < 16; i++) { // the bristle ridge from crown to rump
-    const k = i / 15; const z = 0.72 - k * 1.2; const y = 1.0 + Math.sin(Math.min(1, k * 1.6) * Math.PI) * 0.18 - k * 0.12; const bn = k < 0.2 ? 'neck2' : k < 0.45 ? 'spine3' : k < 0.7 ? 'spine2' : 'spine1';
-    S.limb([0, y + 0.02, z], [0, y + 0.13 - k * 0.04, z - 0.07], 0.05, 0.008, bn, { k: 0.03, tag: 'bristle' });
-  }
-  const T = ['tail1', 'tail2', 'tail3']; const tp = T.map((n) => BJ[n]); tp.push(BOAR.tailEnd); S.chain(tp, [0.03, 0.02, 0.018, 0.03], T, { k: 0.02, tag: 'bristle' });
+const BOAR = quadBones(BO, BD.joints, 1, BD.tailEnd);
+const BC = { hair: hex('#3b2f27'), dark: hex('#241c17'), black: hex('#1a1512'), griz: hex('#6a5846'), grizL: hex('#857058'), face: hex('#4a3c31'), snout: hex('#5c4642'), disc: hex('#6a4c48'), lip: hex('#2a201e') };
+const BP = { tooth: hex('#e2d6b8'), tusk: hex('#d8ccae'), tuskTip: 0.08, claw: hex('#201a16'), hoof: hex('#2a221d'), cloven: [0.12, 0.127], lip: BC.lip, tongue: hex('#8a4a4e'), gum: hex('#4a2a2a') };
+const BFLOW = { body: [0, -0.5, -1], head: [0, 0.2, -1], leg: [0, -1, 0.05], crest: [0, 0.6, -1] };
+function boarCoat(c, o) {
+  const tag = c.tag; let col = BC.hair, L = 0.48 + (fh(c.f) - 0.5) * 0.04; o.ro = 0.9;
+  if (tag === 'tusk') { ramp(BP.tusk, 0.5 + c.ny * 0.06 + (Math.sin(c.q0 * 40) > 0.7 ? -0.05 : 0) - (c.q0 < 0.25 ? 0.12 : 0), o.col); o.ro = 0.35; return; }
+  if (paintParts(c, o, BP)) return;
+  if (tag === 'eye') { paintEye(c, o, BD.eye, { iris: hex('#5a3018'), irisL: hex('#7a4a24'), rim: BC.black, pr: 0.32 }); return; }
+  const lowN = K.vnoise(c.x * 7 + 1.3, c.y * 7, c.z * 7) - 0.5;
+  if (tag === 'nose') { const nos = Math.hypot((Math.abs(c.x) - 0.017) / 0.008, (c.y - 0.69) / 0.012) < 1; ramp(nos ? [14, 10, 10] : BC.disc, nos ? 0.36 : 0.47 + (K.cells3(c.x / 0.006, c.y / 0.006, 1)[0] < 0.2 ? -0.05 : 0), o.col); o.ro = 0.5; return; }
+  if (tag === 'crest') { const T = lock(c, BFLOW.crest, 0.006, 3); col = c.q0 > 0.5 || T.g > 0.6 ? BC.griz : BC.black; L += lockL(T, 2) + tick(T, 1.2); ramp(col, L, o.col); return; }
+  const T = lock(c, tag === 'leg' || tag === 'hoof' ? BFLOW.leg : tag === 'head' || tag === 'jaw' ? BFLOW.head : BFLOW.body, tag === 'fur' ? 0.016 : 0.01, 3.4);
+  if (tag === 'head' || tag === 'jaw') {
+    const s = c.q1, h = c.q0;
+    if (tag === 'jaw') col = h < 0.37 ? BC.lip : h > 0.7 ? BC.dark : BC.face;
+    else if (s > 17.4) col = BC.snout; // the bare snout before the disc
+    else { const [u, v] = eyeUV(c, BD.eye); const er = Math.hypot(u, v); col = er < 1.4 ? BC.black : s > 15.6 ? mixc(BC.face, BC.snout, (s - 15.6) / 1.8, [0, 0, 0]) : h > 0.55 ? mixc(BC.face, BC.griz, 0.3, [0, 0, 0]) : BC.face; if (er > 1.4 && er < 2.6 && v > 0) col = BC.dark; }
+    L += lockL(T) + tick(T, 0.6);
+  } else if (tag === 'fur') {
+    const s = c.q1, h = c.q0 + lowN * 0.06; col = h < 0.24 || (s > 8.6 && h < 0.4) ? BC.dark : h > 0.78 ? BC.dark : T.g > 0.82 ? mixc(BC.hair, BC.griz, 0.25, [0, 0, 0]) : BC.hair; L += lockL(T, 2.2) + (T.r < 0.12 && T.g > 0.6 ? 0.05 : 0) + lowN * 0.05;
+  } else if (tag === 'leg') { col = c.q0 > 0.35 ? BC.black : BC.dark; L += lockL(T) + tick(T, 0.5); }
+  else if (tag === 'tail') { col = c.q0 > 0.6 ? BC.black : BC.dark; L += tick(T, 0.8); }
+  else if (tag === 'ear' || tag === 'earIn') { col = tag === 'earIn' ? BC.griz : BC.dark; L += lockL(T) + tick(T, 0.8) - (tag === 'earIn' && c.q0 < 0.4 ? 0.1 : 0); }
+  L += c.ny * 0.03 - (c.ny < -0.55 ? 0.04 : 0); ramp(col, L, o.col);
 }
-const boarA = () => asset('boar', { bones: BOAR, sculpt: boarSculpt, pal: BOAR_PAL, cell: 0.017, target: 10000, atlas: 512, maxChart: 0.025, woundScale: 0.9, woundSkip: ['eye', 'nose', 'mouth', 'hoof'] });
+let BOARA = null;
+const boarA = () => BOARA || (BOARA = lpAsset(buildQuad(BD), BOAR.map((b) => b[0]), boarCoat, { atlas: 512, dens: { head: 1.5, nose: 1.6, mouth: 1.3, eye: 6, ear: 1.3, earIn: 1.3, tusk: 1.4, crest: 1.1, hoof: 1.2 } }));
 const BOAR_CLIPS = {
   attack: [[0, {}], [0.3, { _pos: [0, -0.06, -0.2], pelvis: [0.1, 0, 0], neck1: [0.35, 0, 0], head: [0.3, 0, 0], farm_L: [0.4, 0, 0], farm_R: [0.3, 0, 0], thigh_L: [-0.4, 0, 0], thigh_R: [-0.45, 0, 0] }],
     [0.42, { _pos: [0, 0.04, 0.55], neck1: [0.25, 0, 0], head: [-0.55, 0.2, 0.2], jaw: [0.3, 0, 0], farm_L: [-0.8, 0, 0], farm_R: [-0.7, 0, 0], thigh_L: [0.5, 0, 0], thigh_R: [0.5, 0, 0] }], // the upward tusk rip
@@ -132,13 +180,8 @@ const BOAR_CLIPS = {
   die: [[0, {}], [0.2, { neck1: [-0.3, 0.2, 0], head: [-0.3, 0.3, 0.2], jaw: [0.5, 0, 0] }], [0.6, { farm_L: [0.5, 0, 0.3], farm_R: [0.5, 0, -0.3], thigh_L: [-0.5, 0, 0.3], thigh_R: [-0.5, 0, -0.3], head: [0.3, 0, 0], jaw: [0.4, 0, 0] }]],
 };
 const BOAR_SPEC = {
-  id: 'boar', bones: BOAR, height: 1.25, asset: boarA, clips: BOAR_CLIPS, impact: 0.42, lungeK: 0.08,
+  id: 'boar', bones: BOAR, height: 1.1, asset: boarA, clips: BOAR_CLIPS, impact: 0.42, lungeK: 0.08,
   follow: { neck2: [20, 0.5], head: [18, 0.45], ear_L: [10, 0.25], ear_R: [10, 0.25], jaw: [16, 0.3], tail1: [9, 0.25], tail2: [8, 0.25], tail3: [7, 0.25] },
-  props(ctx) { // up-curled ivory tusks from the lower jaw, and a pair of shorter whetters above
-    const tusk = K.uvMat('boar-tusk', 16, 48, (u, v, o) => K.tone(v > 0.8 ? hex('#8a7a5a') : hex('#e6dcc0'), K.band(0.58 + Math.cos(u * 6.28) * 0.2 - v * 0.12 + (Math.sin(v * 60) > 0.85 ? -0.08 : 0), 3), o.col));
-    const parts = []; for (const s of [-1, 1]) { parts.push([curved([0.06 * s, 0.79, 0.98], [0.35 * s, 1, 0.2], 0.2, 0.024, [0.05 * s, -0.02, -0.12], 7, 6), 'jaw'], [curved([0.055 * s, 0.82, 1.0], [0.5 * s, 0.5, 0.4], 0.07, 0.014, [0, -0.02, 0], 5, 5), 'head']); }
-    rigidSkinned(ctx.B, parts, ctx.own(tusk), ctx.model);
-  },
   idle(P, t, st) {
     const br = Math.sin(t * 1.5), snort = Math.max(0, Math.sin(t * 0.55)) ** 12;
     add(P, 'spine2', br * 0.022); add(P, 'neck1', 0.06 + snort * 0.1, Math.sin(t * 0.4) * 0.1); add(P, 'head', 0.06 - snort * 0.25, Math.sin(t * 0.4 + 0.5) * 0.12, Math.sin(t * 0.3) * 0.06);
@@ -151,35 +194,76 @@ const BOAR_SPEC = {
 };
 
 // ================================================================== TEUMESSIAN FOX
-const FO = { Lb: 0.62, Hw: 0.5, W: 0.085, Ln: 0.24, Lh: 0.28, Hd: 0.03, tail: 5, tailDir: [0, 0.18, -1], tailLen: 0.8 };
-const FOX = quadRows(FO); const FJ = J(FOX); const FH = FJ.head;
-const foxTail = (c, o, q, L) => { if (c.z < FOX.tailEnd[2] + 0.16) K.tone(hex('#efe6d6'), L + 0.05, o.col); };
-const FOX_PAL = {
-  fur: { s: 'fur', c: hex('#b4602a'), back: hex('#8a4420'), backY: 0.55, belly: hex('#e6dac6'), fs: 34, strand: 0.26, age: 0.5, skin: hex('#6a4a3a') },
-  white: { s: 'fur', c: hex('#ece2d2'), fs: 40, strand: 0.14, age: 0.2 }, sock: { s: 'fur', c: hex('#2a201c'), fs: 40, age: 0.3 }, tail: { s: 'fur', c: hex('#b8642c'), back: hex('#8e4a22'), fs: 18, strand: 0.42, flow: 0.5, fn: foxTail, age: 0.3 },
-  ear: { s: 'fur', c: hex('#9a4e24'), fs: 40, fn: (c, o, q, L) => { if (c.y > FH[1] + 0.09) K.tone(hex('#221a18'), L, o.col); } }, nose: { s: 'skin', c: hex('#1c1616'), ro: 0.25, L: 0.05 },
-  eye: { s: 'eye', c: hex('#d89a2a'), pupil: 'slit', rim: hex('#1a1210') }, mouth: { s: 'dark', c: hex('#4a1418') }, default: { s: 'fur', c: hex('#b4602a') },
+// the fox is built on the wolf's anatomy (both are Canis-shaped canids), warped to a red fox: a slimmer, longer body on
+// relatively shorter legs, a narrower skull and a long fine pointed muzzle, much bigger ears and the enormous brush
+const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const FOXW = (p) => {
+  let [x, y, z] = p; const m = sm(0.62, 0.74, z);
+  x *= 0.84 * (1 - 0.1 * sm(0.5, 0.6, z) - 0.2 * m); // slender; a narrow skull, a fine muzzle
+  if (z > 0.6) { const yc = 0.81; y = yc + (y - yc) * (1 - 0.16 * m); z = 0.6 + (z - 0.6) * 1.12; } // the long pointed muzzle
+  y = y < 0.56 ? y * 0.9 : y - 0.056; // relatively shorter legs
+  return [x * 0.6, y * 0.6, z * 0.6];
 };
-function foxSculpt(S) {
-  sculptQuad(S, FJ, FO, { bulk: 0.78, depth: 1.05, tuck: 0.26, legR: 0.85, tags: { body: 'fur', belly: 'white', leg: 'sock', paw: 'sock' } });
-  const [, hy, hz] = FH;
-  S.limb([0, 0.56, 0.3], [0, 0.66, 0.47], 0.09, 0.066, ['neck1', 'neck2'], { k: 0.04, tag: 'fur' });
-  S.blob([0, 0.5, 0.36], [0.075, 0.1, 0.07], 'spine3', { k: 0.04, tag: 'white' }); // a white bib
-  S.blob([0, hy + 0.008, hz + 0.01], [0.072, 0.062, 0.078], 'head', { k: 0.03, tag: 'fur', imp: 3 });
-  S.limb([0, hy - 0.005, hz + 0.05], [0, hy - 0.03, hz + 0.2], 0.04, 0.013, 'head', { k: 0.02, tag: 'fur', imp: 3 }); // a long narrow muzzle
-  S.blob([0, hy - 0.031, hz + 0.205], [0.013, 0.011, 0.011], 'head', { k: 0.005, tag: 'nose', imp: 4 });
-  S.limb([0, hy - 0.03, hz + 0.05], [0, hy - 0.042, hz + 0.18], 0.028, 0.01, 'jaw', { k: 0.015, tag: 'white', imp: 3 });
-  S.box([0, hy - 0.036, hz + 0.13], [0.018, 0.004, 0.06], 0.002, 'head', { k: 0.004, tag: 'mouth', sub: true });
-  S.sym((s, L) => {
-    S.blob([0.05 * s, hy - 0.018, hz + 0.02], [0.042, 0.034, 0.04], 'head', { k: 0.018, tag: 'white', imp: 3 }); // cheek ruffs
-    for (let i = 0; i < 3; i++) S.limb([0.06 * s, hy - 0.02 - i * 0.012, hz], [0.11 * s, hy - 0.05 - i * 0.015, hz - 0.03], 0.02, 0.005, 'head', { k: 0.01, tag: 'white' });
-    S.blob([0.03 * s, hy + 0.022, hz + 0.06], [0.013, 0.01, 0.011], 'head', { k: 0.004, tag: 'eye', dir: [0.42 * s, 0.1, 0.9], imp: 4 });
-    S.blob([0.058 * s, hy + 0.1, hz - 0.012], [0.04, 0.075, 0.013], 'ear' + L, { k: 0.015, tag: 'ear', rot: [-0.12, 0.35 * s, -0.22 * s], imp: 2 }); // huge ears
-  });
-  const T = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5']; const tp = T.map((n) => FJ[n]); tp.push(FOX.tailEnd);
-  S.chain(tp, [0.05, 0.09, 0.12, 0.125, 0.105, 0.035], T, { k: 0.05, tag: 'tail' }); // the enormous brush
+const FT = [[[0, 0.712, -0.43], 0.036], [[0, 0.698, -0.5], 0.058], [[0, 0.668, -0.6], 0.08], [[0, 0.626, -0.71], 0.096], [[0, 0.578, -0.82], 0.104], [[0, 0.528, -0.93], 0.1], [[0, 0.478, -1.03], 0.086], [[0, 0.432, -1.12], 0.062], [[0, 0.398, -1.18], 0.036]];
+const FD = (() => {
+  const D = morphQuad(WOLF_DATA, FOXW, { legK: (k) => (k === 0 ? 0.95 : 0.86) });
+  D.tail = FT.map(([p, r]) => [FOXW(p), r * 0.6 * 0.84]); D.tailTip = FOXW([0, 0.38, -1.215]); D.tailEnd = FOXW([0, 0.385, -1.2]); D.tailN = 5;
+  for (const [k, p] of [['tail1', [0, 0.71, -0.45]], ['tail2', [0, 0.674, -0.58]], ['tail3', [0, 0.61, -0.74]], ['tail4', [0, 0.54, -0.9]], ['tail5', [0, 0.47, -1.04]]]) D.joints[k] = FOXW(p);
+  D.claw = [0.0115 * 0.52, 0.0105 * 0.52]; D.clawL = 0.55; D.clawY = 0.6; D.legTol = 0.014;
+  D.extras = (M) => canidHead(M, (p) => FOXW(WOLF_DATA.HX(p)), { k: 0.55, cheek: 1.2, ear: { h: 0.13, w: 0.047, d: 0.02, mid: 0.55, midW: 0.8, up: [0.26, 1, -0.05] } });
+  return D;
+})();
+const FO = { Lb: 0.62, Hw: 0.5, W: 0.085, Ln: 0.24, Lh: 0.28, Hd: 0.03, tail: 5, tailDir: [0, 0.18, -1], tailLen: 0.8 };
+const FOX = quadBones(FO, FD.joints, 1, FD.tailEnd);
+const FX = { rust: hex('#94461a'), rustD: hex('#6e3214'), orange: hex('#ab5a24'), pale: hex('#b47f50'), cream: hex('#cbbca2'), white: hex('#d5cab6'), sock: hex('#211915'), dark: hex('#36271d'),
+  nose: hex('#1c1818'), lip: hex('#191416'), earIn: hex('#bdac90'), grey: hex('#6e6054') };
+const FOXP = { tooth: hex('#ddd2b8'), claw: hex('#241e1a'), pad: hex('#2a2424'), lip: FX.lip, tongue: hex('#a05058'), gum: hex('#4a2529') };
+const FEYE = { iris: hex('#c4841e'), irisL: hex('#e6b04c'), rim: FX.lip, pupil: 'slit' };
+const FFLOW = { body: [0, -0.3, -1], neck: [0, -0.7, -0.7], head: [0, 0.12, -1], leg: [0, -1, 0.06], tail: [0, -0.4, -1], ear: [0, 1, 0] };
+const _f = [0, 0, 0];
+function foxCoat(c, o) {
+  const tag = c.tag, ax = Math.abs(c.x); let col = FX.orange, L = 0.49 + (fh(c.f) - 0.5) * 0.035; o.ro = 0.93;
+  const lowN = K.vnoise(c.x * 10 + 3.1, c.y * 10, c.z * 10) - 0.5;
+  if (paintParts(c, o, FOXP)) return;
+  if (tag === 'eye') { paintEye(c, o, FD.eye, FEYE); return; }
+  if (tag === 'nose' || (tag === 'head' && c.q1 >= 17.9 && c.q0 < 0.64)) {
+    const NT = FD.noseTip; const nos = c.nz > 0.45 && Math.hypot((ax - 0.0042) / 0.0024, (c.y - NT[1] + 0.0004) / 0.0016) < 1;
+    const cob = K.cells3(c.x / 0.0014, c.y / 0.0014, c.z / 0.0014); ramp(nos ? [8, 7, 8] : FX.nose, nos ? 0.38 : 0.45 + c.ny * 0.1 + (cob[1] - cob[0] < 0.12 ? -0.05 : 0.01), o.col); o.ro = 0.42; return;
+  }
+  if (tag === 'head' || tag === 'jaw') {
+    const T = lock(c, FFLOW.head, 0.004, 2.4); L += lockL(T) + lowN * 0.03 + tick(T, 0.35);
+    if (tag === 'jaw') { const h = c.q0; if (h < 0.37) { col = FX.lip; L = 0.42; } else col = h > 0.75 ? FX.white : FX.cream; }
+    else {
+      const h = c.q0, s = c.q1; const [u, v] = eyeUV(c, FD.eye); const er = Math.hypot(u, v); const v2 = h + (T.h - 0.5) * 0.06;
+      const tear = u > 0.7 && u < 5.5 && Math.abs(v + 1.1 + (u - 0.7) * 0.55) < 0.9 + (u - 0.7) * 0.08; // the dark tear line from the eye down the muzzle
+      if (s >= 12.9 && h > 0.805 && h < 0.86) { col = FX.lip; L = 0.42; } else if (er < 1.3 && s > 12.5 && s < 14.6) { col = FX.lip; L = 0.4 + (er - 1) * 0.15; }
+      else if (tear && s < 17) { col = FX.dark; }
+      else if (s < 12.6) col = v2 < 0.42 ? FX.orange : v2 < 0.55 ? FX.pale : FX.white; // the cheek ruff: orange above, white below
+      else if (s < 14.6) col = v2 < 0.22 ? FX.rust : v2 < 0.5 ? FX.orange : v2 < 0.6 ? FX.pale : FX.white; // forehead, cheeks
+      else col = v2 < 0.3 ? mixc(FX.orange, FX.rust, 0.4, _f) : v2 < 0.5 ? FX.orange : v2 < 0.58 ? FX.pale : FX.white; // the muzzle: rufous bridge, white lips
+    }
+  } else if (tag === 'fur') {
+    const s = c.q1, h = c.q0; const neck = s > 8.6; const T = lock(c, neck ? FFLOW.neck : FFLOW.body, 0.008, 2.6); const v = h + (T.h - 0.5) * 0.06 + lowN * 0.05;
+    const wh = neck ? 0.5 - (s - 8.6) * 0.04 : s > 7 ? 0.62 : s > 4.5 ? 0.82 : 0.86; // the white throat, chest and belly line
+    if (v > wh + T.g * 0.06) col = neck || s > 7 ? FX.white : FX.cream;
+    else if (v < 0.2 + T.g * 0.05) col = s < 2 ? FX.rust : FX.rustD; else col = v > wh - 0.12 ? FX.pale : FX.orange;
+    if (!neck && s > 1 && s < 5 && v < 0.34 && v > 0.12 && T.g > 0.5) col = mixc(col, FX.grey, 0.35, _f); // grizzled over the loins
+    L += lockL(T) + lowN * 0.03 + tick(T, 0.6);
+  } else if (tag === 'leg' || tag === 'paw') {
+    const fore = c.z > 0, k = c.q0, nIn = -c.nx * (c.x < 0 ? -1 : 1); const T = lock(c, FFLOW.leg, 0.005, 2.4);
+    const sock = fore ? k > 0.36 && (c.nz > -0.2 || k > 0.55) : k > 0.6 && (c.nz > -0.4 || k > 0.75);
+    col = sock ? FX.sock : nIn > 0.4 ? FX.pale : k < 0.3 && c.nz < -0.3 && fore ? FX.white : FX.orange; if (sock && k < (fore ? 0.45 : 0.68) && T.g > 0.45) col = FX.dark;
+    L += lockL(T) - (k < 0.15 ? 0.06 : 0) + tick(T, 0.3);
+  } else if (tag === 'tail') {
+    const T = lock(c, FFLOW.tail, 0.01, 2.2); const k = c.q0 + (T.h - 0.5) * 0.06, top = c.q1;
+    col = k > 0.86 ? FX.white : k > 0.78 && T.g > 0.4 ? FX.dark : top > 0.7 && k < 0.2 && k > 0.08 ? FX.dark : top < 0.3 ? FX.pale : FX.orange;
+    L += lockL(T, 1.5) + (k < 0.86 ? tick(T, 1.1) : 0);
+  } else if (tag === 'ear') { const T = lock(c, FFLOW.ear, 0.003, 2.2); col = c.q0 > 0.38 ? FX.sock : FX.rust; L += lockL(T); }
+  else if (tag === 'earIn') { const T = lock(c, FFLOW.ear, 0.0028, 2.6); col = FX.earIn; L += (c.q0 - 0.5) * 0.14 - (Math.abs(c.q1 - 0.5) < 0.2 && c.q0 < 0.4 ? 0.14 : 0) + lockL(T) + tick(T, 0.6); }
+  L += c.ny * 0.03 - (c.ny < -0.55 ? 0.04 : 0); ramp(col, L, o.col);
 }
-const foxA = () => asset('teumessian_fox', { bones: FOX, sculpt: foxSculpt, pal: FOX_PAL, cell: 0.0105, target: 9000, atlas: 512, maxChart: 0.018, woundScale: 0.55, woundSkip: ['eye', 'nose', 'mouth'] });
+let FOXA = null;
+const foxA = () => FOXA || (FOXA = lpAsset(buildQuad(FD), FOX.map((b) => b[0]), foxCoat, { atlas: 512, wl: 0.55, gap: 0.08, dens: { head: 1.8, nose: 1.8, mouth: 1.4, tongue: 1.2, eye: 6, earIn: 1.3, ear: 1.3, tooth: 1.2, paw: 1.2 } }));
 const FOX_CLIPS = {
   attack: [[0, {}], [0.26, { _pos: [0, -0.06, -0.12], pelvis: [0.12, 0, 0], neck1: [0.25, 0, 0], head: [0.2, 0, 0], farm_L: [0.4, 0, 0], farm_R: [0.4, 0, 0], thigh_L: [-0.5, 0, 0], thigh_R: [-0.5, 0, 0], shin_L: [0.5, 0, 0], shin_R: [0.5, 0, 0], tail1: [0.4, 0, 0] }],
     [0.36, { _pos: [0, 0.18, 0.4], pelvis: [-0.1, 0, 0], neck1: [-0.15, 0, 0], jaw: [0.7, 0, 0], farm_L: [-1.0, 0, 0], farm_R: [-0.9, 0, 0], thigh_L: [0.6, 0, 0], thigh_R: [0.6, 0, 0], tail1: [-0.4, 0, 0] }],
@@ -189,7 +273,7 @@ const FOX_CLIPS = {
   die: [[0, {}], [0.15, { neck1: [-0.3, 0.3, 0], head: [-0.4, 0.4, 0.2], jaw: [0.5, 0, 0] }], [0.7, { farm_L: [-0.3, 0, 0.3], farm_R: [0.3, 0, -0.3], thigh_L: [-0.3, 0, 0.3], thigh_R: [0.3, 0, -0.3], neck1: [-0.2, 0.4, 0], head: [0.1, 0.3, 0.3], tail1: [0.4, 0.4, 0], tail2: [0.3, 0.3, 0] }]],
 };
 const FOX_SPEC = {
-  id: 'teumessian_fox', bones: FOX, height: 0.82, scale: 1.55, asset: foxA, claws: { O: FO, legR: 0.85, col: '#221c1a', len: 0.9 }, clips: FOX_CLIPS, impact: 0.38, lungeK: 0.07,
+  id: 'teumessian_fox', bones: FOX, height: 0.6, scale: 1.75, asset: foxA, clips: FOX_CLIPS, impact: 0.38, lungeK: 0.07,
   follow: { neck2: [24, 0.5], head: [22, 0.42], ear_L: [12, 0.25], ear_R: [12, 0.25], jaw: [18, 0.3], tail1: [6, 0.32], tail2: [5.5, 0.3], tail3: [5, 0.28], tail4: [4.5, 0.26], tail5: [4, 0.25] },
   idle(P, t, st) {
     const br = Math.sin(t * 2.6), tilt = Math.sin(t * 0.5);

@@ -207,7 +207,7 @@ export function makeEye(E, gaze, slant, len, hgt, C) {
   const T = nrm(addv(t.map((x) => x * Math.cos(slant)), up, -Math.sin(slant))), U = nrm(addv(up.map((x) => x * Math.cos(slant)), t, Math.sin(slant)));
   const at = (u, v, k = 0) => addv(addv(addv(E, T, u), U, v), n, k); const o = { E, n, T, U, at, len, hgt }; for (const k in C) o[k] = at(...C[k]); return o;
 }
-export function eyeUV(c, EYE) { const S = c.x < 0 ? -1 : 1; const d = sub([c.x * S, c.y, c.z], EYE.E); const u = dot(d, EYE.T) / EYE.len, v = dot(d, EYE.U) / EYE.hgt; return [u, v / Math.max(0.2, 1 - 0.28 * u * u)]; }
+export function eyeUV(c, EYE) { const S = c.x < 0 ? -1 : 1; const d = sub([c.x * S, c.y, c.z], EYE.E); const u = dot(d, EYE.T) / (EYE.plen ?? EYE.len), v = dot(d, EYE.U) / (EYE.phgt ?? EYE.hgt); return [u, v / Math.max(0.2, 1 - 0.28 * u * u)]; }
 const _e = [0, 0, 0];
 /** a small realistic eye: dark lid rim, a wet highlight, the pupil (round / slit / bar) and a fibred iris */
 export function paintEye(c, o, EYE, { iris, irisL, rim = [30, 26, 26], pupil = 'round', pr = 0.3 }) {
@@ -236,6 +236,138 @@ export function quadBones(O, JT, zs = 1, tailEnd = null) {
   if (tailEnd) rows.tailEnd = [tailEnd[0], tailEnd[1], tailEnd[2] * zs]; return rows;
 }
 
+/** a head from rings (7-point halves top .. bottom, eye corners at [2], [3] of rings eyeK, eyeK + 1), eye insets, a nose
+ *  cap and the hinged jaw; X places the authored head (a sagittal transform), bones / tags can be renamed (tg) */
+export function buildHead(M, D, { X = (p) => p, w0 = null, head = 'head', jaw = 'jaw', tg = (t) => t, q1 = 12 } = {}) {
+  const hw = [[head, 1]], jw = [[jaw, 1]], hj = [[jaw, 0.5], [head, 0.5]];
+  const H = D.head.map((half, j) => M.ring(half.map(X), j === 0 && w0 ? w0 : hw, (i) => [i / 6, q1 + j]));
+  const eyeK = D.eyeK ?? 1, mouthK = D.mouthK ?? 1;
+  M.tube(H, (k, i) => { const seg = i < 6 ? i : 11 - i; return tg(k >= mouthK && seg === 5 ? 'mouth' : 'head'); }, (k, i) => k === eyeK && (i === 2 || i === 9));
+  if (D.cap0) M.fan(H[0], X(D.cap0), hw, [0.5, q1 - 0.5], tg('head'), M.centre(H[1]));
+  M.fan(H[H.length - 1], X(D.noseTip), hw, [0.4, q1 + 8], tg('nose'), M.centre(H[H.length - 2]));
+  const EYE = D.eye; // an almond inset into each socket, the lids as facets around it
+  for (const s of [1, -1]) {
+    const S = (p) => X(s > 0 ? p : mirX(p)); const ci = s > 0 ? [2, 3] : [10, 9]; const r0 = H[eyeK], r1 = H[eyeK + 1];
+    const UB = r0[ci[0]], LB = r0[ci[1]], UF = r1[ci[0]], LF = r1[ci[1]]; const ring = [];
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, ca = Math.cos(a); ring.push(M.v(S(EYE.at(ca * EYE.len, Math.sin(a) * EYE.hgt * (1 - 0.28 * ca * ca), -0.0014)), hw, [0.42, q1 + 1.5])); }
+    const lid = S(EYE.at(0, 0, -0.012)); const cor = [UF, UB, LB, LF];
+    for (let k = 0; k < 8; k++) M.face(ring[k], ring[(k + 1) % 8], cor[Math.floor(((k + 0.5) / 8) * 4) % 4], tg('head'), lid);
+    for (let q = 0; q < 4; q++) M.face(cor[q], cor[(q + 1) % 4], ring[(q * 2 + 2) % 8], tg('head'), lid);
+    M.fan(ring, S(EYE.at(0, 0, -0.0004)), hw, [0.42, q1 + 1.5], tg('eye'), S(EYE.at(0, 0, -0.01)));
+  }
+  let JR = null;
+  if (D.jaw) { // the hinged lower jaw: mouth floor (tongue), lips, the lower side, the underside
+    JR = jawPts(D).map((pts, k) => M.ring(pts.map(X), k === 0 ? hj : jw, (i) => [i / 3, k]));
+    M.tube(JR, (k, i) => tg((i < 1 || i > 4) ? 'tongue' : 'jaw'));
+    M.fan(JR[0], X(D.jawBack), hj, [0.5, -0.5], tg('jaw'), M.centre(JR[1]));
+    M.fan(JR[JR.length - 1], X(D.chin), jw, [0.5, 6], (i) => tg(i === 0 || i === 5 ? 'tongue' : 'jaw'), M.centre(JR[JR.length - 2]));
+  }
+  return { H, JR };
+}
+/** a tube along a polyline (necks, serpent bodies, tails): rings of n points (radius r or [rx, ry]), parallel-transported,
+ *  weights by the bone chain; returns the rings (first point at the top) */
+export function chainTube(M, pts, rad, { names, parent = null, bonePts, n = 8, tag = 'body', q1 = 0, up = [0, 1, 0], twist = 0, clump = 1 } = {}) {
+  const R = []; let s1 = null;
+  for (let k = 0; k < pts.length; k++) {
+    const d = nrm(sub(pts[Math.min(k + 1, pts.length - 1)], pts[Math.max(k - 1, 0)])); s1 = s1 ? nrm(sub(s1, d.map((x) => x * dot(s1, d)))) : nrm(sub(up, d.map((x) => x * dot(up, d)))); const s2 = cross(s1, d);
+    const r = Array.isArray(rad[k]) ? rad[k] : [rad[k], rad[k]]; const w = polyW(parent, names, bonePts, pts[k]); const ring = [];
+    for (let i = 0; i < n; i++) { const a = ((i + (k % 2) * twist) / n) * Math.PI * 2; const c = i % 2 ? clump : 1; ring.push(M.v(addv(addv(pts[k], s1, Math.cos(a) * r[1] * c), s2, Math.sin(a) * r[0] * c), w, [Math.abs(((i / n + 0.5) % 1) * 2 - 1), q1 + k])); }
+    R.push(ring);
+  }
+  M.tube(R, tag); return R;
+}
+/** a serpent / reptile head in a local frame (origin at the back of the skull, facing +z, length 1): a flat broad crown
+ *  with brow plates, eyes on the sides, a tapering snout, the jaw hinged at the back; place it with X (scale it there) */
+const SEYE = makeEye([0.2, 0.105, 0.33], [0.92, 0.16, 0.34], 0.05, 0.05, 0.036, { UB: [-0.075, 0.06, 0.02], LB: [-0.08, -0.055, 0.005], LF: [0.075, -0.05, 0.005], UF: [0.07, 0.06, 0.02] });
+export const SERPENT_HEAD = {
+  head: [[[0, 0.2, 0], [0.14, 0.19, 0.0], [0.24, 0.14, 0], [0.27, 0.06, 0], [0.26, -0.02, 0.0], [0.18, -0.08, 0], [0, -0.1, 0]],
+    [[0, 0.205, 0.2], [0.13, 0.2, 0.2], SEYE.UB, SEYE.LB, [0.24, 0.0, 0.21], [0.17, -0.06, 0.21], [0, -0.075, 0.21]],
+    [[0, 0.185, 0.46], [0.11, 0.18, 0.46], SEYE.UF, SEYE.LF, [0.19, 0.0, 0.46], [0.14, -0.05, 0.46], [0, -0.06, 0.46]],
+    [[0, 0.15, 0.65], [0.09, 0.145, 0.65], [0.13, 0.11, 0.65], [0.15, 0.06, 0.65], [0.15, 0.01, 0.65], [0.11, -0.04, 0.65], [0, -0.05, 0.65]],
+    [[0, 0.11, 0.82], [0.07, 0.105, 0.82], [0.1, 0.08, 0.82], [0.11, 0.045, 0.82], [0.105, 0.01, 0.82], [0.08, -0.025, 0.82], [0, -0.035, 0.82]],
+    [[0, 0.075, 0.94], [0.05, 0.07, 0.94], [0.07, 0.055, 0.94], [0.075, 0.035, 0.94], [0.07, 0.01, 0.94], [0.05, -0.012, 0.94], [0, -0.02, 0.94]]],
+  eye: SEYE, eyeK: 1, mouthK: 1, noseTip: [0, 0.03, 1.0], cap0: [0, 0.05, -0.06],
+  jaw: [[0.1, -0.085, [0.18, -0.075], [0.17, -0.11], -0.13], [0.3, -0.075, [0.16, -0.068], [0.15, -0.1], -0.12], [0.5, -0.066, [0.13, -0.058], [0.12, -0.085], -0.1],
+    [0.68, -0.055, [0.1, -0.048], [0.09, -0.072], -0.085], [0.84, -0.04, [0.072, -0.033], [0.06, -0.055], -0.065], [0.94, -0.028, [0.045, -0.02], [0.035, -0.04], -0.048]],
+  jawBack: [0, -0.11, 0.05], chin: [0, -0.035, 0.98],
+};
+/** a sagittal placement: scale k, pitch (nose down +), yaw, then translate to o (a head's X) */
+export const place = (o, k = 1, pitch = 0, yaw = 0) => { const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw); return (p) => { const x = p[0] * k, y0 = p[1] * k, z0 = p[2] * k; const y = y0 * cp - z0 * sp, z = y0 * sp + z0 * cp; return [o[0] + x * cy + z * sy, o[1] + y, o[2] - x * sy + z * cy]; }; };
+/** fangs and a forked tongue for a serpent head built with X (local units), on its head / jaw bones */
+export function serpentMouth(M, X, k, head = 'head', jaw = 'jaw', tag = 'tooth') {
+  for (const s of [1, -1]) { const S = (p) => X(s > 0 ? p : mirX(p)); M.spike(S([0.07, -0.03, 0.8]), [0, -1, 0.25], 0.12 * k, 0.018 * k, [[head, 1]], tag, 3, [0, 0, 1]); for (const z of [0.4, 0.6]) M.spike(S([0.11, -0.05, z]), [0, -1, -0.1], 0.04 * k, 0.01 * k, [[head, 1]], tag, 3, [0, 0, 1]); }
+}
+/** a bovine head in a local frame (origin at the poll, facing +z along the face, metres: a 0.53 m bull's head): the broad
+ *  flat poll and forehead, eyes on the sides under the brow, the long face, the broad muzzle with the bare nose pad, the
+ *  deep cheek and jowl; the jaw hinged under the cheek. Horns and ears are added by the user (see bullHorns) */
+const BEYE2 = makeEye([0.118, 0.012, 0.135], [0.95, 0.1, 0.22], 0.12, 0.0175, 0.0115, { UB: [-0.027, 0.02, 0.006], LB: [-0.029, -0.018, 0.002], LF: [0.026, -0.016, 0.001], UF: [0.024, 0.019, 0.006] });
+export const BULL_HEAD = {
+  head: [[[0, 0.06, 0], [0.08, 0.065, 0], [0.12, 0.035, 0.005], [0.13, -0.04, 0.01], [0.12, -0.12, 0.02], [0.08, -0.18, 0.03], [0, -0.2, 0.035]],
+    [[0, 0.075, 0.1], [0.09, 0.072, 0.1], BEYE2.UB, BEYE2.LB, [0.12, -0.1, 0.11], [0.082, -0.16, 0.115], [0, -0.175, 0.12]],
+    [[0, 0.072, 0.17], [0.085, 0.07, 0.17], BEYE2.UF, BEYE2.LF, [0.11, -0.09, 0.18], [0.075, -0.14, 0.185], [0, -0.15, 0.19]],
+    [[0, 0.058, 0.27], [0.068, 0.056, 0.27], [0.09, 0.03, 0.272], [0.095, -0.02, 0.275], [0.09, -0.07, 0.278], [0.068, -0.108, 0.28], [0, -0.115, 0.282]],
+    [[0, 0.044, 0.37], [0.062, 0.042, 0.37], [0.084, 0.02, 0.372], [0.09, -0.02, 0.374], [0.086, -0.06, 0.376], [0.066, -0.092, 0.378], [0, -0.098, 0.38]],
+    [[0, 0.034, 0.45], [0.064, 0.032, 0.45], [0.088, 0.012, 0.452], [0.096, -0.02, 0.454], [0.092, -0.055, 0.456], [0.072, -0.08, 0.458], [0, -0.085, 0.46]],
+    [[0, 0.026, 0.5], [0.06, 0.023, 0.5], [0.084, 0.006, 0.502], [0.09, -0.022, 0.504], [0.087, -0.05, 0.506], [0.068, -0.07, 0.507], [0, -0.074, 0.508]],
+    [[0, 0.016, 0.522], [0.05, 0.013, 0.523], [0.07, 0, 0.524], [0.075, -0.022, 0.525], [0.072, -0.045, 0.526], [0.056, -0.06, 0.526], [0, -0.064, 0.526]]],
+  eye: BEYE2, eyeK: 1, mouthK: 3, noseTip: [0, -0.02, 0.534], cap0: [0, -0.07, -0.05],
+  jaw: [[0.24, -0.118, [0.075, -0.11], [0.075, -0.15], -0.168], [0.32, -0.11, [0.066, -0.102], [0.066, -0.14], -0.155], [0.4, -0.1, [0.062, -0.092], [0.06, -0.128], -0.142],
+    [0.46, -0.09, [0.066, -0.082], [0.06, -0.114], -0.13], [0.505, -0.08, [0.058, -0.072], [0.05, -0.1], -0.116]],
+  jawBack: [0, -0.16, 0.2], chin: [0, -0.1, 0.515],
+};
+/** the bovine extras on a placed BULL_HEAD (X = its placement): sideways ears and the horns (pts, radii authored for
+ *  side +1 in the head frame), on bones head / ear_L|R */
+export function bullHorns(M, X, { horn: hp, rad, head = 'head', ears = ['ear_L', 'ear_R'], earH = 0.13, tag = 'horn', n = 7 }) {
+  for (const s of [1, -1]) {
+    const S = (p) => X(s > 0 ? p : mirX(p)); const hw = [[head, 1]];
+    horn(M, hp.map(S), rad, hw, tag, n);
+    if (ears) ear(M, S, ears[s > 0 ? 0 : 1], { base: [0.112, -0.02, 0.045], up: [1, -0.25, -0.25], fwd: [0.1, 0.1, 1], h: earH, w: earH * 0.36, d: earH * 0.12, mid: 0.5, midW: 1.05, tipW: 0.35, wB: [[head, 0.7], [ears[s > 0 ? 0 : 1], 0.3]] });
+  }
+}
+/** resample a half profile to n points by arc length */
+const resample = (half, n) => { const L = [0]; for (let i = 1; i < half.length; i++) L.push(L[i - 1] + Math.hypot(...sub(half[i], half[i - 1]))); const T = L[L.length - 1], out = [];
+  for (let k = 0; k < n; k++) { const s = (k / (n - 1)) * T; let i = 1; while (i < half.length - 1 && L[i] < s) i++; out.push(lerp3(half[i - 1], half[i], Math.min(1, (s - L[i - 1]) / ((L[i] - L[i - 1]) || 1)))); } return out; };
+/** neck rings (stations 9 ..) from the trunk's last body station to a placed head's first ring: bulge swells each ring
+ *  about its centre, keel drops the underside (a dewlap), scale sizes the head end */
+export function bridgeNeck(trunk, head0, { n = 3, bulge = [1.1, 1.08, 1.03], keel = 0, scale = 1.08 } = {}) {
+  const body = trunk.filter(([st]) => st < 9), last = body[body.length - 1][1]; const h9 = resample(head0, 9);
+  const hc = [0, (h9[0][1] + h9[8][1]) / 2, (h9[0][2] + h9[8][2]) / 2]; const hs = h9.map((p) => [p[0] * scale, hc[1] + (p[1] - hc[1]) * scale, hc[2] + (p[2] - hc[2]) * scale]);
+  const out = [...body];
+  for (let j = 1; j <= n; j++) {
+    const t = j / (n + 1); const r = last.map((p, i) => lerp3(p, hs[i], t)); const c = [0, (r[0][1] + r[8][1]) / 2, (r[0][2] + r[8][2]) / 2]; const b = bulge[j - 1] ?? 1;
+    out.push([8 + j, r.map((p, i) => { const q = [p[0] * b, c[1] + (p[1] - c[1]) * b, c[2] + (p[2] - c[2]) * b]; if (keel && i >= 6) q[1] -= keel * (i === 8 ? 1 : i === 7 ? 0.55 : 0.15) * Math.sin(Math.PI * Math.min(1, t * 1.25)); return q; })]);
+  }
+  return out;
+}
+/** the trunk and neck rings as explicit 9-point half profiles [station, half] */
+export function trunkHalves(D) {
+  if (D.trunk) return D.trunk; const out = [];
+  for (const [st, z, top, bot, W, bulge = {}] of D.body) { const ww = w7(W).map((x, i) => x * (bulge[i] ?? 1)); out.push([st, [[0, top, z], ...F7.map((f, i) => [ww[i], top + (bot - top) * f, z]), [0, bot, z]]]); }
+  D.neck.forEach(([T, B, W, bulge = {}], j) => { const ww = w7(W).map((x, i) => x * (bulge[i] ?? 1)); out.push([9 + j, [[0, T[0], T[1]], ...F7.map((f, i) => [ww[i], T[0] + (B[0] - T[0]) * f, T[1] + (B[1] - T[1]) * f]), [0, B[0], B[1]]]]); });
+  return out;
+}
+/** jaw rings as explicit 4-point halves (floor, lip, lower side, underside) */
+export const jawPts = (D) => D.jaw.map((r) => (typeof r[0] === 'number' ? [[0, r[1], r[0]], [r[2][0], r[2][1], r[0]], [r[3][0], r[3][1], r[0]], [0, r[4], r[0]]] : r));
+/** an eye frame carried through a warp P (the inset is built from the warped points, the painter reads the warped frame) */
+export function warpEye(E, P) {
+  const E2 = P(E.E), t = sub(P(E.at(E.len, 0)), E2), u = sub(P(E.at(0, E.hgt)), E2);
+  return { E: E2, T: nrm(t), U: nrm(u), n: nrm(sub(P(E.at(0, 0, 0.01)), E2)), len: E.len, hgt: E.hgt, plen: Math.hypot(...t), phgt: Math.hypot(...u), at: (a, b, k = 0) => P(E.at(a, b, k)) };
+}
+const partOf = (k) => (/^(head|jaw|ear)/.test(k) ? 'head' : /^tail/.test(k) ? 'tail' : /^(farm|fore|fpaw|thigh|shin|hock)/.test(k) ? 'leg' : 'trunk');
+/** a species built from another's tables: every point through the warp P(p, part) (part: trunk | head | leg | tail), limb
+ *  ring sizes measured through the warp and scaled by legK(ring, 'fore' | 'hind'); the head block's own transform is baked in */
+export function morphQuad(D, P, { legK = () => 1, keepTail = false } = {}) {
+  const HX = D.HX || ((p) => p), PH = (p) => P(HX(p), 'head'); const o = { ...D, HX: null, body: null, neck: null, zs: 1 };
+  o.trunk = trunkHalves(D).map(([st, h]) => [st, h.map((p) => P(p, 'trunk'))]);
+  o.head = D.head.map((r) => r.map(PH)); o.jaw = jawPts(D).map((r) => r.map(PH)); for (const k of ['jawBack', 'chin', 'noseTip']) o[k] = PH(D[k]);
+  o.rump = P(D.rump, 'trunk'); o.eye = warpEye(D.eye, PH);
+  const legs = (TAB, key) => TAB.map(([c, f, b, wo, wi, m], k) => { const c2 = P(c, 'leg'); const g = (d) => Math.hypot(...sub(P(addv(c, d), 'leg'), c2)) * legK(k, key); return [c2, g([0, 0, f]), g([0, 0, -b]), g([wo, 0, 0]), g([-wi, 0, 0]), m]; });
+  o.fore = legs(D.fore, 'fore'); o.hind = legs(D.hind, 'hind');
+  if (!keepTail && D.tail) { o.tail = D.tail.map(([p, r]) => { const p2 = P(p, 'tail'); return [p2, Math.hypot(...sub(P(addv(p, [r, 0, 0]), 'tail'), p2))]; }); o.tailTip = P(D.tailTip, 'tail'); o.tailEnd = P(D.tailEnd, 'tail'); }
+  o.joints = {}; for (const k in D.joints) o.joints[k] = P(D.joints[k], partOf(k));
+  return o;
+}
+
 /**
  * D: { joints (authored, _L side), body, neck, head (7-point half rings; eye corners at [2], [3] of rings eyeK, eyeK + 1), eye, noseTip, rump,
  *   jaw / jawBack / chin, fore / hind ([centre, front, back, outer, inner, mul8?] per ring), foot 'paw' | 'hoof', claw [fore, hind] spacing,
@@ -245,33 +377,11 @@ export function buildQuad(D) {
   const M = new LowPoly(); const HX = D.HX || ((p) => p); const J = D.joints; const TW = D.trunkW || TRUNK_W;
   const legPull = D.legPull || ((st, h) => { if (h < 0.4 || h > 0.97) return null; const k = Math.min(1, (h - 0.4) / 0.3); const sh = st >= 6 && st <= 9 ? 0.3 - Math.max(0, Math.abs(st - 7.5) - 0.5) * 0.15 : 0, hp = st <= 2 ? (st <= 1.5 ? 0.32 : 0.16) : 0; return sh ? ['farm_L', sh * k] : hp ? ['thigh_L', hp * k] : null; });
   const wTrunk = (st) => (i) => { const base = wAtTab(TW, st); const p = legPull(st, i / 8); return p ? [...base.map(([b, x]) => [b, x * (1 - p[1])]), p] : base; };
-  const BN = [];
-  for (const [st, z, top, bot, W, bulge = {}] of D.body) { const ww = w7(W).map((x, i) => x * (bulge[i] ?? 1)); BN.push(M.ring([[0, top, z], ...F7.map((f, i) => [ww[i], top + (bot - top) * f, z]), [0, bot, z]], wTrunk(st), (i) => [i / 8, st])); }
-  D.neck.forEach(([T, B, W, bulge = {}], j) => { const st = 9 + j, ww = w7(W).map((x, i) => x * (bulge[i] ?? 1)); BN.push(M.ring([[0, T[0], T[1]], ...F7.map((f, i) => [ww[i], T[0] + (B[0] - T[0]) * f, T[1] + (B[1] - T[1]) * f]), [0, B[0], B[1]]], wTrunk(st), (i) => [i / 8, st])); });
+  const BN = trunkHalves(D).map(([st, half]) => M.ring(half, wTrunk(st), (i) => [i / 8, st]));
   M.tube(BN, 'fur');
-  const H = D.head.map((half, j) => M.ring(half.map(HX), j === 0 ? wTrunk(12) : [['head', 1]], (i) => [i / 6, 12 + j]));
+  const { H, JR } = buildHead(M, D, { X: HX, w0: wTrunk(12) });
   M.zip(BN[BN.length - 1], H[0], 'head');
-  const eyeK = D.eyeK ?? 1, mouthK = D.mouthK ?? 1;
-  M.tube(H, (k, i) => { const seg = i < 6 ? i : 11 - i; return k >= mouthK && seg === 5 ? 'mouth' : 'head'; }, (k, i) => k === eyeK && (i === 2 || i === 9));
   M.fan(BN[0], D.rump, [['pelvis', 1]], [0.5, -0.5], 'fur', M.centre(BN[1]));
-  M.fan(H[H.length - 1], HX(D.noseTip), [['head', 1]], [0.4, 20], 'nose', M.centre(H[H.length - 2]));
-  const EYE = D.eye; // an almond inset into each socket, the lids as facets around it
-  for (const s of [1, -1]) {
-    const S = (p) => HX(s > 0 ? p : mirX(p)); const ci = s > 0 ? [2, 3] : [10, 9]; const r0 = H[eyeK], r1 = H[eyeK + 1];
-    const UB = r0[ci[0]], LB = r0[ci[1]], UF = r1[ci[0]], LF = r1[ci[1]]; const ring = [];
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, ca = Math.cos(a); ring.push(M.v(S(EYE.at(ca * EYE.len, Math.sin(a) * EYE.hgt * (1 - 0.28 * ca * ca), -0.0014)), [['head', 1]], [0.42, 13.5])); }
-    const lid = S(addv(EYE.E, EYE.n, -0.012)); const cor = [UF, UB, LB, LF];
-    for (let k = 0; k < 8; k++) M.face(ring[k], ring[(k + 1) % 8], cor[Math.floor(((k + 0.5) / 8) * 4) % 4], 'head', lid);
-    for (let q = 0; q < 4; q++) M.face(cor[q], cor[(q + 1) % 4], ring[(q * 2 + 2) % 8], 'head', lid);
-    M.fan(ring, S(EYE.at(0, 0, -0.0004)), [['head', 1]], [0.42, 13.5], 'eye', S(addv(EYE.E, EYE.n, -0.01)));
-  }
-  let JR = null;
-  if (D.jaw) { // the hinged lower jaw: mouth floor (tongue), lips, the lower side, the underside
-    JR = D.jaw.map(([z, fl, lip, low, bot], k) => M.ring([[0, fl, z], [lip[0], lip[1], z], [low[0], low[1], z], [0, bot, z]].map(HX), k === 0 ? [['jaw', 0.5], ['head', 0.5]] : [['jaw', 1]], (i) => [i / 3, k]));
-    M.tube(JR, (k, i) => ((i < 1 || i > 4) ? 'tongue' : 'jaw'));
-    M.fan(JR[0], HX(D.jawBack), [['jaw', 0.5], ['head', 0.5]], [0.5, -0.5], 'jaw', M.centre(JR[1]));
-    M.fan(JR[JR.length - 1], HX(D.chin), [['jaw', 1]], [0.5, 6], (i) => (i === 0 || i === 5 ? 'tongue' : 'jaw'), M.centre(JR[JR.length - 2]));
-  }
   const legs = { fore: [], hind: [] };
   const legRing = ([c, f, b, wo, wi, m], s, w, k, n) => {
     const pts = [[0, f], [wo * 0.74, f * 0.72], [wo, (f - b) * 0.12], [wo * 0.74, -b * 0.72], [0, -b], [-wi * 0.74, -b * 0.72], [-wi, (f - b) * 0.12], [-wi * 0.74, f * 0.72]];
@@ -299,19 +409,31 @@ export function buildQuad(D) {
     });
     M.tube(TR, 'tail'); M.fan(TR[TR.length - 1], D.tailTip, [[names[names.length - 1], 1]], [1, 0.5], 'tail', T[T.length - 1][0]);
   }
-  D.extras?.(M, { H, BN, JR, TR, legs, HX, J, EYE });
+  D.extras?.(M, { H, BN, JR, TR, legs, HX, J, EYE: D.eye });
   if (D.zs && D.zs !== 1) { const seen = new Set(); for (const p of M.P) if (!seen.has(p)) { seen.add(p); p[2] *= D.zs; } }
   return M;
 }
 /** a ruff / mane of broad flat locks along trunk rings: rows of [ring index, profile points, len, width, droop] */
 export function ruff(M, BN, rows, wOf, tag = 'fur') {
   for (const [ri, pts, len, w, droop = 0.6, out = 0.45] of rows) {
-    const R = BN[ri], c = M.centre(R);
-    for (const i of pts) for (const s of i === 0 || i === 8 ? [1] : [1, -1]) {
+    const R = BN[ri], c = M.centre(R), last = (R.half ?? 9) - 1;
+    for (const i of pts) for (const s of i === 0 || i === last ? [1] : [1, -1]) {
       const v = s > 0 ? R[i] : R[R.length - i]; const p = M.P[v]; const n = nrm([p[0], p[1] - c[1], (p[2] - c[2]) * 0.3]);
       const dir = nrm(addv([0, -droop, -0.75], n, out)); M.tuft(addv(p, n, -0.004), dir, len, w, w * 0.22, cross(dir, n), M.W[v], tag, M.Q[v]);
     }
   }
+}
+/** a tapering faceted horn / tusk / spur along a polyline: n-sided rings (parallel-transported), capped at both ends;
+ *  rad per point (the last point is the tip), w = weights (or w(k)), q = [along, around] */
+export function horn(M, pts, rad, w, tag, n = 5, flat = 1, up = [0, 1, 0]) {
+  const W = typeof w === 'function' ? w : () => w; const R = []; let s1 = null;
+  for (let k = 0; k < pts.length - 1; k++) {
+    const d = nrm(sub(pts[k + 1], pts[Math.max(k - 1, 0)])); s1 = s1 ? nrm(sub(s1, d.map((x) => x * dot(s1, d)))) : nrm(cross(d, Math.abs(dot(d, up)) < 0.9 ? up : [1, 0, 0])); const s2 = cross(d, s1); const ring = [];
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; ring.push(M.v(addv(addv(pts[k], s1, Math.cos(a) * rad[k]), s2, Math.sin(a) * rad[k] * flat), W(k), [k / (pts.length - 1), i / n])); }
+    R.push(ring);
+  }
+  M.tube(R, tag); const e = pts.length - 1; M.fan(R[R.length - 1], pts[e], W(e), [1, 0], tag, pts[e - 1]);
+  M.fan(R[0], addv(pts[0], nrm(sub(pts[0], pts[1])), rad[0] * 0.4), W(0), [0, 0], tag, pts[1]); return R;
 }
 /** shared painters for the hard parts: teeth, claws, pads, hooves, tongue, gums; returns true when handled */
 export function paintParts(c, o, P) {
@@ -409,26 +531,27 @@ const HIND = [[[0.058, 0.665, -0.365], 0.074, 0.074, 0.046, 0.038], [[0.075, 0.5
 // tail: axis points, radii (bushy in the middle)
 const TAIL = [[[0, 0.712, -0.425], 0.032], [[0, 0.692, -0.47], 0.04], [[0, 0.648, -0.522], 0.045], [[0, 0.588, -0.563], 0.048], [[0, 0.518, -0.598], 0.048], [[0, 0.447, -0.623], 0.044], [[0, 0.382, -0.638], 0.034]];
 
-function wolfExtras(M, { H, BN }) {
-  // the cheek ruff: broad flat blades flaring out and back below the ears (the wolf's wide face)
+/** the canid head parts on the wolf's authored head: cheek ruff blades, teeth, ears; W maps a wolf-head point to the
+ *  final model, k scales sizes, ear = overrides for the ear shape */
+export function canidHead(M, W, { k = 1, ear: eo = {}, cheek = 1 } = {}) {
   for (const s of [1, -1]) {
-    const X = (p) => (s > 0 ? p : mirX(p)), D = (d) => (s > 0 ? d : mirX(d));
-    for (const [b, d, len, w, q] of [[[0.078, 0.836, 0.553], [0.72, -0.2, -0.66], 0.042, 0.02, 0.42], [[0.074, 0.806, 0.557], [0.7, -0.45, -0.55], 0.04, 0.019, 0.58], [[0.06, 0.776, 0.563], [0.55, -0.7, -0.45], 0.034, 0.016, 0.74]])
-      M.tuft(HX(X(b)), D(d), len, w, 0.007, [0, 0.4, -1], [['head', 0.7], ['neck2', 0.3]], 'head', [q, 12.2]);
+    const X = (p) => W(s > 0 ? p : mirX(p)), D = (d) => (s > 0 ? d : mirX(d)); const up = [['head', 1]], lo = [['jaw', 1]];
+    // the cheek ruff: broad flat blades flaring out and back below the ears (a canid's wide face)
+    if (cheek) for (const [b, d, len, w, q] of [[[0.078, 0.836, 0.553], [0.72, -0.2, -0.66], 0.042, 0.02, 0.42], [[0.074, 0.806, 0.557], [0.7, -0.45, -0.55], 0.04, 0.019, 0.58], [[0.06, 0.776, 0.563], [0.55, -0.7, -0.45], 0.034, 0.016, 0.74]])
+      M.tuft(X(b), D(d), len * k * cheek, w * k, 0.007 * k, [0, 0.4, -1], [['head', 0.7], ['neck2', 0.3]], 'head', [q, 12.2]);
+    M.spike(X([0.021, 0.785, 0.749]), [-0.05 * s, -1, 0.15], 0.022 * k, 0.0045 * k, up, 'tooth', 3, [0, 0, 1]); // upper canine
+    M.spike(X([0.017, 0.771, 0.765]), [0.04 * s, 1, -0.2], 0.019 * k, 0.004 * k, lo, 'tooth', 3, [0, 0, 1]); // lower canine
+    for (const [x, z] of [[0.036, 0.664], [0.033, 0.694], [0.029, 0.722]]) M.spike(X([x, 0.787, z]), [0, -1, 0], 0.012 * k, 0.0048 * k, up, 'tooth', 3, [0, 0, 1]);
+    for (const [x, z] of [[0.031, 0.68], [0.027, 0.71]]) M.spike(X([x, 0.771, z]), [0, 1, 0], 0.011 * k, 0.0045 * k, lo, 'tooth', 3, [0, 0, 1]);
+    for (const x of [0.006, 0.014]) { M.spike(X([x, 0.783, 0.775 - x * 0.3]), [0, -1, 0.1], 0.008 * k, 0.003 * k, up, 'tooth', 3, [0, 0, 1]); M.spike(X([x * 0.9, 0.771, 0.773 - x * 0.3]), [0, 1, 0.1], 0.007 * k, 0.0028 * k, lo, 'tooth', 3, [0, 0, 1]); }
+    // ears: upright triangles with a cupped inner face, tilted out a little
+    ear(M, X, 'ear' + (s > 0 ? '_L' : '_R'), { base: [0.05, 0.89, 0.553], up: [0.2, 1, -0.07], fwd: [0.28, 0.02, 1], ...eo });
   }
+}
+function wolfExtras(M, { BN }) {
+  canidHead(M, HX);
   // the neck and chest ruff: heavy locks lying back and down over the throat, a bib on the chest
   ruff(M, BN, [[12, [4, 5, 6], 0.05, 0.028, 0.75, 0.16], [13, [3, 5, 7], 0.054, 0.03, 0.8, 0.18], [14, [4, 6], 0.046, 0.026, 0.75, 0.16], [11, [6, 7, 8], 0.046, 0.028, 1.4, 0.2]]);
-  // lower jaw teeth
-  for (const s of [1, -1]) {
-    const S = (p) => HX(s > 0 ? p : mirX(p)); const up = [['head', 1]], lo = [['jaw', 1]];
-    M.spike(S([0.021, 0.785, 0.749]), [-0.05 * s, -1, 0.15], 0.022, 0.0045, up, 'tooth', 3, [0, 0, 1]); // upper canine
-    M.spike(S([0.017, 0.771, 0.765]), [0.04 * s, 1, -0.2], 0.019, 0.004, lo, 'tooth', 3, [0, 0, 1]); // lower canine
-    for (const [x, z] of [[0.036, 0.664], [0.033, 0.694], [0.029, 0.722]]) M.spike(S([x, 0.787, z]), [0, -1, 0], 0.012, 0.0048, up, 'tooth', 3, [0, 0, 1]);
-    for (const [x, z] of [[0.031, 0.68], [0.027, 0.71]]) M.spike(S([x, 0.771, z]), [0, 1, 0], 0.011, 0.0045, lo, 'tooth', 3, [0, 0, 1]);
-    for (const x of [0.006, 0.014]) { M.spike(S([x, 0.783, 0.775 - x * 0.3]), [0, -1, 0.1], 0.008, 0.003, up, 'tooth', 3, [0, 0, 1]); M.spike(S([x * 0.9, 0.771, 0.773 - x * 0.3]), [0, 1, 0.1], 0.007, 0.0028, lo, 'tooth', 3, [0, 0, 1]); }
-    // ears: upright triangles with a cupped inner face, tilted out a little
-    ear(M, (p) => HX(s > 0 ? p : mirX(p)), 'ear' + (s > 0 ? '_L' : '_R'), { base: [0.05, 0.89, 0.553], up: [0.2, 1, -0.07], fwd: [0.28, 0.02, 1] });
-  }
 }
 const WOLF = { joints: JOINT, body: BODY, neck: NECK, head: HEAD, eye: EYE, noseTip: [0, 0.81, 0.798], rump: [0, 0.625, -0.485], jaw: JAW, jawBack: [0, 0.762, 0.556], chin: [0, 0.766, 0.779],
   fore: FORE, hind: HIND, foot: 'paw', claw: [0.0115, 0.0105], tail: TAIL, tailTip: [0, 0.312, -0.646], tailN: 4, tailEnd: [0, 0.33, -0.65], HX, zs: ZS, extras: wolfExtras };
