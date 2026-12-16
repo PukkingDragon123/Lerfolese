@@ -93,6 +93,7 @@ export class LimboAnim {
   play(mode, { hold = false } = {}) { this.mode = mode; this.mt = 0; this.hold = hold; if (mode === 'hit') this.hitSide = Math.random() < 0.5 ? -1 : 1; }
   /** pose = { joint: [x, y, z] } accumulated; extra(pose, t) may add per-character offsets */
   update(dt) {
+    dt = Math.max(0, dt || 0); // time never runs backwards (a negative first-frame dt threw the eased glances off)
     const B = this.L.bones; this.t += dt * this.speed; this.mt += dt; const t = this.t, sw = this.sway;
     const P = {}; const add = (j, x = 0, y = 0, z = 0) => { const p = (P[j] ||= [0, 0, 0]); p[0] += x; p[1] += y; p[2] += z; };
     // idle: breathing (chest, shoulders, a little neck), relaxed arms
