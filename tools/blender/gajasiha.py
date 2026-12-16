@@ -95,6 +95,7 @@ def paint_gaja(pt):
     # the trunk: rings along its length; the caparison on the back; the rest a pale creased hide
     trd = HM.body_coords([np.array([tuple(p) for p in TR])], P)
     near = np.min(np.stack([np.linalg.norm(P - np.array(tuple(p)), axis=1) for p in TR[::2]]), axis=0) < 0.14 * KH
+    near = np.min(np.stack([np.linalg.norm(P - np.array(tuple(p)), axis=1) for p in TR]), axis=0) < 0.1 * KH  # the trunk's own skin only
     ST.wrinkled(pt, b & near & (z < H.z - 0.12 * KH), HIDE, s=trd[0], ring=0.035, age=1.0)
     capa = b & (z > 0.85 * S0) & (P[:, 1] > -0.34 * S0) & (P[:, 1] < 0.42 * S0) & (pt.N[:, 2] > -0.2)
     edge = capa & ((z < 0.92 * S0) | (np.abs(P[:, 1] + 0.34 * S0) < 0.04) | (np.abs(P[:, 1] - 0.42 * S0) < 0.04))
@@ -103,7 +104,7 @@ def paint_gaja(pt):
     head = (np.linalg.norm(P - np.array(tuple(H)), axis=1) < 0.36 * KH) | near
     ny = J['neck1'].y
     ST.hair(pt, b & ~head & (P[:, 1] < ny + 0.28 * S0) & (z > 0.75 * S0), MANEC, axis=(0, 0.45, -1), k=80.0, sheen=(1.6, 0.25))
-    ST.fur(pt, b & ~head & (P[:, 1] > ny - 0.1), LION, size=0.03)
+    ST.fur(pt, b & ~head, LION, size=0.03)
     ST.wrinkled(pt, b, HIDE, age=0.7)
 
 HM.finish(arm, mesh, NAME, paint_gaja, A, ao=0.28, h=2.4, close=[(tuple(H + V(0, -0.2, -0.2)), 1.4, -30), ((0, 0, 1.1), 3.0, 40)])
