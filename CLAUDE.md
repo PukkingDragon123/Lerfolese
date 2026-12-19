@@ -121,3 +121,4 @@
 - NO galaxy transition into the story: just ZOOM OUT and show the kid RUNNING. The prologue's first shots are full and beautiful, never empty flat land or a grey void.
 - CARDS: detailed, beautiful 2D pixel art (the earlier good card art, made better); text crisp and easy to read. Quality bar = a polished Steam release, no slop.
 - ANIMATION: ALL cinematics and animations are authored in BLENDER, physics-based and professional (baked clips played in game on the existing rigs). Order: cinematics, then Isaac, then every enemy.
+- CARDS (user, 2026-12-19, NEWEST): the 3D "living picture" card art is REJECTED. Use the OLD hand-built 2D pixel-art cards (src/gfx/cards/* at commit 5e405c9: frame, backdrops, subjects, magic, overlays) as the base and IMPROVE them. Keep current rules data and readable text.
