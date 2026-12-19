@@ -69,6 +69,21 @@ const MotionBlurShader = {
   }`,
 };
 
+// cinematic depth of field (engine.dof = { focus: metres, amount: 0..1, range: in-focus depth as a fraction of focus }):
+// a gather over a golden-angle disc where each tap only counts if its own blur circle reaches this pixel (so a sharp
+// subject never smears over the soft background); off unless a scene asks for it
+const DofShader = {
+  uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 100 }, uFocus: { value: 2 }, uRange: { value: 0.12 }, uMax: { value: 9 }, uRes: { value: new THREE.Vector2(1280, 720) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform float uNear, uFar, uFocus, uRange, uMax; uniform vec2 uRes; varying vec2 vUv;
+  float lin(vec2 uv){ float d = texture2D(tDepth, uv).x; float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+  float coc(vec2 uv){ float z = lin(uv); return clamp((abs(z - uFocus) / max(uFocus, 1e-3) - uRange) * 1.6, 0.0, 1.0) * uMax; }
+  void main(){ vec4 c = texture2D(tDiffuse, vUv); float r0 = coc(vUv); vec3 acc = c.rgb; float wsum = 1.0;
+    for (int i = 1; i < 24; i++) { float fi = float(i); float rr = sqrt(fi / 23.0) * uMax; float an = fi * 2.39996; vec2 o = vec2(cos(an), sin(an)) * rr / uRes;
+      float rs = coc(vUv + o); float w = smoothstep(rr - 1.5, rr + 0.5, min(rs, r0 + 2.0)); acc += texture2D(tDiffuse, vUv + o).rgb * w; wsum += w; }
+    gl_FragColor = vec4(acc / wsum, c.a); }`,
+};
+
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
@@ -322,6 +337,7 @@ export class Engine {
     this.ink = new InkPass(this.world.scene, this.world.camera, size.x, size.y); this.ink.u.uThick.value = this.pixelOn ? 1 : Math.max(0.7, this.pixelRatio * 0.45); this.composer.addPass(this.ink); // thin: one art pixel
     this.mblur = new ShaderPass(MotionBlurShader); this.composer.addPass(this.mblur); this._prevVP = new THREE.Matrix4(); this._vp = new THREE.Matrix4(); this._mbPos = new THREE.Vector3(); this._mbInit = false; this.motionBlur = 0.8; this.objectBlur = 0.4; this.mbTest = new URLSearchParams(location.search).get('mbh') === '1'; // (user: lots more motion blur) camera smear gain, object shutter smear
     this.mbHist = new HistoryPass(size.x, size.y); this.composer.addPass(this.mbHist); this.mblur.uniforms.tHist.value = this.mbHist.rt.texture; // keeps this frame's blurred image for the next frame's object smear
+    this.dofPass = new ShaderPass(DofShader); this.dofPass.enabled = false; this.composer.addPass(this.dofPass); this.dof = null;
     this.rays = new ShaderPass(RaysShader); this.rays.enabled = false; this.composer.addPass(this.rays);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.55, 0.55, 0.82);
     this.composer.addPass(this.bloom);
@@ -426,7 +442,7 @@ export class Engine {
 
   // fx: { bloom:[strength,radius,threshold], tilt:{focus,width,feather,amount,top,bottom} | false, grade:{sat,contrast,vignette,grain,warmth}, exposure }
   setFx(fx = {}) {
-    this.fx = fx; this.setPixel(fx.pixel ?? 0); // pixel look: off unless the scene asks (fx.pixel 0..1)
+    this.fx = fx; this.dof = fx.dof ? { ...fx.dof } : null; this.setPixel(fx.pixel ?? 0); // pixel look: off unless the scene asks (fx.pixel 0..1)
     this.setAtmo(fx.atmo);
     const b = fx.bloom || [0.4, 0.55, 0.86]; // gentle: only the hottest lights bloom
     this.bloom.strength = b[0]; this.bloom.radius = b[1]; this.bloom.threshold = b[2]; this.bloom.enabled = !this.testMode || this.fullFx;
@@ -554,6 +570,7 @@ export class Engine {
     if (this.mblur) { const mu = this.mblur.uniforms; cam.updateMatrixWorld(); this._vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (!this._mbInit || this._mbCam !== cam || cam.position.distanceTo(this._mbPos) > 1.2) { this._prevVP.copy(this._vp); this._mbInit = true; this._mbCam = cam; this._mbCut = true; } this._mbPos.copy(cam.position); // (a hard cut is not motion)
       mu.uInvVP.value.copy(this._vp).invert(); mu.uPrevVP.value.copy(this._prevVP); const dep = this.ink?.enabled ? this.ink.rt?.depthTexture : null; mu.tDepth.value = dep; mu.uHasDepth.value = dep ? 1 : 0; mu.uStrength.value = (this.motionBlur ?? 0.8) * Math.min(1, (1 / 60) / Math.max(1 / 240, rdt)); this.mblur.enabled = this.motionBlur > 0;
       const histOk = this.mbHist.enabled && this.mbHist.valid && this._mbCut !== true; mu.uHistK.value = histOk ? this.objectBlur * Math.min(1, (1 / 60) / Math.max(1 / 240, rdt)) : 0; this._mbCut = false; this.mbHist.enabled = this.mblur.enabled && this.quality !== 'low' && (!this.testMode || this.mbTest); }
+    { const D = this.dof, dep = this.ink?.enabled ? this.ink.rt?.depthTexture : null; const on = !!(D && dep && (D.amount ?? 1) > 0.01 && this.quality !== 'low'); this.dofPass.enabled = on; if (on) { const u = this.dofPass.uniforms; u.tDepth.value = dep; u.uNear.value = cam.near; u.uFar.value = cam.far; u.uFocus.value = D.focus ?? 2; u.uRange.value = D.range ?? 0.12; this.renderer.getDrawingBufferSize(u.uRes.value); u.uMax.value = (D.max ?? 7) * (D.amount ?? 1) * Math.min(2, u.uRes.value.y / 720); } } // cinematic depth of field (scenes set engine.dof)
     const snapped = this.pixelOn ? this._snap(cam) : null;
     this.renderer.setRenderTarget(null);
     this.renderer.clear();

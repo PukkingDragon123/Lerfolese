@@ -18,6 +18,7 @@ import { audio } from '../core/audio.js';
 
 export const CARD_W = 3.0, CARD_H = 4.2;
 const COARSE_H = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const PIC_K = COARSE_H ? 1.5 : 2; // picture cells per art cell: the illustration is pixelled finer than the frame so it can hold real detail
 const pixTex = (c) => { const t = canvasTexture(c); t.magFilter = THREE.NearestFilter; return t; }; // whole crisp blocks up close
 const texCache = new Map();
 const tex = (c) => { if (!texCache.has(c)) texCache.set(c, pixTex(c)); return texCache.get(c); };
@@ -51,9 +52,9 @@ const FACE_FS = `uniform sampler2D map, pic, bmap, mask; uniform vec3 diffuse; u
     if (t.a < 0.5 && win) { // the living picture, as pixel art on its own cell grid
       vec2 cq = floor(q * picCells); vec3 p = cellOf(cq); float l = lum(p);
       float e = max(max(lum(cellOf(cq + vec2(1.0, 0.0))), lum(cellOf(cq - vec2(1.0, 0.0)))), max(lum(cellOf(cq + vec2(0.0, 1.0))), lum(cellOf(cq - vec2(0.0, 1.0))))) - l;
-      p = max(vec3(l) + (p - vec3(l)) * 0.86, 0.0); // the old book's breath: a touch muted, never warmed
-      if (e > 0.2) p = p * 0.22 + 0.03; // a thin ink line where a dark shape meets a lighter one
-      p = clamp(floor(p * 7.0 + 0.5 + bay(cq)) / 7.0, 0.0, 1.0); // seven steps a channel, ordered dither
+      p = max(vec3(l) + (p - vec3(l)) * 1.06, 0.0); p = clamp((p - 0.5) * 1.08 + 0.5, 0.0, 1.0); // clear, rich colour with a painter's contrast
+      if (e > 0.24) p = p * 0.3 + vec3(0.035, 0.025, 0.03); // a thin ink line where a dark shape meets a lighter one
+      p = clamp(floor(p * 11.0 + 0.5 + bay(cq) * 0.7) / 11.0, 0.0, 1.0); // eleven steps a channel, a light ordered dither (clean clusters, no noise)
       float ec = min(min(cq.x, picCells.x - 1.0 - cq.x), min(cq.y, picCells.y - 1.0 - cq.y));
       p = mix(p, vec3(0.06, 0.04, 0.05), ec < 1.0 ? 0.6 : ec < 2.0 ? 0.36 : ec < 3.0 ? (bay(cq) > 0.0 ? 0.3 : 0.08) : 0.0); // the inked vignette (stepped, pixel-true)
       // while the living scene warms up: an old sepia plate developing (an aged wash with pixel hatching, inked at its edge,
@@ -82,7 +83,7 @@ const GLOBAL_T = { value: 0 };
 /** the sprite material: face `map` (its mask is found from the canvas), reverse `back`; `win` / `cells`: the picture
  *  window (art cells) and its pixel grid (default: the card's own window at one pixel per art cell) */
 export function cardFaceMat(map, { back = null, win = PIC_WIN, cells = null } = {}) {
-  const U = { map: { value: map }, pic: { value: BLANK }, bmap: { value: back || BLANK }, mask: { value: maskOf(map?.image) }, mg: { value: new THREE.Vector4(0, 1, -1, 0) }, flare: { value: 0 }, picRect: { value: rectOf(win) }, picCells: { value: new THREE.Vector2(...(cells || [win.w, win.h])) }, picK: { value: 0 }, diffuse: { value: new THREE.Color(1, 1, 1) }, time: GLOBAL_T };
+  const U = { map: { value: map }, pic: { value: BLANK }, bmap: { value: back || BLANK }, mask: { value: maskOf(map?.image) }, mg: { value: new THREE.Vector4(0, 1, -1, 0) }, flare: { value: 0 }, picRect: { value: rectOf(win) }, picCells: { value: new THREE.Vector2(...(cells || [win.w * PIC_K, win.h * PIC_K])) }, picK: { value: 0 }, diffuse: { value: new THREE.Color(1, 1, 1) }, time: GLOBAL_T };
   const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: FACE_VS, fragmentShader: FACE_FS, toneMapped: false, side: THREE.DoubleSide }); m.name = 'cardFace';
   Object.defineProperty(m, 'map', { get: () => U.map.value, set: (v) => { U.map.value = v; U.mask.value = maskOf(v?.image); } }); m.color = U.diffuse.value; return m;
 }
@@ -167,10 +168,10 @@ export class HandView {
     const n = this.slots.length; const W = this.ui.W; const maxW = Math.min(W * 1.1, 21); const sp = n > 1 ? Math.min(2.75, maxW / (n - 1 + 0.001)) : 0;
     const baseY = -this.ui.H + 2.4; let depth = 0;
     this.slots.forEach((s, i) => {
-      const k = i - (n - 1) / 2; let x = k * sp; let y = baseY - k * k * 0.08; let rz = -k * 0.05; let z = i * 0.06 + depth; let sc = 1.02;
+      const k = i - (n - 1) / 2; let x = k * sp; let y = baseY - k * k * 0.08; let rz = -k * 0.05; let z = i * 0.06 + depth; let sc = 1.1;
       depth += 0.02; // flat sprites: a hair apart so they never z-fight
       if (this.hover && this.hover !== s && !this.drag) { const hi = this.slots.indexOf(this.hover); x += (i < hi ? -1 : 1) * Math.max(0, 1.5 - Math.abs(i - hi) * 0.35); }
-      if (this.hover === s && !this.drag) { const big = COARSE_H ? 2.3 : 1.75; y = baseY + 1.0 + big * 1.35; rz = 0; z = 8; sc = big; } // Balatro-style: the hovered card rises big and readable
+      if (this.hover === s && !this.drag) { const big = COARSE_H ? 2.6 : 2.35; const k = 40 / 32; y = (-this.ui.H + 0.3) / k + (CARD_H / 2) * big; rz = 0; z = 8; sc = big; } // Balatro-style: the hovered card rises big and readable (z 8 = 1.25x nearer the camera; its foot sits just above the screen's edge)
       if (this.dropTarget?.slot === s) { y = baseY + 1.1; sc = 1.15; z = 5; }
       if (this.selected?.has(s.uid)) { y = baseY + 2.0; rz = 0; z = 6; } // marked to discard
       if (this.inspecting === s) { y = baseY - 1.2; sc = 0.6; } // flown up into the inspect view (its stand-in leaves a gap)

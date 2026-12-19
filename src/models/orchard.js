@@ -334,47 +334,84 @@ const GLOSS_FRAG = `if (uGloss > 0.0) { vec3 gN = normalize(vNormal), gV = norma
   outgoingLight += uKeyC * (smoothstep(0.86, 0.9, pow(hk, 60.0)) * 0.95 + pow(hk, 14.0) * 0.12) * gk;
   outgoingLight += uCoolC * (fr * smoothstep(-0.25, 0.45, dot(gN, gC)) * 0.55 + smoothstep(0.7, 0.78, pow(hc, 30.0)) * 0.4) * uGloss * (0.35 + 0.65 * aoFresh); }
 `;
+/** the apple's body: a low-poly turned form (22 facets round, staggered rings) with five shoulder lobes, a fuller sun
+ *  cheek, a crowned calyx end and a deep stem cavity; vertex colours carry a little cavity occlusion */
+function appleBodyGeo() {
+  const prof = [[0.0, 0.075], [0.07, 0.05], [0.16, 0.02], [0.29, 0.05], [0.4, 0.13], [0.48, 0.26], [0.515, 0.42], [0.5, 0.57], [0.445, 0.69], [0.35, 0.785], [0.22, 0.835], [0.12, 0.815], [0.05, 0.765], [0.0, 0.745]];
+  const N = 22, R = prof.length, pos = [], col = [], idx = []; const h = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+  for (let j = 0; j < R; j++) { const [r, y] = prof[j]; const sh = smooth(0.42, 0.72, y) * (1 - smooth(0.78, 0.84, y)), ft = 1 - smooth(0.05, 0.3, y), live = r > 0.05 ? 1 : 0;
+    for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2 + (j % 2) * Math.PI / N * 0.5;
+      const rr = r * (1 + 0.05 * Math.cos(5 * a + 0.4) * sh + 0.045 * Math.cos(5 * a + 1.0) * ft + 0.04 * Math.cos(a - 0.9) + (h(i, j) - 0.5) * 0.035 * live);
+      const yy = y + (h(i + 7, j) - 0.5) * 0.014 * live + 0.025 * Math.cos(a - 0.9) * smooth(0.6, 0.8, y);
+      pos.push(Math.cos(a) * rr, yy, Math.sin(a) * rr); const k = (0.8 + 0.2 * smooth(0.0, 0.4, y)) * (1 - 0.3 * smooth(0.77, 0.82, y) * (r < 0.25 ? 1 : 0)); col.push(k, k, k); } }
+  for (let j = 0; j < R - 1; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N, c = (j + 1) * N + i, d = (j + 1) * N + (i + 1) % N; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// the rot (shared by the vertex and fragment stages): four patches spread from their spots over the skin as uDecay
+// grows; returns (k: 1 at a patch's heart, 0 at its edge, < 0 outside; the distance from the heart; the patch radius)
+const ROT_GLSL = `uniform vec3 uSpot[4]; uniform float uDecay;
+  vec3 rotF(vec3 d){ vec3 o = vec3(-1.0, 0.0, 0.0);
+    for (int i = 0; i < 4; i++) { float R = clamp(uDecay * 3.4 - float(i) * 0.62, 0.0, 3.2) * (0.72 + 0.1 * float(i));
+      float a = acos(clamp(dot(d, uSpot[i]), -1.0, 1.0)) + (aoN3(d * 2.6 + float(i) * 3.0) - 0.5) * 0.5; float k = 1.0 - a / max(R, 1e-3);
+      if (R > 0.0 && k > o.x) o = vec3(k, a, R); }
+    return o; }
+`;
 export function appleTimelapse() {
-  const G = new THREE.Group(); G.name = 'appleTimelapse'; const U = { uRipe: { value: 0 }, uBruise: { value: 0 }, uRot: { value: 0 }, uCollapse: { value: 0 }, uMold: { value: 0 }, uHoleK: { value: 0 }, uTime: T.WIND.time,
+  const G = new THREE.Group(); G.name = 'appleTimelapse'; const U = { uRipe: { value: 0 }, uBruise: { value: 0 }, uRot: { value: 0 }, uCollapse: { value: 0 }, uMold: { value: 0 }, uHoleK: { value: 0 }, uTime: T.WIND.time, uDecay: { value: 0 },
+    uSpot: { value: [V(0.5, 0.15, 0.85), V(-0.75, 0.4, 0.5), V(0.85, -0.2, -0.45), V(-0.25, 0.55, -0.8)].map((v) => v.normalize()) },
     uGreen: { value: C('#86b83e') }, uRed: { value: C('#c8241a') }, uHole: { value: [V(), V(), V()] }, uRim: { value: 0 }, uRimC: { value: C('#eef3ff') },
-    // glossy skin (loading screen): a crisp key highlight and a broad sheen from the white star, a cool nebula rim and its glint
-    uGloss: { value: 0 }, uKeyW: { value: V(0.6, 0.55, 0.58).normalize() }, uKeyC: { value: C('#fafcff') }, uCoolW: { value: V(-0.75, 0.2, -0.62).normalize() }, uCoolC: { value: C('#62d8e6') } };
-  const prof = [[0.001, 0.05], [0.14, 0.0], [0.3, 0.03], [0.43, 0.14], [0.5, 0.32], [0.515, 0.5], [0.47, 0.67], [0.36, 0.8], [0.2, 0.845], [0.08, 0.79], [0.001, 0.75]];
-  const body = turned(prof, 72, { sub: 8 }).clone(); { const p = body.attributes.position; const col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const a = Math.atan2(z, x); const k = (0.9 + 0.1 * Math.sin(a * 11 + y * 4)) * (0.84 + 0.16 * smooth(0, 0.5, y)); col.set([k, k, k], i * 3); } body.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+    // a crisp facet glint from the sun and a cool sky sheen on the far flank (fresh skin only)
+    uGloss: { value: 0 }, uKeyW: { value: V(0.6, 0.55, 0.58).normalize() }, uKeyC: { value: C('#fafcff') }, uCoolW: { value: V(-0.75, 0.2, -0.62).normalize() }, uCoolC: { value: C('#bcd4f4') } };
+  const body = appleBodyGeo();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T.gradientMap([0.42, 0.72, 1.0]) });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'uniform float uRot, uCollapse; varying vec3 vAP;\n' + NOISE_GLSL + sh.vertexShader
-      .replace('#include <beginnormal_vertex>', `vec3 objectNormal = vec3(normal); float aDisp = -uRot * 0.075;
-        { float e = 0.012; float h0 = aoW(position); vec3 g = vec3(aoW(position + vec3(e, 0, 0)) - h0, aoW(position + vec3(0, e, 0)) - h0, aoW(position + vec3(0, 0, e)) - h0) / e; g -= objectNormal * dot(g, objectNormal); objectNormal = normalize(objectNormal - g * aDisp); }`)
-      .replace('#include <begin_vertex>', `vec3 transformed = vec3(position) + normal * aDisp * aoW(position);
+    sh.vertexShader = 'uniform float uRot, uCollapse; varying vec3 vAP;\n' + NOISE_GLSL + ROT_GLSL + sh.vertexShader
+      .replace('#include <begin_vertex>', `vec3 rk = rotF(normalize(position - vec3(0.0, 0.42, 0.0))); float ik = smoothstep(-0.04, 0.2, rk.x);
+        float dent = ik * (0.03 + 0.035 * smoothstep(0.1, 0.7, rk.x)) * uDecay + ik * sin(rk.y * 26.0 + aoN3(position * 7.0) * 5.0) * 0.014 * uRot;
+        vec3 transformed = vec3(position) - normal * (dent + uRot * 0.03 * aoW(position));
         transformed.y = mix(transformed.y, transformed.y * 0.58 + 0.03, uCollapse); transformed.xz *= 1.0 + 0.17 * uCollapse * smoothstep(0.85, 0.05, position.y); vAP = position;`);
-    sh.fragmentShader = 'uniform float uRipe, uBruise, uRot, uMold, uHoleK, uRim, uGloss; uniform vec3 uGreen, uRed, uRimC, uKeyW, uKeyC, uCoolW, uCoolC; uniform vec3 uHole[3]; varying vec3 vAP; float aoWet = 0.0; float aoFresh = 1.0;\n' + NOISE_GLSL + sh.fragmentShader.replace('#include <opaque_fragment>', GLOSS_FRAG + 'outgoingLight += uRimC * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.6) * smoothstep(-0.2, 0.7, normalize(vNormal).x * 0.8 + normalize(vNormal).y * 0.6) * uRim; // the nearby star rims the right flank\noutgoingLight = mix(outgoingLight, vec3(1.0, 0.86, 0.66), step(0.992, dot(normalize(vNormal), normalize(vec3(-0.35, 0.6, 0.7)))) * step(0.45, aoWet) * 0.35); // a wet, juicy gleam on the rot\n#include <opaque_fragment>').replace('#include <color_fragment>', `
-        vec3 c = mix(uGreen, uRed, uRipe); c = mix(c, c * vec3(1.15, 1.05, 0.7), smoothstep(0.3, 0.0, vAP.x) * 0.35 * uRipe);
-        float sp = aoN3(vAP * 4.5 + 3.0) * 0.65 + aoN3(vAP * 11.0) * 0.35;
-        // soft brown patches spread from a few bruises (a darker water-soaked rim at their edge), merging into wet rot
-        float th = 1.0 - uBruise * 0.62; float br = smoothstep(th, th + 0.09, sp); float rim = smoothstep(th - 0.025, th + 0.01, sp) * (1.0 - smoothstep(th + 0.02, th + 0.07, sp));
-        c = mix(c, vec3(0.21, 0.085, 0.025), br * 0.95); c = mix(c, vec3(0.1, 0.035, 0.012), rim * 0.8 * uBruise);
-        float rt = sp * 0.6 + aoN3(vAP * 6.0 + 7.0) * 0.4; float rot = smoothstep(1.0 - uRot * 1.05, 1.1 - uRot * 1.05, rt);
-        c = mix(c, vec3(0.12, 0.05, 0.016), rot); c = mix(c, vec3(0.065, 0.028, 0.01), smoothstep(1.0 - uRot * 0.8, 1.08 - uRot * 0.8, aoN3(vAP * 3.0 + 1.0)) * 0.85);
-        aoWet = max(rot, br * 0.5) * (0.55 + 0.45 * aoN3(vAP * 9.0 + 4.0));
-        // mould: pale green-white rings clustered on the rot
-        float md = aoN3(vAP * 30.0 + 2.0); float mz = step(0.4, aoN3(vAP * 5.0 + 11.0)) * uMold * max(rot, br);
-        c = mix(c, vec3(0.16, 0.19, 0.11), step(0.76, md) * mz); c = mix(c, vec3(0.3, 0.33, 0.22), step(0.86, md) * mz);
-        for (int i = 0; i < 3; i++) c = mix(c, vec3(0.03, 0.015, 0.008), (1.0 - smoothstep(0.035, 0.055, distance(vAP, uHole[i]))) * uHoleK);
-        // pixel skin on a 128 x 72 texel grid wrapped round the apple: broken russet streaks running pole to pole, pale
-        // lenticel freckles (denser on the shoulders), dark speckles, a hard-edged sun blush; all fade into the rot
-        float ang = atan(vAP.z, vAP.x); vec2 tc = floor(vec2((ang / 6.28318 + 0.5) * 128.0, vAP.y * 85.0)); float hs = fract(sin(dot(tc, vec2(12.9898, 78.233))) * 43758.5453);
-        float fresh = (1.0 - smoothstep(0.0, 0.6, uBruise)) * (1.0 - rot); aoFresh = fresh; float stv = aoN3(vec3(tc.x * 0.42, tc.y * 0.05, 2.0)) * 0.8 + hs * 0.2;
-        c *= mix(1.0, stv > 0.62 ? 0.78 : stv < 0.3 ? 1.12 : 1.0, (0.25 + 0.75 * uRipe) * (1.0 - rot * 0.8));
-        float bl = step(0.55, aoN3(vec3(tc * vec2(0.08, 0.1), 5.0)) + (hs - 0.5) * 0.18) * uRipe; c = mix(c, c * vec3(0.78, 0.6, 0.62), bl * 0.6);
-        float lt = step(0.991 - 0.006 * smoothstep(0.35, 0.8, vAP.y), hs); c = mix(c, mix(vec3(0.95, 0.78, 0.42), vec3(0.85, 0.95, 0.55), 1.0 - uRipe), lt * 0.75 * fresh);
-        c = mix(c, c * 0.6, step(0.975, hs) * (1.0 - lt) * 0.8);
+    sh.fragmentShader = 'uniform float uRipe, uBruise, uRot, uMold, uHoleK, uRim, uGloss; uniform vec3 uGreen, uRed, uRimC, uKeyW, uKeyC, uCoolW, uCoolC; uniform vec3 uHole[3]; varying vec3 vAP; float aoWet = 0.0; float aoFresh = 1.0;\n#define SR(c) pow(c, vec3(2.2))\n' + NOISE_GLSL + ROT_GLSL + sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); vec3 fN = normal; // every facet flat (also after the rot deforms it)')
+      .replace('#include <opaque_fragment>', GLOSS_FRAG.replace(/vNormal/g, 'fN') + 'outgoingLight += uRimC * pow(1.0 - abs(dot(fN, normalize(vViewPosition))), 2.6) * smoothstep(-0.2, 0.7, fN.x * 0.8 + fN.y * 0.6) * uRim;\noutgoingLight = mix(outgoingLight, outgoingLight * 1.25 + vec3(0.05, 0.04, 0.02), step(0.985, dot(fN, normalize(vec3(-0.35, 0.6, 0.7)))) * step(0.45, aoWet) * 0.5); // a wet facet on the rot\n#include <opaque_fragment>')
+      .replace('#include <color_fragment>', `
+        // the skin, hand-pixelled on a 96 x 64 texel grid wrapped round the fruit (every pattern is sampled at its texel's centre)
+        float ang = atan(vAP.z, vAP.x); vec2 tc = floor(vec2((ang / 6.28318 + 0.5) * 96.0, vAP.y * 64.0)); float hs = fract(sin(dot(tc, vec2(12.9898, 78.233))) * 43758.5453);
+        float qa = (tc.x + 0.5) / 96.0 * 6.28318 - 3.14159; vec3 qd = normalize(vec3(cos(qa) * 0.5, (tc.y + 0.5) / 64.0 - 0.42, sin(qa) * 0.5));
+        // ground colour yellow-green; red washed and streaked over it pole to pole, deepest on the sun cheek
+        vec3 c = mix(SR(vec3(0.80, 0.77, 0.34)), SR(vec3(0.62, 0.70, 0.27)), step(0.6, aoN3(qd * 3.0 + 9.0)) * 0.7);
+        float st = aoN3(vec3(tc.x * 0.5, tc.y * 0.05, 2.0)) * 0.75 + aoN3(vec3(tc.x * 1.3, tc.y * 0.11, 6.0)) * 0.25;
+        float red = (aoN3(qd * 1.6 + 4.0) - 0.5) * 0.5 + dot(qd, normalize(vec3(0.55, 0.25, 0.8))) * 0.42 + (st - 0.5) * 1.1 + (hs - 0.5) * 0.1 + uRipe * 0.3;
+        float isR = step(0.18, red); c = mix(c, SR(vec3(0.86, 0.42, 0.18)), isR); c = mix(c, SR(vec3(0.74, 0.17, 0.10)), step(0.36, red)); c = mix(c, SR(vec3(0.55, 0.09, 0.07)), step(0.62, red));
+        c = mix(c, SR(vec3(0.42, 0.06, 0.06)), step(0.86, red) * step(0.5, st));
+        // the stem cavity: russet rays; the calyx end a little darker
+        float cav = smoothstep(0.735, 0.8, vAP.y) * step(length(vAP.xz), 0.26); c = mix(c, SR(vec3(0.58, 0.46, 0.22)), cav * step(0.45, aoN3(vec3(qa * 3.0, tc.y * 0.2, 4.0))));
+        c *= 1.0 - 0.25 * step(vAP.y, 0.06);
+        // lenticels: pale freckles (denser on the shoulders); a few dark specks
+        float lt = step(0.968 - 0.02 * smoothstep(0.35, 0.75, vAP.y), hs); c = mix(c, mix(SR(vec3(0.93, 0.93, 0.62)), SR(vec3(0.97, 0.80, 0.55)), isR), lt * 0.85);
+        c = mix(c, c * 0.62, step(0.935, hs) * step(hs, 0.942));
+        // a soft bruise halo round each patch, then the rot itself: concentric bands of brown, a darker water-soaked edge,
+        // rings of buff spore pustules on the old rot, creased wrinkles where it has sunk
+        vec3 rk = rotF(qd); float fresh = 1.0 - smoothstep(-0.25, 0.0, rk.x) * 0.6; c = mix(c, c * vec3(0.72, 0.6, 0.5), step(-0.18, rk.x) * step(rk.x, 0.0) * step(0.08, uDecay));
+        if (rk.x > 0.0) {
+          float age = clamp(rk.x * 2.4, 0.0, 1.0); float ring = fract(rk.y * 6.5 - uDecay * 1.2 + (hs - 0.5) * 0.08);
+          vec3 rc = ring < 0.5 ? SR(vec3(0.47, 0.28, 0.12)) : SR(vec3(0.58, 0.37, 0.16)); rc = mix(rc, SR(vec3(0.34, 0.19, 0.08)), step(0.42, age) * step(ring, 0.55)); rc = mix(rc, SR(vec3(0.22, 0.12, 0.05)), step(0.78, age) * step(0.4, aoN3(qd * 6.0)));
+          rc = mix(rc, SR(vec3(0.30, 0.15, 0.06)), step(rk.z - rk.y, 0.1));
+          float pu = step(0.74, hs) * step(abs(ring - 0.27), 0.11) * smoothstep(0.15, 0.45, age) * uMold; rc = mix(rc, mix(SR(vec3(0.86, 0.80, 0.62)), SR(vec3(0.74, 0.70, 0.52)), step(0.9, hs)), pu);
+          float cr = abs(fract(rk.y * 14.0 + aoN3(qd * 5.0) * 2.0) - 0.5); float wr = uRot * smoothstep(0.15, 0.6, age); rc = mix(rc, rc * 0.5, step(cr, 0.07) * wr); rc = mix(rc, rc * 1.3, step(0.07, cr) * step(cr, 0.12) * wr);
+          c = rc; aoWet = age * (0.5 + 0.5 * aoN3(qd * 9.0 + 4.0)); fresh = 0.0; }
+        aoFresh = fresh * (1.0 - uRot * 0.6);
+        for (int i = 0; i < 3; i++) c = mix(c, SR(vec3(0.1, 0.05, 0.03)), (1.0 - smoothstep(0.035, 0.055, distance(vAP, uHole[i]))) * uHoleK);
         diffuseColor.rgb = c * vColor;`);
   };
-  m.customProgramCacheKey = () => 'appleTimelapse';
+  m.customProgramCacheKey = () => 'appleTimelapse2';
   const apple = new THREE.Group(); G.add(apple); const bm = new THREE.Mesh(body, m); bm.castShadow = true; bm.receiveShadow = true; apple.add(bm);
-  const stemM = new THREE.MeshToonMaterial({ color: '#5a3a1e', gradientMap: T.gradientMap([0.45, 0.75, 1.0]) }); const stem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.76, 0), V(0.01, 0.9, 0), V(0.05, 1.02, 0.01)]), 8, 0.028, 6), stemM); apple.add(stem);
+  // the stem: a thin woody stalk, flat-faceted, darker at the cut tip; the calyx: five dry sepals in the eye at the base
+  const stemM = new THREE.MeshToonMaterial({ color: '#4a2e18', flatShading: true, gradientMap: T.gradientMap([0.45, 0.75, 1.0]) });
+  const stem = new THREE.Mesh((() => { const cv = new THREE.CatmullRomCurve3([V(0, 0.74, 0), V(0.008, 0.86, 0), V(0.035, 0.97, 0.01), V(0.07, 1.03, 0.015)]); const t = new THREE.TubeGeometry(cv, 6, 1, 5); const p = t.attributes.position, q = V(), c = V();
+    for (let i = 0; i <= 6; i++) { cv.getPointAt(i / 6, c); const r = 0.026 - 0.008 * (i / 6) + (i === 6 ? 0.004 : 0); for (let j = 0; j <= 5; j++) { const k = i * 6 + j; q.fromBufferAttribute(p, k).sub(c).multiplyScalar(r); p.setXYZ(k, c.x + q.x, c.y + q.y, c.z + q.z); } } t.computeVertexNormals(); return t; })(), stemM); stem.castShadow = true; apple.add(stem);
+  { const cg = []; for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.3, b = a + 0.32, cA = Math.cos(a), sA = Math.sin(a); cg.push(Math.cos(a - 0.32) * 0.03, 0.068, Math.sin(a - 0.32) * 0.03, cA * 0.1, 0.045, sA * 0.1, Math.cos(b) * 0.03, 0.068, Math.sin(b) * 0.03); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cg, 3)); g.computeVertexNormals(); const cal = new THREE.Mesh(g, new THREE.MeshToonMaterial({ color: '#3a2614', side: THREE.DoubleSide, flatShading: true })); cal.userData.noInk = true; apple.add(cal); }
   const leafTex = [0, 1, 2].map((k) => spriteTex(leafSprite('apple', k, 3))); const leafM = new THREE.MeshToonMaterial({ map: leafTex[0], alphaTest: 0.5, side: THREE.DoubleSide, flatShading: true });
   const leaf = new THREE.Mesh(spriteLeafGeo(0.56, 20 / 44, { fold: 0.3, droop: 0.12 }), leafM); leaf.position.set(0.03, 0.93, 0); leaf.rotation.set(-1.0, 0.6, 0); leaf.castShadow = true; leaf.userData.noInk = true; apple.add(leaf);
   // worms: tubes along paths from deep inside out of a hole and down the flank; a sliding window reveals each crawling body
@@ -405,7 +442,7 @@ export function appleTimelapse() {
   return {
     group: G, apple, seed,
     set(age) {
-      U.uRipe.value = stage(0.0, 0.16, age); U.uBruise.value = stage(0.14, 0.4, age); U.uRot.value = stage(0.32, 0.66, age); U.uCollapse.value = stage(0.45, 0.74, age); U.uMold.value = stage(0.5, 0.72, age); U.uHoleK.value = stage(0.58, 0.63, age);
+      U.uRipe.value = stage(0.0, 0.16, age); U.uDecay.value = stage(0.1, 0.76, age); U.uBruise.value = stage(0.14, 0.4, age); U.uRot.value = stage(0.32, 0.66, age); U.uCollapse.value = stage(0.45, 0.74, age); U.uMold.value = stage(0.5, 0.72, age); U.uHoleK.value = stage(0.58, 0.63, age);
       worms.forEach((w, i) => { w.uE.value = stage(0.6 + i * 0.03, 0.9, age); });
       { const lk = age < 0.24 ? 0 : age < 0.46 ? 1 : 2; if (leafM.map !== leafTex[lk]) { leafM.map = leafTex[lk]; leafM.needsUpdate = true; } } leaf.rotation.x = -1.0 - stage(0.25, 0.6, age) * 1.1; stem.rotation.z = -stage(0.4, 0.7, age) * 0.4; const sink = -0.31 * U.uCollapse.value; stem.position.y = sink; leaf.position.y = 0.93 + sink;
       const shrink = 1 - stage(0.86, 0.97, age); apple.scale.setScalar(Math.max(0.001, shrink)); apple.visible = shrink > 0.01;

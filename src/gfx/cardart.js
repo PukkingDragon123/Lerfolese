@@ -17,23 +17,35 @@ export function setForgeRenderer(r) { setIconRenderer(r); } // the shared render
 export const RES = (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) ? 1.25 : 1.5; // (the spell card's lettering scale)
 export const FACE_U = (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) ? 4 : 5; // canvas px per art cell (120 x 168 cells)
 const KIND_INK = { matter: '#7a2a1e', law: '#2a3a66', energy: '#8a3a12', tool: '#24584a', power: '#4a2a5e', move: '#d8b25a', status: '#3e3a44', curse: '#5a1a36' };
+const RIB = { matter: '#8a2a1e', law: '#2c4078', energy: '#94461a', tool: '#2a5e4a', power: '#55306a', move: '#7a1e2a', status: '#4a4650', curse: '#5a1a2e' }; // the type banner's silk
 const GOLDS = ['#5a3a10', '#8a6220', '#c8963a', '#e8c062', '#fff0b0'];
 const AF = (px) => `${Math.round(px)}px Alagard`;
 function txt(g, s, x, y, px, col, o = {}) { g.font = AF(px); g.textAlign = o.align || 'center'; g.textBaseline = 'alphabetic'; if (o.track) g.letterSpacing = o.track + 'px';
+  if (o.lift) { g.fillStyle = o.lift; g.fillText(s, x, y + Math.max(1, px * 0.07)); }
+  if (o.bold) { g.lineJoin = 'round'; g.lineWidth = px * o.bold; g.strokeStyle = col; g.strokeText(s, x, y); }
   if (o.shadow) { g.fillStyle = o.shadow; g.fillText(s, x + Math.max(1, px * 0.05), y + Math.max(1, px * 0.06)); } if (o.stroke) { g.lineJoin = 'round'; g.lineWidth = o.sw || px * 0.14; g.strokeStyle = o.stroke; g.strokeText(s, x, y); }
   if (o.gold) { const gr = g.createLinearGradient(0, y - px * 0.72, 0, y); for (const [a, b, k] of [[0, 0.34, 4], [0.34, 0.62, 3], [0.62, 1, 2]]) { gr.addColorStop(a, GOLDS[k]); gr.addColorStop(b, GOLDS[k]); } g.fillStyle = gr; } else g.fillStyle = col; g.fillText(s, x, y); if (o.track) g.letterSpacing = '0px'; }
 function wOf(g, s, px) { g.font = AF(px); return g.measureText(s).width; }
 const fitPx = (g, s, px, max, min = 0.5) => { const w = wOf(g, s, px); return w > max ? Math.max(px * min, Math.floor((px * max) / w)) : px; };
 
-/** an ILLUMINATED initial: the name's first letter set in gold on a lapis square with a bevelled gilt border, painted
- *  cell by cell on the art grid (dithered), the rest of the name in ink beside it */
-function illumTitle(g, s, cx, y, px, col, U) {
-  const wi = wOf(g, s[0], px), wr = wOf(g, s.slice(1), px); const inner = Math.ceil(wi / U) + 1, bw = inner + 4; const total = bw * U + U * 0.8 + wr; const c0 = Math.round((cx - total / 2) / U), c1 = c0 + bw - 1;
-  const r1 = Math.ceil(y / U) + 1, r0 = r1 - Math.ceil(px * 0.74 / U) - 3; // edge rows / cols: r0, r1, c0, c1 (ink); rims inside them
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const edge = r === r0 || r === r1 || c === c0 || c === c1; const rim = r === r0 + 1 || r === r1 - 1 || c === c0 + 1 || c === c1 - 1; const lit = r === r0 + 1 || c === c0 + 1;
-    g.fillStyle = edge ? '#140c07' : rim ? (lit ? ((r + c) % 4 === 0 ? '#fdf0c4' : '#e0bb5a') : '#83581a') : bayer(c, r) + (r - r0) / (r1 - r0) * 0.8 > 0.35 ? '#1c2e66' : '#2a4490'; g.fillRect(c * U, r * U, U, U); }
-  for (const [c, r] of [[c0 + 2, r0 + 2], [c1 - 2, r1 - 2]]) { g.fillStyle = '#ac3a24'; g.fillRect(c * U, r * U, U, U); } // vermilion pricks in the field's corners
-  txt(g, s[0], (c0 + bw / 2) * U, y, px, '#f0d68a', { stroke: '#2a1806', sw: U * 0.55 }); txt(g, s.slice(1), (c1 + 1) * U + U * 0.8, y, px, col, { align: 'left' });
+/** a RUBRICATED title: the first letter a size up in vermilion with a dark inked edge, the rest in firm ink, a pale
+ *  letterpress catch-light under it (no boxed initial: it read as a glitch) */
+function rubricTitle(g, s, cx, y, px, col, U, cap = '#9e2414') {
+  const pc = px * 1.22; const w0 = wOf(g, s[0], pc), w1 = wOf(g, s.slice(1), px); const x0 = cx - (w0 + w1 + px * 0.04) / 2;
+  txt(g, s[0], x0, y + px * 0.04, pc, cap, { align: 'left', stroke: '#1a0c06', sw: U * 0.7, lift: 'rgba(255,238,200,0.45)' });
+  txt(g, s.slice(1), x0 + w0 + px * 0.04, y, px, col, { align: 'left', bold: 0.05, lift: 'rgba(255,238,200,0.4)' });
+}
+/** the TYPE BANNER: a woven silk ribbon in the kind's colour, drawn cell by cell on the art grid (inked edge, a lit top
+ *  thread, a shadowed foot, a weave), its forked tails folded behind; the type is lettered on it in pale ink */
+function ribbon(g, cx, cy, hw, base, U) {
+  const c = parseInt(base.slice(1), 16); const rgb = [(c >> 16) & 255, (c >> 8) & 255, c & 255]; const sh = (k) => `rgb(${rgb.map((v) => Math.round(Math.max(0, Math.min(255, k <= 1 ? v * k : v + (255 - v) * (k - 1))))).join(',')})`;
+  const C = { ink: '#140c07', d: sh(0.55), m: sh(1.0), m2: sh(0.88), l: sh(1.28), h: sh(1.5), t: sh(0.42), t2: sh(0.66) };
+  const x0 = Math.round(cx - hw), x1 = Math.round(cx + hw), y0 = Math.round(cy) - 5, y1 = y0 + 9; const cell = (x, y, f) => { g.fillStyle = f; g.fillRect(x * U, y * U, U, U); };
+  for (const sd of [-1, 1]) { const a = sd < 0 ? x0 - 6 : x1 + 1, b = sd < 0 ? x0 - 1 : x1 + 6; // the tails, folded behind and dropped two cells
+    for (let x = a; x <= b; x++) { const out = sd < 0 ? x - a : b - x; for (let y = y0 + 2; y <= y1 + 2; y++) { const mid = Math.abs(y - (y0 + y1 + 4) / 2); if (out < 2 && mid < 2 - out) continue; // the swallow-tail notch
+      const edge = y === y0 + 2 || y === y1 + 2 || (out < 2 && mid >= 2 - out - 1 && mid < 2.6 - out) || x === a && sd < 0 || x === b && sd > 0; const fold = sd < 0 ? x === b : x === a;
+      cell(x, y, edge ? C.ink : fold ? C.ink : (sd < 0 ? x === b - 1 : x === a + 1) ? C.t : y === y0 + 3 ? C.t2 : C.t); } } }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const edge = y === y0 || y === y1 || x === x0 || x === x1; cell(x, y, edge ? C.ink : y === y0 + 1 ? ((x + y) % 5 === 0 ? C.h : C.l) : y === y1 - 1 ? C.d : (x + y) % 2 === 0 && y === y1 - 2 ? C.d : (x % 3 === 0 ? C.m2 : C.m)); }
 }
 /** snap a small pixel ornament to the art grid: a plus-shaped lozenge at art cell (ax, ay) */
 function gridDot(g, ax, ay, col, U, hi = null) { ax = Math.round(ax); ay = Math.round(ay); g.fillStyle = col; for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g.fillRect((ax + dx) * U, (ay + dy) * U, U, U); if (hi) { g.fillStyle = hi; g.fillRect(ax * U, (ay - 1) * U, U, U); } }
@@ -55,23 +67,24 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   const kind = isPower ? 'power' : isMove ? 'move' : def?.kind || 'matter'; const form = cardRarity(isMove ? { type: 'move' } : card.petrified ? { id: 'stone' } : card); const up = card.up > 0; const seed = hashString(key.split('|')[0]);
   const U = FACE_U; const { canvas: c, mask } = paintCard(form, kind, seed, { U }); const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const charred = !isMove && !isPower && def?.kind === 'curse'; // a curse's leaf is scorched dark: it is lettered in pale bone ink
-  const ink = charred ? { base: '#ecdcc0', key: '#ff8e70', num: '#a8c6ff', up: '#9af294', down: '#ff8676', faint: '#c8b49c' } : form === 'spell' ? { base: '#ece2c6', key: '#ffb894', num: '#b4d0ff', up: '#9af294', down: '#ff8676', faint: '#b8a8d8' } : { base: '#1a0f08', key: '#7a1610', num: '#16245a', up: '#14560e', down: '#8e0e14', faint: '#4a3018' };
+  const ink = charred ? { base: '#ecdcc0', key: '#ff8e70', num: '#a8c6ff', up: '#9af294', down: '#ff8676', faint: '#c8b49c' } : form === 'spell' ? { base: '#ece2c6', key: '#ffb894', num: '#b4d0ff', up: '#9af294', down: '#ff8676', faint: '#b8a8d8' } : { base: '#1a0f08', key: '#821a10', num: '#172a66', up: '#14560e', down: '#8e0e14', faint: '#4a3018', lift: 'rgba(255,240,206,0.42)' };
   const WN = PIC_WIN; const wx = WN.x * U, wy = WN.y * U, ww = WN.w * U, wh = WN.h * U;
   // ---------------- the picture window (clear for the living scene, or its still as pixel art)
   let keep = true; const foul = !isMove && !isPower && (def?.kind === 'status' || def?.kind === 'curse') ? foulPicture(id) : null; // a foul card: its own painted picture (opaque: no living scene)
   if (foul) g.drawImage(foul, wx, wy, ww, wh); else if (live3d) g.clearRect(wx, wy, ww, wh);
-  else { const still = pictureStill(card, move, WN.w * 2, WN.h * 2); keep = !!still?.userData?.final;
-    if (still) g.drawImage(pixelPicture(still, WN.w, WN.h), wx, wy, ww, wh); else for (let y = 0; y < WN.h; y++) for (let x = 0; x < WN.w; x++) { g.fillStyle = bayer(x, y) + y / WN.h * 0.6 > 0.25 ? '#4a4a52' : '#5e5e66'; g.fillRect(wx + x * U, wy + y * U, U, U); } }
+  else { const still = pictureStill(card, move, WN.w * 3, WN.h * 3); keep = !!still?.userData?.final;
+    if (still) { g.imageSmoothingEnabled = false; g.drawImage(pixelPicture(still, WN.w * 2, WN.h * 2), wx, wy, ww, wh); } else for (let y = 0; y < WN.h; y++) for (let x = 0; x < WN.w; x++) { g.fillStyle = bayer(x, y) + y / WN.h * 0.6 > 0.25 ? '#4a4a52' : '#5e5e66'; g.fillRect(wx + x * U, wy + y * U, U, U); } }
   // ---------------- the name
   const title = (isMove ? card.name || move.name : isPower ? def.short || def.name : def.name) + (up ? '+' : '');
-  if (form === 'paper') { const px = fitPx(g, title, U * 9.6, U * 78); illumTitle(g, title, 65 * U, 15.2 * U, px, charred ? '#f0dcbc' : '#24160c', U); }
-  else if (form === 'book') { const px = fitPx(g, title, U * 8.4, U * 66); illumTitle(g, title, 66 * U, 14.4 * U, px, '#24160c', U); }
+  if (form === 'paper') { const px = fitPx(g, title, U * 10.6, U * 76); rubricTitle(g, title, 66 * U, 16 * U, px, charred ? '#f0dcbc' : '#1e1209', U); }
+  else if (form === 'book') { const px = fitPx(g, title, U * 9.4, U * 66); rubricTitle(g, title, 66 * U, 14.9 * U, px, '#1e1209', U); }
   else { const gr = form === 'grimoire'; const px = fitPx(g, title, U * 9.2, U * (gr ? 76 : 80)); txt(g, title, (gr ? 69 : 66) * U, (gr ? 17.2 : 15.8) * U, px, GOLDS[3], { gold: true, shadow: 'rgba(0,0,0,0.8)', stroke: 'rgba(20,10,4,0.9)', sw: U * 0.75 }); }
   if (up) gridDot(g, form === 'paper' ? 110 : form === 'book' ? 100 : 108, form === 'grimoire' ? 14 : 11, '#c8963a', U, '#fff0b0'); // an upgraded card wears a gilt pip
   stampText(g, form, def, kind, U);
   // ---------------- the type line, flanked by inked lozenges on the grid
   const typeLabel = card.petrified ? 'PETRIFIED' : isPower ? 'POWER · LAW OF NATURE' : isMove ? `SPELL · ${move.n} CARDS` : def.kind === 'status' ? 'STATUS · DISCARD IT' : def.kind === 'curse' ? 'CURSE · FOR THE RUN' : def.kind === 'matter' ? 'MATTER · PLACE IT' : def.launch ? `${KIND_LABEL[def.kind].toUpperCase()} · LAUNCHER` : `${KIND_LABEL[def.kind].toUpperCase()} · MERGE IT`;
-  { const y = (form === 'paper' ? 92.4 : form === 'spell' ? 93 : 94) * U; const px = fitPx(g, typeLabel, U * 4.8, U * 80); const col = form === 'spell' ? GOLDS[3] : charred ? '#f08a7a' : KIND_INK[kind] || ink.key; txt(g, typeLabel, 60 * U, y, px, col, { track: U * 0.3 }); const tw = wOf(g, typeLabel, px) / 2 / U + 5; for (const s of [-1, 1]) gridDot(g, 60 + s * tw, y / U - 1.6, col, U); }
+  { const cy = form === 'paper' ? 92 : form === 'spell' ? 92.5 : 93.5; g.font = AF(U * 6.4); g.letterSpacing = U * 0.2 + 'px'; const px = fitPx(g, typeLabel, U * 6.4, U * 74); const tw = wOf(g, typeLabel, px) / 2 / U; g.letterSpacing = '0px';
+    ribbon(g, 60, cy, Math.min(44, tw + 4), RIB[kind] || RIB.matter, U); txt(g, typeLabel, 60 * U, (cy + 2.2) * U, px, '#f6e9c8', { track: U * 0.2, stroke: 'rgba(16,8,4,0.9)', sw: U * 0.6 }); }
   let lines;
   if (isPower) lines = (up ? def.upText : def.text) || [];
   else if (isMove) { const a = move.attack; lines = []; if (a.perHit > 0) lines.push(`${a.chips} CHIPS x ${a.mult} MULT${a.hits > 1 ? ' x' + a.hits : ''}`); const extra = describeAttack(a).slice(a.perHit > 0 ? 1 : 0, 2).map((x) => x.replace(/\(.*\)/, '').trim()); lines.push(...extra);
@@ -83,8 +96,8 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   lines.forEach((l, i) => ruleLine(g, l, 60 * U, y0 + i * lh, px, live, ink));
   // ---------------- the footer
   const num = isMove ? '' : def.mutantOf ? roman(BASICS[def.mutantOf].num) + '*' : roman(def.num || 0); const foot = (FORM_NAME[form] || '').toUpperCase() + (num ? ' · ' + num : '');
-  if (form === 'paper') txt(g, foot, 60 * U, 160.6 * U, U * 4.2, charred ? '#c8a888' : '#4a2c14', { track: U * 0.4 });
-  else if (form === 'book') txt(g, foot, 60 * U, 159.4 * U, U * 4.2, '#3e2410', { track: U * 0.4 });
+  if (form === 'paper') txt(g, foot, 60 * U, 160.8 * U, U * 5, charred ? '#c8a888' : '#4a2c14', { track: U * 0.35 });
+  else if (form === 'book') txt(g, foot, 60 * U, 159.8 * U, U * 5, '#3e2410', { track: U * 0.35 });
   else if (form === 'grimoire') { txt(g, num || '', 26 * U, 158.6 * U, U * 4.6, GOLDS[3], { gold: true, stroke: 'rgba(14,6,2,0.9)', sw: U * 0.5 }); txt(g, 'GRIMOIRE', 94 * U, 158.4 * U, U * 3.8, GOLDS[3], { gold: true, stroke: 'rgba(14,6,2,0.9)', sw: U * 0.5, track: U * 0.3 }); }
   c.userData = { form, U, mask };
   if (keep) faceCache.set(key, c); if (faceCache.size > 160) faceCache.delete(faceCache.keys().next().value); return c;
@@ -101,7 +114,7 @@ function ruleLine(g, l, cx, y, px, live, ink) {
   const k = Math.max(1, Math.round(px / 9.6)); let x = Math.round(cx - ruleW(g, parts.join(''), px) / 2);
   for (const t of parts) { if (isIcon(t)) { x += drawIcon(g, t.slice(1, -1), x, Math.round(y - px * 0.36 - 4.5 * k), k); continue; }
     for (const w0 of t.split(/(\s+)/)) { if (!w0) continue; const lv = /\u0001(.*)\u0002([gr])/.exec(w0); const w = lv ? w0.replace(/\u0001(.*)\u0002[gr]/, '$1') : w0; const ww = wOf(g, w, px);
-      if (w.trim()) { const col = lv ? (lv[2] === 'g' ? ink.up : ink.down) : KEY.test(w) ? ink.key : /^[+\-x×]?\d/.test(w) ? ink.num : ink.base; if (lv) { g.fillStyle = lv[2] === 'g' ? 'rgba(150,230,120,0.35)' : 'rgba(255,150,130,0.35)'; g.fillRect(x - px * 0.08, y - px * 0.74, ww + px * 0.16, px * 0.86); } txt(g, w, x, y, px, col, { align: 'left' }); if (KEY.test(w)) { g.fillStyle = col; g.globalAlpha = 0.5; g.fillRect(x, y + px * 0.1, ww, Math.max(1, px * 0.06)); g.globalAlpha = 1; } } x += ww; } }
+      if (w.trim()) { const col = lv ? (lv[2] === 'g' ? ink.up : ink.down) : KEY.test(w) ? ink.key : /^[+\-x×]?\d/.test(w) ? ink.num : ink.base; if (lv) { g.fillStyle = lv[2] === 'g' ? 'rgba(150,230,120,0.35)' : 'rgba(255,150,130,0.35)'; g.fillRect(x - px * 0.08, y - px * 0.74, ww + px * 0.16, px * 0.86); } txt(g, w, x, y, px, col, { align: 'left', bold: KEY.test(w) || /^[+\-x×]?\d/.test(w) ? 0.07 : 0.045, lift: ink.lift }); } x += ww; } }
 }
 
 // the BACK of a form: a paper sheet's reverse (the frame and rules ghosting through, a red printer's mark), a folio's

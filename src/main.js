@@ -13,7 +13,7 @@ import { BattleScene } from './scenes/battlescene.js';
 
 const $ = (id) => document.getElementById(id);
 const bootMsg = (t, p) => { window.__boot?.(t, p); }; // the pixel-art boot canvas in index.html draws the message's progress as seed pips
-const bootGone = () => { const b = $('boot'); if (!b) return; b.classList.add('gone'); setTimeout(() => { b.classList.add('done'); b.remove(); }, 1000); };
+const bootGone = () => { const b = $('boot'); if (!b) return; b.classList.add('gone'); setTimeout(() => { b.classList.add('done'); b.remove(); }, 1500); };
 
 class Game {
   constructor() {

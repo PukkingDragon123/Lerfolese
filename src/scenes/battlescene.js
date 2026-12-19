@@ -372,7 +372,7 @@ export class BattleScene {
     const kws = Object.keys(KEYWORDS).filter((k) => new RegExp(`(^|[^A-Za-z])${k.replace(/[{}]/g, '\\$&')}`, 'i').test(text)).filter((k, i, a) => a.findIndex((x) => KEYWORDS[x][0] === KEYWORDS[k][0]) === i).slice(0, 3); // (one tip per keyword; the inspect view has the rest)
     if (!kws.length || s.slot.cards.length > 1) { this.tooltip.hide(); return; }
     const panels = kws.map((k) => [[[KEYWORDS[k][0], '#6e1410']], [[KEYWORDS[k][1], '#24160c']]]); // one torn parchment scrap per keyword, the word in oxblood
-    const b = s.base || { x: 0, y: 0 }; const right = b.x < this.ui.W * 0.35; const x = clamp(b.x + (right ? 6.6 : -6.6), -this.ui.W + 4.5, this.ui.W - 4.5);
+    const b = s.base || { x: 0, y: 0 }; const right = b.x < this.ui.W * 0.35; const x = clamp(b.x + (right ? 7.9 : -7.9), -this.ui.W + 4.5, this.ui.W - 4.5);
     this.tooltip.show(null, x, Math.min(this.ui.H - 3, b.y + 2.8), 9.5, { maxW: 10, panels });
   }
   /** CARD INSPECT: the slot's card (or its merged spell) flies up into a held framing; its power plays as a full 3D scene */

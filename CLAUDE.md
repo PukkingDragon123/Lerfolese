@@ -115,3 +115,9 @@
 - UI needs more polish. LOADING SCREEN must be better.
 - THAI MODELS (user, 2026-12-16, overrides 'made in BLENDER'): the Thai creatures must be the SAME STYLE as the original Greek models: built in JS on the same bases (Limbo human engine for humanoids, the existing beast rigs/painters for animals), same texture and detail language. No Blender .glb creatures. Thai flavour comes from costume and attachments, not a different render style.
 - ANIMALS (user, 2026-12-16, NEWEST): all animals/beasts (Greek and Thai) = REALISTIC LOW-POLY: faceted, a little blocky, flat planes following real anatomy; REAL proportions (from real animal anatomy/reference); small realistic eyes set in the skull (no cartoon eyes, no big whites); NOT cartoony, NOT rounded blobs, no weird proportions. Same JS pipeline as the other models. Show one finished animal before batching.
+
+## Opening, cards, Blender animation (user, 2026-12-19, NEWEST)
+- LOADING: NO interaction with the apple; CINEMATIC camera angles; a real apple that rots believably (no glossy sphere, no red blobs).
+- NO galaxy transition into the story: just ZOOM OUT and show the kid RUNNING. The prologue's first shots are full and beautiful, never empty flat land or a grey void.
+- CARDS: detailed, beautiful 2D pixel art (the earlier good card art, made better); text crisp and easy to read. Quality bar = a polished Steam release, no slop.
+- ANIMATION: ALL cinematics and animations are authored in BLENDER, physics-based and professional (baked clips played in game on the existing rigs). Order: cinematics, then Isaac, then every enemy.

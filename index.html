@@ -21,8 +21,8 @@
 <canvas id="game" tabindex="0" aria-label="Lerfolese game canvas"></canvas>
 <div id="boot"><canvas id="boot-cv"></canvas></div>
 <script>
-// First frame: the loading scene's garden, out of focus (the same daylight colours, soft painterly shapes, slow light
-// shafts and drifting dust), with the walnut percent plaque already in its place at the bottom. The plaque's painter
+// First frame: a quiet dark film leader (deep warm black, a soft vignette, a few motes of dust) with the walnut percent
+// plaque already in its place at the bottom; it cross-fades into the loading scene's first shot. The plaque's painter
 // (window.__lfPlaque) is shared with the 3D loading scene (src/scenes/menu.js), so when the boot canvas fades out over
 // the real garden the plaque does not move or change, and the garden simply comes into focus. No game name.
 (function () {
@@ -59,23 +59,14 @@
   var cv = document.getElementById('boot-cv'), g = cv.getContext('2d'), st = { p: 0, shown: 0 }, W = 0, H = 0, dpr = 1, bg = null, motes = [], pl = null, plPct = -1, plOk = false, t0 = performance.now();
   window.__bootPct = 0; window.__boot = function (m, p) { if (p != null) st.p = Math.max(st.p, p); };
   try { document.fonts.load('32px Alagard'); } catch (e) { /* */ }
-  // the garden out of focus: the sky, the old tree's dark mass and the canopy, the warm golden grass; painted small, soft
-  var SKY = [[0, [44, 66, 52]], [0.15, [40, 58, 40]], [0.25, [78, 80, 32]], [0.38, [110, 102, 24]], [0.6, [116, 104, 22]], [0.84, [98, 90, 18]], [1, [82, 74, 12]]]; // (sampled from the 3D scene: foliage over golden-olive grass)
-  function lerpC(st0, y) { for (var i = 1; i < st0.length; i++) if (y <= st0[i][0]) { var a = st0[i - 1], b = st0[i], t = (y - a[0]) / (b[0] - a[0]); t = t * t * (3 - 2 * t); return [a[1][0] + (b[1][0] - a[1][0]) * t, a[1][1] + (b[1][1] - a[1][1]) * t, a[1][2] + (b[1][2] - a[1][2]) * t]; } return st0[st0.length - 1][1]; }
-  function paintBG() {
-    var w = 120, hh = Math.max(40, Math.round(120 * H / W)), c = document.createElement('canvas'); c.width = w; c.height = hh; var x2 = c.getContext('2d'), im = x2.createImageData(w, hh), D = im.data;
-    for (var y = 0; y < hh; y++) for (var x = 0; x < w; x++) { var u = x / w, v = y / hh, col = lerpC(SKY, v + (vn(u * 6, v * 3) - 0.5) * 0.06);
-      var tree = Math.max(0, 1 - Math.abs(u - 0.27) * 7) * (v < 0.3 ? 1 : 0) * (0.7 + vn(u * 9, v * 7) * 0.3); var fol = (v < 0.26 ? 1 : 0) * Math.max(0, vn(u * 7 + 2, v * 9) - 0.35) * (1 - v * 3.2);
-      col = [col[0] + (34 - col[0]) * tree * 0.6, col[1] + (30 - col[1]) * tree * 0.6, col[2] + (26 - col[2]) * tree * 0.6]; col = [col[0] + (30 - col[0]) * fol, col[1] + (70 - col[1]) * fol, col[2] + (40 - col[2]) * fol];
-      if (v > 0.24) { var gn = vn(u * 14, v * 22) - 0.5, fl = h(x, y) > 0.985 ? 60 : 0; col = [col[0] + gn * 46 + fl, col[1] + gn * 40 + fl, col[2] + gn * 10 + fl * 0.6]; var sp = Math.max(0, 1 - Math.sqrt((u - 0.5) * (u - 0.5) * 9 + (v - 0.55) * (v - 0.55) * 30) - (vn(u * 8, v * 8) - 0.5) * 0.5); col = [col[0] + (92 - col[0]) * sp * 0.6, col[1] + (60 - col[1]) * sp * 0.6, col[2] + (30 - col[2]) * sp * 0.6]; } // grass, wildflower flecks, the bare soil in the middle
-      var i = (y * w + x) * 4; D[i] = col[0]; D[i + 1] = col[1]; D[i + 2] = col[2]; D[i + 3] = 255; }
-    x2.putImageData(im, 0, 0); var o = document.createElement('canvas'); o.width = W; o.height = H; var og = o.getContext('2d'); og.imageSmoothingEnabled = true; og.imageSmoothingQuality = 'high'; og.drawImage(c, 0, 0, W, H); return o; }
+  // the leader: deep warm black with a faint warm glow toward the frame's heart (where the garden will appear)
+  function paintBG() { var o = document.createElement('canvas'); o.width = W; o.height = H; var og = o.getContext('2d'); og.fillStyle = '#0c0a08'; og.fillRect(0, 0, W, H);
+    var gr = og.createRadialGradient(W * 0.55, H * 0.45, 0, W * 0.55, H * 0.45, Math.max(W, H) * 0.7); gr.addColorStop(0, 'rgba(46,40,26,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); og.fillStyle = gr; og.fillRect(0, 0, W, H); return o; }
   function plRect() { var u = innerHeight / (2 * Math.tan(Math.PI / 12) * 40), pw = 3.625 * u, ph = 1.5 * u; return { x: innerWidth / 2 - pw / 2, y: innerHeight - 1.75 * u - ph / 2, w: pw, h: ph, r: 0.3 * u }; } // (the 3D plaque: 3.6 x 1.5 UI units, 1.75 above the bottom)
   function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr); cv.width = W; cv.height = H; bg = paintBG(); motes = []; for (var i = 0; i < 36; i++) motes.push([h(i, 3), h(i, 5), h(i, 7), h(i, 9)]); plPct = -1; }
   function frame() { var el = document.getElementById('boot'); if (!el || el.classList.contains('done')) return; requestAnimationFrame(frame);
     var t = (performance.now() - t0) / 1000; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(bg, 0, 0);
-    g.globalCompositeOperation = 'lighter'; for (var s = 0; s < 3; s++) { var sx = W * (0.38 + s * 0.17) + Math.sin(t * 0.3 + s) * W * 0.01, sw = W * (0.07 - s * 0.015); g.save(); g.translate(sx, 0); g.transform(1, 0, -0.62, 1, 0, 0); var gr = g.createLinearGradient(-sw, 0, sw, 0); var al = (0.07 - s * 0.015) * (0.85 + 0.15 * Math.sin(t * 0.6 + s * 2)); gr.addColorStop(0, 'rgba(240,246,255,0)'); gr.addColorStop(0.5, 'rgba(240,246,255,' + al + ')'); gr.addColorStop(1, 'rgba(240,246,255,0)'); g.fillStyle = gr; g.fillRect(-sw, 0, sw * 2, H * 0.8); g.restore(); }
-    for (var i = 0; i < motes.length; i++) { var m = motes[i], mx = ((m[0] + t * (0.006 + m[2] * 0.01)) % 1) * W, my = (m[1] * 0.75 + Math.sin(t * 0.5 + m[3] * 9) * 0.01) * H; g.globalAlpha = Math.max(0, 0.2 + 0.4 * Math.sin(t * (0.8 + m[3] * 2) + m[2] * 30)) * 0.7; g.fillStyle = '#fffbe8'; var ms = Math.max(1, Math.round(dpr * (m[3] > 0.8 ? 2 : 1.4))); g.fillRect(Math.round(mx), Math.round(my), ms, ms); }
+    for (var i = 0; i < motes.length; i++) { var m = motes[i], mx = ((m[0] + t * (0.006 + m[2] * 0.01)) % 1) * W, my = (m[1] * 0.75 + Math.sin(t * 0.5 + m[3] * 9) * 0.01) * H; g.globalAlpha = Math.max(0, 0.2 + 0.4 * Math.sin(t * (0.8 + m[3] * 2) + m[2] * 30)) * 0.35; g.fillStyle = '#fffbe8'; var ms = Math.max(1, Math.round(dpr * (m[3] > 0.8 ? 2 : 1.4))); g.fillRect(Math.round(mx), Math.round(my), ms, ms); }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     st.shown += (Math.min(6, st.p * 0.08 + t * 1.2) - st.shown) * 0.08; var pct = Math.floor(st.shown); window.__bootPct = pct; // the boot covers the first few percent: fonts, then the scene's modules
     var R = plRect(); if (!pl) pl = document.createElement('canvas'); var pw = Math.round(R.w * dpr), ph = Math.round(R.h * dpr); if (pl.width !== pw || pl.height !== ph) { pl.width = pw; pl.height = ph; plPct = -1; }

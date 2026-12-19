@@ -16,7 +16,7 @@ body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none;
 canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
 #game.show-cursor { cursor: default; }
 
-#boot { position: fixed; inset: 0; background: linear-gradient(#2c4234, #283a28 15%, #4e5020 25%, #6e6618 38%, #746816 60%, #625a12 84%, #524a0c); transition: opacity .9s ease; z-index: 10; }
+#boot { position: fixed; inset: 0; background: #0c0a08; transition: opacity 1.4s ease; z-index: 10; }
 #boot.gone { opacity: 0; pointer-events: none; }
 #boot-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pendulum { position: relative; width: 120px; height: 110px; margin: 0 auto; transform-origin: 50% 0; animation: swing 1.6s ease-in-out infinite alternate; }

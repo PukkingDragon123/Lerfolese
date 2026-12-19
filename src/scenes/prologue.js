@@ -1,5 +1,6 @@
 // THE PROLOGUE of LERFOLESE (first New Game; replayable from the gallery: game.playPrologue({ replay: true })).
-//  title     black -> a slow establishing crane down over the old apple garden in clear daylight, music, two narrated lines
+//  title     (dissolved from the loading shot) low in the orchard grass on windfall apples, the camera pulls back and
+//            back through the garden while two lines are narrated, and KID ISAAC runs in past the apples
 //  garden    KID ISAAC runs in (a real run, tracked low) to his OLD TEACHER under the tree; questions; a choice
 //  cards     the teacher deals three big cards (APPLE, FORCE, SPIN): drag to MERGE them; a brass-and-glass construct in
 //            the garden takes on each law; multipliers; how to use them
@@ -36,11 +37,11 @@ const SKIP = Symbol('skip');
 const BEATS = ['title', 'garden', 'cards', 'throw', 'fight', 'snake', 'grab', 'painting', 'sky'];
 const fast = () => (window.__storyFast > 1 ? Math.min(2, window.__storyFast) : 1);
 const GOLDEN = { bloom: [0.3, 0.6, 0.9], exposure: 1.0, grade: { warmth: -0.15, vignette: 0.16, sat: 1.08, vib: 0.3, sel: [0.1, 0.03, 0.14], contrast: 1.05, lift: [0.0, 0.006, 0.024], gain: [0.99, 1.0, 1.02], rolloff: 0.28, toe: 0.008 }, atmo: { haze: '#c4d6ee', hazeK: 0.26, start: 24, density: 0.01, gnd: '#86a46a' } }; // (lighting, 2026-12) the garden in clear bright daylight, painted: neutral sun, cool coloured shade (name kept)
-const SPOT = { teacher: V(-1.45, 0, 2.55), kid: V(0.15, 0, 3.95), kidStart: V(-9.5, 0, 8.5), bench: V(-2.35, 0, 1.85), basket: V(1.75, 0, 1.05), con: V(-0.66, 1.12, 3.25), snake: V(4.2, 0, 7.4), drop: V(0.55, 0, 4.55), snakeOut: V(7, 0, 11) };
+const SPOT = { open: V(-2.75, 0, 6.8), teacher: V(-1.45, 0, 2.55), kid: V(0.15, 0, 3.95), kidStart: V(-9.5, 0, 8.5), bench: V(-2.35, 0, 1.85), basket: V(1.75, 0, 1.05), con: V(-0.66, 1.12, 3.25), snake: V(4.2, 0, 7.4), drop: V(0.55, 0, 4.55), snakeOut: V(7, 0, 11) };
 
 export class PrologueScene extends UIScreen {
-  constructor(game, { replay = false } = {}) {
-    super(game); this.replay = replay; this.skipped = false; this.flavour = 'scholar'; this.timeK = 1;
+  constructor(game, { replay = false, gate = null, dissolve = false } = {}) {
+    super(game); this.replay = replay; this.gate = gate; this.dissolve = dissolve; this.skipped = false; this.flavour = 'scholar'; this.timeK = 1;
     this.skipP = new Promise((r) => (this._skip = r)); this.cam = new THREE.PerspectiveCamera(34, this.engine.aspect, 0.1, 400);
     this.cs = { p: V(0, 2, 10), l: V(0, 1, 0), fov: 34, mv: null, drift: 1, t: 0, follow: null }; this.actors = []; this.ups = []; this.lesson = [];
     const q = new URLSearchParams(location.search); this.startBeat = Math.max(0, BEATS.indexOf(q.get('beat') || 'title')); if (q.get('fastlines')) window.__storyFast = Number(q.get('fastlines')) || 3;
@@ -75,7 +76,7 @@ export class PrologueScene extends UIScreen {
   // ------------------------------------------------------------------ the old garden in clear daylight
   async buildGarden() {
     const sc = new THREE.Scene(); let O = null;
-    try { const { buildOrchard } = await import('../models/orchard.js'); O = buildOrchard({ renderer: this.engine.renderer, menu: false }); sc.add(O.group); O.title.group.visible = false; O.prompt.group.visible = false; O.setNight(0.12); sc.fog = O.fog; } catch (e) { console.warn('prologue garden fallback', e); }
+    let AT = null; try { const { buildOrchard, appleTimelapse } = await import('../models/orchard.js'); AT = appleTimelapse; O = buildOrchard({ renderer: this.engine.renderer, menu: false }); sc.add(O.group); O.title.group.visible = false; O.prompt.group.visible = false; O.setNight(0.12); sc.fog = O.fog; } catch (e) { console.warn('prologue garden fallback', e); }
     this.O = O; this.hAt = O?.hAt || (() => 0); const hAt = this.hAt;
     // clear daylight: a high neutral-white sun with clean shadows, a blue sky fill, a soft green bounce from the grass
     const sun = new THREE.DirectionalLight(0xfbfcff, 2.6); sun.position.set(-20, 17, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 10, bottom: -8, near: 1, far: 80 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sc.add(sun); this.sun = sun;
@@ -95,6 +96,8 @@ export class PrologueScene extends UIScreen {
     for (const [i, o] of [[0, [0.25, 0.47, 0.02]], [1, [0.27, 0.51, 0.0]], [2, [0.24, 0.55, 0.03]]]) { const b = book({ seed: i + 2, color: [[92, 40, 30], [40, 62, 44], [56, 46, 80]][i] }); b.position.set(...o); b.rotation.y = 0.2 * i - 0.1; bench.add(b); }
     const basket = this.basket(); basket.position.set(SPOT.basket.x, hAt(SPOT.basket.x, SPOT.basket.z), SPOT.basket.z); basket.rotation.y = -0.4; sc.add(basket); this.basketObj = basket;
     this.windfall = []; for (const [x, z] of [[0.75, 4.35], [1.2, 3.6], [-0.4, 4.6], [2.3, 2.6]]) { const a = P3.apple({ kind: 'red' }); a.scale.setScalar(0.085); a.position.set(x, hAt(x, z) + 0.04, z); a.rotation.set(0.4, x * 3, 0.3); sc.add(a); this.windfall.push(a); }
+    // the opening shot's windfall: the same apple as the loading shot (orchard.js appleTimelapse), fresh, and two more by it
+    this.heroApples = []; if (AT) for (const [dx, dz, age, ry, tz] of [[0, 0, 0.04, 0.6, 0], [0.17, -0.1, 0.2, 2.2, 0.5], [-0.15, -0.2, 0.08, 4.1, -0.9]]) { const A = AT(); const x = SPOT.open.x + dx, z = SPOT.open.z + dz; A.group.scale.setScalar(0.12); A.group.position.set(x, hAt(x, z) - 0.006, z); A.group.rotation.set(0, ry, tz * 0.5); A.set(age); A.gloss(0.35, sun.position.clone().normalize(), V(0.9, 0.35, -1)); A.rim(0.06); A.apple.traverse((o) => { if (o.isMesh && o.userData.noAO) o.visible = false; }); sc.add(A.group); this.heroApples.push(A); }
     this.parts = new Particles(600, { additive: true }); this.parts.points.userData.noInk = true; sc.add(this.parts.points);
     this.dust = new Particles(300); this.dust.points.userData.noInk = true; sc.add(this.dust.points);
     this.gardenScene = sc; this.world(sc); this.gardenFx();
@@ -123,7 +126,7 @@ export class PrologueScene extends UIScreen {
   }
   // ------------------------------------------------------------------ the film
   async run() {
-    await this.ready;
+    await this.ready; if (this.gate) await this.gate; // (a dissolve holds the film until its first frame is on screen)
     try {
       const b = this.startBeat; const go = async (i, fn) => { if (b <= i) { this.beatI = i; await fn.call(this); } };
       await go(0, this.b_title); await go(1, this.b_garden); await go(2, this.b_cards); await go(3, this.b_throw); await go(4, this.b_fight);
@@ -134,24 +137,31 @@ export class PrologueScene extends UIScreen {
     try { this.game.journal.seenPrologue = true; this.game.saveJournal(); } catch (e) { /* */ }
   }
 
-  // OPENING: black, then a slow establishing crane down over the old apple garden in clear daylight (no title card)
+  // OPENING (one continuous move, no title card): low in the orchard grass on the windfall apples, the same picture the
+  // loading shot ended on; the camera pulls back and rises through the garden as the narrator speaks (a rack focus keeps
+  // the fruit sharp against the soft orchard), then the boy comes running in past the apples
   async b_title() {
-    audio.playMusic('menu'); this.engine.flash(1, 0x000000, 3.0);
-    this.shot(V(-15, 12, 27), V(-0.4, 3.6, 0), 40); const crane = this.shot(V(-5.4, 4.6, 14.5), V(-0.6, 1.8, 1.5), 36, 9);
-    await this.wait(2.2); await this.narr('Long ago, there was an old apple garden.');
-    await this.narr('And a boy who asked too many questions.'); await crane;
-    this.shot(V(-3.2, 2.2, 10.8), V(-0.4, 1.2, 2.6), 34, 4);
+    audio.playMusic('menu'); if (!this.dissolve) this.engine.flash(1, 0x000000, 2.4);
+    const k = this.kid, W = SPOT.open.clone().setY(this.hAt(SPOT.open.x, SPOT.open.z)), dir = SPOT.kid.clone().sub(SPOT.kidStart).setY(0).normalize();
+    this.placeAt(k, SPOT.kidStart.clone().addScaledVector(dir, -4.5), Math.atan2(dir.x, dir.z));
+    this.engine.dof = { focus: 1.6, amount: 1, range: 0.07, max: 6 }; const focusOn = () => this.cam.position.distanceTo(W);
+    this.ups.push({ t: 0, d: 1e9, real: true, res: () => {}, fn: () => { const D = this.engine.dof; if (D && this.beatI === 0) D.focus += ((this.kidRun ? this.cam.position.distanceTo(k.root.position) * 0.9 : focusOn()) - D.focus) * 0.06; } });
+    this.shot(W.clone().add(V(-0.55, 0.3, 1.45)), W.clone().add(V(-0.62, 0.17, -0.6)), 30); const pull = this.shot(V(-3.55, W.y + 0.62, 9.35), V(-2.3, W.y + 0.72, 3.0), 34, 9.5);
+    await this.wait(1.6); await this.narr('Long ago, there was an old apple garden.');
+    this.kidRun = k.walkTo(SPOT.kid, 3.3); audio.play('tiny_footsteps', { vol: 0.5 });
+    await this.narr('And a boy who asked too many questions.'); await pull;
   }
 
   // GARDEN: Isaac runs in to his old teacher
   async b_garden() {
     const k = this.kid, m = this.teacher; 
-    this.placeAt(k, SPOT.kidStart, 2.0); m.lookAtWorld(null); m.root.rotation.y = 0.2;
+    const pre = this.kidRun; if (!pre) this.placeAt(k, SPOT.kidStart, 2.0); m.lookAtWorld(null); m.root.rotation.y = 0.2; // (from the opening shot he is already running)
     // a low tracking shot beside the running boy, then a low front angle as he runs at the camera past the old man
     const dir = SPOT.kid.clone().sub(SPOT.kidStart).setY(0).normalize(), side = V(-dir.z, 0, dir.x); if (side.z < 0) side.negate();
-    const run = k.walkTo(SPOT.kid, 3.3); audio.play('tiny_footsteps', { vol: 0.5 });
+    const run = pre || k.walkTo(SPOT.kid, 3.3); if (!pre) audio.play('tiny_footsteps', { vol: 0.5 });
+    if (pre) { await this.wait(0.5); this.tween(1.4, (q) => { if (this.engine.dof) this.engine.dof.amount = 1 - q; }).then(() => { this.engine.dof = null; }); }
     this.track(() => { const p = k.root.position; return { p: p.clone().addScaledVector(side, 2.6).addScaledVector(dir, 0.4).add(V(0, 0.85, 0)), l: p.clone().addScaledVector(dir, 0.9).add(V(0, 0.95, 0)), fov: 36 }; }, 6);
-    await this.wait(1.4); this.say('isaac_kid', 'Teacher! Teacher!', k, { wait: false }); m.lookAtWorld(() => k.headWorld(V()));
+    await this.wait(pre ? 0.7 : 1.4); this.say('isaac_kid', 'Teacher! Teacher!', k, { wait: false }); m.lookAtWorld(() => k.headWorld(V()));
     const front = SPOT.kid.clone().addScaledVector(dir, 2.2).addScaledVector(side, 1.1).add(V(0, 0.72, 0)); front.y += this.hAt(front.x, front.z);
     this.track(() => ({ p: front, l: k.root.position.clone().add(V(0, 1.0, 0)), fov: 34 }), 8); this.cs.p.copy(front);
     m.st.faceYaw = Math.atan2(SPOT.kid.x - SPOT.teacher.x, SPOT.kid.z - SPOT.teacher.z); await this.w(run);
@@ -419,12 +429,23 @@ export class PrologueScene extends UIScreen {
     for (const v of this.lesson) { if (!v.gone && v.home && this.cardsLive) { const hv = v.hover || v.focus; v.hot = !!hv; v.target = this.dragging === v ? v.target : { x: v.home.x, y: v.home.y + (hv ? 0.7 : 0) + (v.glowK ? 0.3 : 0), z: hv ? 4.2 : 3, rz: v.target.rz * 0.9, s: v.home.s * (hv ? 1.12 : v.focus === false && this.lesson.some((x) => x.focus) ? 0.94 : 1) }; if (v.hover) { const p = this.ptr(3); v.tilt.x = -(p.y - v.home.y) * 0.05; v.tilt.y = (p.x - v.home.x) * 0.05; } else { v.tilt.x = 0; v.tilt.y = 0; } } v.update(rdt, c.t); }
     this.bars?.update(rdt, this.H);
   }
-  dispose() { this.skipper?.dispose(); fstop(); window.__storyBand = false; clearInterval(this.heartbeat); this.shock?.dispose(); this.paintFx?.dispose(); this.hint?.remove(); this.cap?.remove(); if (this.handler) this.input.remove(this.handler); if (window.__prologue?.scene === this) window.__prologue = null; this.bars?.dispose?.(); super.dispose(); }
+  dispose() { if (this.engine.dof) this.engine.dof = null; this.skipper?.dispose(); fstop(); window.__storyBand = false; clearInterval(this.heartbeat); this.shock?.dispose(); this.paintFx?.dispose(); this.hint?.remove(); this.cap?.remove(); if (this.handler) this.input.remove(this.handler); if (window.__prologue?.scene === this) window.__prologue = null; this.bars?.dispose?.(); super.dispose(); }
 }
 
-/** play the prologue on the running game; it ends in the tower-top menu */
+/** play the prologue on the running game; it ends in the tower-top menu. No swirl into it: the last frame of whatever
+ *  was on screen (the loading shot pulling back from its apple, or the sky) is held as a still while the garden builds,
+ *  then dissolves into the opening shot, which keeps pulling back (one continuous camera move into the story) */
 export async function playPrologue(game, opts = {}) {
-  let done, scene; await game.swap(async () => { scene = new PrologueScene(game, opts); game.scene = scene; done = scene.run(); await scene.ready; }, { color: 0x000000, style: 'galaxy' });
+  let done, scene; const E = game.engine; const still = !opts.replay && filmStill(E);
+  if (still) {
+    try { game.scene?.dispose?.(); } catch (e) { console.warn('prologue: old scene', e); } game.scene = null; let open; const gate = new Promise((r) => (open = r));
+    try { scene = new PrologueScene(game, { ...opts, gate, dissolve: true }); game.scene = scene; done = scene.run(); await scene.ready; await E.warmup(); } finally { open(); still.style.opacity = '0'; setTimeout(() => still.remove(), 1700); }
+  } else await game.swap(async () => { scene = new PrologueScene(game, opts); game.scene = scene; done = scene.run(); await scene.ready; }, { color: 0x000000, style: 'galaxy' });
   await done;
   await game.toMenu({ from: 'prologue', wipe: { color: 0xfff6e8, style: 'galaxy' } });
+}
+/** the frame on screen now, as a still over the canvas (render, then copy before the browser presents it) */
+function filmStill(E) {
+  try { E.render(0); const src = E.renderer.domElement; const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+    Object.assign(c.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: 9, pointerEvents: 'none', transition: 'opacity 1.6s ease-in-out' }); document.body.appendChild(c); return c; } catch (e) { console.warn('prologue: no still', e); return null; }
 }

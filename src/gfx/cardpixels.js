@@ -243,7 +243,8 @@ function paintPaper(P, kind, seed, W) {
   P.quantize();
   inkRect(P, 2, 2, AW - 3, AH - 3, pr, seed + 1, 0.1); inkRect(P, 5, 5, AW - 6, AH - 6, pr, seed + 2, 0.12); inkRect(P, W.x - 1, W.y - 1, W.x + W.w, W.y + W.h, pr, seed + 3, 0.05);
   // the illuminated border: a twisted cord of vermilion and gold leaf run between the two printed rules
-  const cord = (x, y, i, row) => { if (!pr(x, y)) return; const k = (i + row * 2) % 6; if (k < 3) { P.put(x, y, RED[k === 1 ? 4 : k === 0 ? 3 : 2]); } else { P.put(x, y, GOLD[k === 3 ? 7 : k === 4 ? 5 : 3]); P.gilt(x, y, k === 3 ? 255 : 160); } };
+  // (a gilt rope twisted of two strands, each strand lit on its upper turn and shadowed under; a vermilion knot every 16 cells)
+  const cord = (x, y, i, row) => { if (!pr(x, y)) return; if (i % 16 === 8 || i % 16 === 9) { P.put(x, y, RED[(i % 16 === 8) !== (row === 1) ? 4 : 2]); return; } const k = (i + row * 2) % 4; P.put(x, y, GOLD[[6, 5, 3, 2][k]]); P.gilt(x, y, k === 0 ? 255 : k === 1 ? 170 : 70); };
   for (let x = 3; x <= AW - 4; x++) { cord(x, 3, x, 0); cord(x, 4, x, 1); cord(x, AH - 4, x, 0); cord(x, AH - 5, x, 1); } for (let y = 5; y <= AH - 6; y++) { cord(3, y, y, 0); cord(4, y, y, 1); cord(AW - 4, y, y, 0); cord(AW - 5, y, y, 1); }
   // illuminated corner squares (gold leaf round a lapis field, a vermilion heart) and lapis lozenges mid-side
   const SQ = ['kkkkkkk', 'kGGGGgk', 'kGbbbdk', 'kGbrbdk', 'kGbbbdk', 'kgdddDk', 'kkkkkkk'], SP = { k: [INKC], G: [GOLD[6], 255], g: [GOLD[4], 170], d: [GOLD[2], 90], D: [GOLD[1]], b: [LAPIS[2]], r: [RED[4]] };
