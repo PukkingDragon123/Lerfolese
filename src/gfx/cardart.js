@@ -73,7 +73,7 @@ export function renderCardFace(card, move, live = null, { live3d = false } = {})
   let keep = true; const foul = !isMove && !isPower && (def?.kind === 'status' || def?.kind === 'curse') ? foulPicture(id) : null; // a foul card: its own painted picture (opaque: no living scene)
   if (foul) g.drawImage(foul, wx, wy, ww, wh); else if (live3d) g.clearRect(wx, wy, ww, wh);
   else { const still = pictureStill(card, move, WN.w * 3, WN.h * 3); keep = !!still?.userData?.final;
-    if (still) { g.imageSmoothingEnabled = false; g.drawImage(pixelPicture(still, WN.w * 2, WN.h * 2), wx, wy, ww, wh); } else for (let y = 0; y < WN.h; y++) for (let x = 0; x < WN.w; x++) { g.fillStyle = bayer(x, y) + y / WN.h * 0.6 > 0.25 ? '#4a4a52' : '#5e5e66'; g.fillRect(wx + x * U, wy + y * U, U, U); } }
+    if (still) { g.imageSmoothingEnabled = U % 2 === 1; g.drawImage(pixelPicture(still, WN.w * 2, WN.h * 2), wx, wy, ww, wh); g.imageSmoothingEnabled = false; } /* (an odd scale would give uneven 2 / 3 blocks: soften it instead) */ else for (let y = 0; y < WN.h; y++) for (let x = 0; x < WN.w; x++) { g.fillStyle = bayer(x, y) + y / WN.h * 0.6 > 0.25 ? '#4a4a52' : '#5e5e66'; g.fillRect(wx + x * U, wy + y * U, U, U); } }
   // ---------------- the name
   const title = (isMove ? card.name || move.name : isPower ? def.short || def.name : def.name) + (up ? '+' : '');
   if (form === 'paper') { const px = fitPx(g, title, U * 10.6, U * 76); rubricTitle(g, title, 66 * U, 16 * U, px, charred ? '#f0dcbc' : '#1e1209', U); }

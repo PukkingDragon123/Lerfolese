@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script></head><body>
+<script type="module">
+// Rig dump for the Blender animation pipeline (tools/blender/anim): builds a game model in the browser and exposes its
+// skeleton (names, hierarchy, bind/rest transforms in rig space) and its rest-pose skinned mesh as window.__rig.
+// ?id=isaac | kid | teacher | <any createCreature id>. Driven by tools/blender/anim/dump_rig.mjs.
+import * as THREE from 'three';
+const id = new URLSearchParams(location.search).get('id') || 'isaac';
+const make = {
+  isaac: async () => (await import('../src/models/professor.js')).createProfessor(),
+  kid: async () => (await import('../src/models/npcs/story.js')).createKidIsaac(),
+  teacher: async () => (await import('../src/models/npcs/story.js')).createTeacher(),
+};
+const api = await (make[id] || (async () => (await import('../src/models/creatures.js')).createCreature(id)))();
+const root = api.root; root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
+let sk = null, skm = null; root.traverse((o) => { if (o.isSkinnedMesh && (!sk || o.skeleton.bones.length > sk.bones.length)) { sk = o.skeleton; skm = o; } });
+const set = new Set(sk ? sk.bones : []); root.traverse((o) => { if (o.isBone || o.userData?.rigBone) set.add(o); });
+const bones = [...set]; const isB = (o) => set.has(o);
+const parentOf = (b) => { let p = b.parent; while (p && !isB(p)) p = p.parent; return p; };
+const tops = bones.filter((b) => !parentOf(b)); const rigRoot = tops[0].parent; rigRoot.updateMatrixWorld(true);
+const rigInv = rigRoot.matrixWorld.clone().invert(); const s = new THREE.Vector3(); rigRoot.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
+// rest (rig space): the bind pose for skinned bones, else the current pose
+const rest = new Map(); for (const b of bones) { const i = sk ? sk.bones.indexOf(b) : -1; let m;
+  if (i >= 0) m = sk.boneInverses[i].clone().invert().premultiply(skm.matrixWorld).premultiply(rigInv); else m = b.matrixWorld.clone().premultiply(rigInv); rest.set(b, m); }
+// unscaled rig space: the rig root's own scale is reported separately
+const r5 = (v) => Math.round(v * 1e5) / 1e5;
+const out = { id, rigScale: r5(s.x), bones: [] };
+for (const b of bones) { const m = rest.get(b), p = parentOf(b); const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); m.decompose(pos, q, sc);
+  const lm = p ? rest.get(p).clone().invert().multiply(m) : m.clone(); const lp = new THREE.Vector3(), lq = new THREE.Quaternion(); lm.decompose(lp, lq, new THREE.Vector3());
+  out.bones.push({ name: b.name, parent: p ? p.name : null, head: pos.toArray().map(r5), quat: q.toArray().map(r5), local: lp.toArray().map(r5), localQuat: lq.toArray().map(r5), skinned: !!sk && sk.bones.includes(b) }); }
+// the rest mesh: skinned positions in rig space, with bone-name weights (top 2 influences)
+if (skm) { const g = skm.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight; const M = skm.matrixWorld.clone().premultiply(rigInv); const v = new THREE.Vector3();
+  const pos = [], idx = g.index ? Array.from(g.index.array) : [...Array(P.count).keys()], wts = [];
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); pos.push(r5(v.x), r5(v.y), r5(v.z)); const a = [0, 1, 2, 3].map((k) => [SI.getComponent(i, k), SW.getComponent(i, k)]).sort((x, y) => y[1] - x[1]); wts.push(a[0][0], r5(a[0][1]), a[1][0], r5(a[1][1])); }
+  out.mesh = { pos, idx, wts, boneNames: sk.bones.map((b) => b.name) }; }
+const bb = new THREE.Box3(); if (out.mesh) for (let i = 0; i < out.mesh.pos.length; i += 3) bb.expandByPoint(new THREE.Vector3(out.mesh.pos[i], out.mesh.pos[i + 1], out.mesh.pos[i + 2]));
+out.bounds = { min: bb.min.toArray().map(r5), max: bb.max.toArray().map(r5) };
+window.__rig = out; window.__done = true;
+</script></body></html>

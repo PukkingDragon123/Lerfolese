@@ -206,7 +206,7 @@ export class PuppetGait {
   // spd: ground speed (units/s). One stride cycle (two steps) covers ~1.5 units.
   step(dt, spd) {
     this.spd += (spd - this.spd) * (1 - Math.exp(-dt * 10));
-    if (this.native) { this.prof.locomote(this.spd); this.phase += dt * this.spd * (Math.PI * 2 / 1.45); const n = Math.floor(this.phase / Math.PI); if (n !== this.lastStep) { this.lastStep = n; if (this.spd > 0.4) audio.play('wood_knock', { vol: 0.1, minGap: 0.12 }); } return; }
+    if (this.native) { this.prof.locomote(this.spd); this.phase += dt * this.spd * (Math.PI * 2 / (this.prof.stride || 1.45)); const n = Math.floor(this.phase / Math.PI); if (n !== this.lastStep) { this.lastStep = n; if (this.spd > 0.4) audio.play('wood_knock', { vol: 0.1, minGap: 0.12 }); } return; }
     const want = this.spd > 0.12 ? 1 : 0; this.k += (want - this.k) * (1 - Math.exp(-dt * (want ? 7 : 4)));
     this.phase += dt * Math.max(this.spd, this.k * 0.8) * (Math.PI * 2 / 1.5);
     const n = Math.floor(this.phase / Math.PI); if (n !== this.lastStep) { this.lastStep = n; if (this.k > 0.4) audio.play('wood_knock', { vol: 0.12 * this.k, minGap: 0.12 }); }

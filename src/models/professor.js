@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { Spring } from '../core/tween.js';
 import * as K from './charkit.js';
-import { LimboBody, LimboAnim, IMPACT } from './limbo/rig.js';
+import { LimboBody, LimboAnim, IMPACT, loadClips, ClipPlayer } from './limbo/rig.js';
 import { runeRingTex } from '../gfx/pixeltex.js';
 
 const { hex } = K;
@@ -257,6 +257,8 @@ const ACT = {
 const ACT_DUR = { throw: 1.45, cast: 1.7, eat: 2.1, dodge: 1.0, hurl: 1.6, spin: 1.45, gravity: 1.5, timestop: 1.8, grab: 0.9 };
 const ACT_IMPACT = { throw: 0.6, hurl: 0.85, spin: 0.78, gravity: 0.72, timestop: 0.95, grab: 0.3 };
 const ATTACKS = ['throw', 'hurl', 'spin', 'gravity', 'timestop', 'grab'];
+const CLIP_OF = { throw: 'throw', hurt: 'hit', cast: 'cast' }; // acts with a baked Blender clip (assets/models/anim, tools/blender/anim/isaac.py)
+const SEC_SKIP = new Set(['hair', 'coat', 'pack', 'badge', 'bust']);
 const IDLES = ['float', 'chill', 'think', 'ponder', 'invent', 'write', 'heroic', 'ready'];
 export function createProfessor() {
   const root = new THREE.Group(); root.name = 'professor';
@@ -265,6 +267,7 @@ export function createProfessor() {
   L.gg.paintAll(L.spec, L.app, {}, 'base'); // repaint without the anime median clean-up: keep the realistic texel detail
   L.mesh.material.flatShading = true; L.mesh.material.needsUpdate = true; const sc = HEIGHT / L.P.crown; L.root.scale.setScalar(sc); body.add(L.root);
   pixelCloth(L); const B = L.bones; const anim = new LimboAnim(L, { sway: 0.6, life: 0.5 }); /* half the shared idle life: he has his own weight shifts and gaze */ const HIP_H = L.dims.off.hips[1] * sc; // grounded crouch depth unit
+  const clipS = { set: null, P: null }; loadClips('isaac').then((s) => { if (s) { clipS.set = s; clipS.P = new ClipPlayer(s); } }); // baked Blender clips: battle idle, walk, run, throw, hit, cast
   L.attach(wavyLocks(L.P), B.hair ? 'hair' : 'head'); const jabot = laceJabot(L, sc);
   const head = new THREE.Group(); B.head.add(head); head.position.set(0, 0.12, 0.03); const jaw = new THREE.Group(); head.add(jaw); jaw.position.set(0, -0.06, 0.06);
   const headTop = new THREE.Group(); B.head.add(headTop); headTop.position.set(0, 0.22, 0.01);
@@ -292,7 +295,7 @@ export function createProfessor() {
     idleMode: 'battle', idle: 'float', idleT: 0, nextIdle: 8, lock: null, w: Object.fromEntries([...IDLES, 'sleep'].map((k) => [k, k === 'float' ? 1 : 0])), appleVis: 1, twitch: 0, onDone: null, done: null, actOut: null, actOpts: {},
     walkK: 0, walkPh: 0, walkSpd: 0, faceRy: null, squash: sp(0, 9, 0.4), appleOut: 0,
     ws: sp(0, 2.2, 0.9), wsT: 2, gx: sp(0, 6, 0.85), gy: sp(0, 6, 0.85), glanceT: 3, glance: 0, leanX: sp(0, 6, 0.7), leanZ: sp(0, 6, 0.7), hairX: sp(0, 9, 0.32), hairZ: sp(0, 9, 0.32), coatX: sp(0.12, 6, 0.3), coatZ: sp(0, 6, 0.3), jabX: sp(0, 11, 0.3), jabZ: sp(0, 11, 0.3),
-    ikL: sp(0, 9, 1), ikR: sp(0, 9, 1), reachT: 9, tgR: new THREE.Vector3(), tgL: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3() };
+    ikL: sp(0, 9, 1), ikR: sp(0, 9, 1), reachT: 9, tgR: new THREE.Vector3(), tgL: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), cw: 0, locoPh: 0, strideW: 1.45 };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), inv = new THREE.Matrix4();
   const localOf = (obj, out) => { obj.getWorldPosition(out); root.updateMatrixWorld(true); return out.applyMatrix4(inv.copy(root.matrixWorld).invert()); };
   const EXPR = new Set(Object.keys(EXPR_MAP));
@@ -333,8 +336,8 @@ export function createProfessor() {
     const legs = 1 - ease((m - 1.9) / 0.5); a('thighL', -1.3 * sit * legs); a('thighR', -1.2 * sit * legs); a('shinL', 1.6 * sit * legs); a('shinR', 1.5 * sit * legs);
     return { lift: 0.08 + (FLOAT - 0.08) * ease((m - 1.95) / 0.5), rotX: -1.42 * (1 - sit) * (1 - ease((m - 1.9) / 0.4)) };
   };
-  anim.extra = (add, t, A) => {
-    const md = st.mode, m = st.modeT;
+  anim.extra = (add0, t, A) => {
+    const md = st.mode, m = st.modeT, ck = 1 - st.cw; const add = (j, x = 0, y = 0, z = 0) => add0(j, x * ck, y * ck, z * ck); // base poses fade under a baked clip; breathing, gaze and twitches (add0) stay on top
     // the walk cycle (locomote): legs swing and plant, the swing knee folds, arms counter-swing, hips roll, a heel-strike bob
     const wk = st.walkK; if (wk > 0.003) { const ph = st.walkPh, sL = Math.sin(ph), cL = Math.cos(ph), sw = (c) => Math.pow(Math.max(0, c), 1.3); const kk = wk * (1 - (st.w.sleep || 0));
       add('thighL', -0.5 * sL * kk); add('thighR', 0.5 * sL * kk); add('shinL', (0.08 + 0.95 * sw(cL)) * kk); add('shinR', (0.08 + 0.95 * sw(-cL)) * kk);
@@ -344,16 +347,16 @@ export function createProfessor() {
 
     for (const k in st.w) { const w = st.w[k]; if (w > 0.002) POSE[k]((j, x = 0, y = 0, z = 0) => add(j, x * w, y * w, z * w), t); }
     if (md === 'bonk') bonkPose(add, m);
-    st.actOut = ACT[md] && m < ACT_DUR[md] ? ACT[md](add, m, st.actOpts) : null;
+    st.actOut = ACT[md] && m < ACT_DUR[md] ? ACT[md](add, m, st.actOpts) : null; if (st.actOut && ck < 1) for (const k in st.actOut) st.actOut[k] *= ck;
     // grounded: a hip drop (crouch / stride / impact) bends both knees and keeps the feet planted
     const dropK = Math.max(0, (st.actOut?.drop || 0) + st.squash.value * 0.08 + (st.walkK * (Math.abs(Math.cos(st.walkPh)) * 0.025)));
-    st.dropK = dropK; if (dropK > 0.002) { const th = Math.sqrt(2 * Math.min(0.4, dropK)) * 0.9; for (const sd of ['L', 'R']) { add('thigh' + sd, -th); add('shin' + sd, th * 2); add('foot' + sd, -th); } }
+    st.dropK = dropK * ck; if (dropK * ck > 0.002) { const th = Math.sqrt(2 * Math.min(0.4, dropK)) * 0.9; for (const sd of ['L', 'R']) { add('thigh' + sd, -th); add('shin' + sd, th * 2); add('foot' + sd, -th); } }
     if (A) A.fwd = (A.fwd || 0) + (st.actOut?.fwd || 0);
     // breathing (chest and shoulders), slow weight shifts, legs trailing them
-    const br = Math.sin(t * 1.05), wsv = st.ws.value; add('chest', br * 0.022); add('uarmL', 0, 0, br * 0.018); add('uarmR', 0, 0, -br * 0.018); add('neck', -br * 0.01);
+    const br = Math.sin(t * 1.05), wsv = st.ws.value; add0('chest', br * 0.022); add0('uarmL', 0, 0, br * 0.018); add0('uarmR', 0, 0, -br * 0.018); add0('neck', -br * 0.01);
     add('hips', 0, wsv * 0.05, wsv * 0.05); add('spine', 0, -wsv * 0.03, -wsv * 0.04); add('thighL', wsv * 0.08); add('thighR', -wsv * 0.08); add('shinL', Math.max(0, wsv) * 0.12); add('shinR', Math.max(0, -wsv) * 0.12);
-    if (st.twitch > 0) { add('handL', Math.sin(st.twitch * 40) * 0.3 * st.twitch); add('footR', Math.sin(st.twitch * 30) * 0.4 * st.twitch); }
-    add('head', st.gy.value * -0.25, st.gx.value * 0.45, 0); add('neck', st.gy.value * -0.08, st.gx.value * 0.12, 0); // the head follows the eyes
+    if (st.twitch > 0) { add0('handL', Math.sin(st.twitch * 40) * 0.3 * st.twitch); add0('footR', Math.sin(st.twitch * 30) * 0.4 * st.twitch); }
+    add0('head', st.gy.value * -0.25, st.gx.value * 0.45, 0); add0('neck', st.gy.value * -0.08, st.gx.value * 0.12, 0); // the head follows the eyes
   };
   // ------------------------------------------------ motion layer: joint springs, two-bone hand IK, secondary motion
   const js = {}; for (const j in JOINTS) js[j] = { x: new THREE.Vector3(), v: new THREE.Vector3(), init: false };
@@ -374,7 +377,7 @@ export function createProfessor() {
   const W = new THREE.Vector3(), W2 = new THREE.Vector3();
   function motion(dt, t) {
     const md = st.mode, m = st.modeT; const fast = (md === 'throw' && m > 0.28 && m < 0.7) || (md === 'dodge' && m < 0.3) || md === 'hurt' ? 1.7 : 1;
-    filterPose(dt, fast); root.updateMatrixWorld(true);
+    filterPose(dt, fast); if (st.cw > 1e-3) anim.applyClip(clipS.P, st.cw, { skip: SEC_SKIP }); root.updateMatrixWorld(true);
     // IK targets: chin (think / ponder), mouth (eat), the casting palm under the apple, an idle touch of the orbiting apple
     let wl = 0, wr = 0; const tR = W.set(0, 0, 0), tL = W2.set(0, 0, 0);
     if (st.w.think > 0.05 || st.w.ponder > 0.05) { jaw.localToWorld(tR.set(0.01, -0.05 + Math.sin(t * 5) * 0.004 * st.w.ponder, 0.07)); wr = Math.max(st.w.think * 0.9, st.w.ponder * 0.55); }
@@ -383,7 +386,7 @@ export function createProfessor() {
     st.reachT -= dt; if (md === 'idle' && st.idleMode === 'battle' && st.reachT < 0) { st.reachT = 9 + Math.random() * 6; st.reach = 1.4; }
     if (st.reach > 0) { st.reach -= dt; const k = Math.sin(Math.max(0, st.reach / 1.4) * Math.PI); if (md === 'idle') { apple.getWorldPosition(tR).add(new THREE.Vector3(0, -0.05, 0)); wr = Math.max(wr, k * 0.6); } }
     if (wr > 0.01) st.tgR.copy(tR); if (wl > 0.01) st.tgL.copy(tL); // keep the last target while the weight eases out
-    st.ikR.target = wr; st.ikL.target = wl; st.ikR.update(dt); st.ikL.update(dt); if (st.ikR.value > 0.01) ik('R', st.tgR, clampN(st.ikR.value, 0, 1)); if (st.ikL.value > 0.01) ik('L', st.tgL, clampN(st.ikL.value, 0, 1));
+    st.ikR.target = wr * (1 - st.cw); st.ikL.target = wl * (1 - st.cw); st.ikR.update(dt); st.ikL.update(dt); if (st.ikR.value > 0.01) ik('R', st.tgR, clampN(st.ikR.value, 0, 1)); if (st.ikL.value > 0.01) ik('L', st.tgL, clampN(st.ikL.value, 0, 1));
     // eyes lead, the head follows: glances at the apple now and then, saccades from the face rig
     st.glanceT -= dt; if (st.glanceT < 0) { st.glance = st.glance ? 0 : 1; st.glanceT = st.glance ? 0.5 + Math.random() * 0.6 : 2.5 + Math.random() * 4; }
     let lx = st.look.x, ly = st.look.y;
@@ -400,6 +403,7 @@ export function createProfessor() {
     st.jabX.target = clampN(-v.z * 0.4 + v.y * 0.3 - cv.x * 0.08 + wind * 0.05, -0.6, 0.5); st.jabZ.target = clampN(v.x * 0.4 - cv.z * 0.05, -0.4, 0.4);
     for (const k of ['hairX', 'hairZ', 'coatX', 'coatZ', 'jabX', 'jabZ']) st[k].update(dt);
     if (B.hair) B.hair.rotation.set(st.hairX.value, 0, st.hairZ.value); if (B.coat) B.coat.rotation.set(st.coatX.value, 0, st.coatZ.value); jabot.rotation.set(st.jabX.value, 0, st.jabZ.value);
+    if (st.cw > 1e-3) for (const k of ['hair', 'coat']) { const q = clipS.P.q[k]; if (q && B[k]) B[k].quaternion.slerp(q, st.cw * 0.75); } // the baked rigid-body swing, still nudged by the live springs
   }
   // ------------------------------------------------ artifact slots: objects worn or used by Newton (sizes in metres at hero scale)
   const SLOT = { head: ['head', [0, 0.2, 0]], neck: ['neck', [0, 0.02, 0.06]], back: ['chest', [0, 0.06, -0.16]], belt: ['hips', [0.13, 0.0, 0.08]], leftHand: ['handL', [0, -0.08, 0.02]], rightHand: ['handR', [0, -0.08, 0.02]], feet: [['footL', 'footR'], [0, -0.03, 0.04]], coat: ['chest', [0, 0.06, 0.13]], orbit: [null, [0, 0, 0]] };
@@ -440,7 +444,7 @@ export function createProfessor() {
       if (mode === 'cast') { L.setExpression('surprised', 0.4); st.hold = 0; }
       if (mode === 'think') { st.expr = 'think'; st.hold = 2.2; }
       if (mode === 'eat') { st.expr = 'delight'; st.hold = 2.4; }
-      if (mode === 'hurt') { anim.play('hit'); st.kz.kick(-6 * (opts.k ?? 1)); st.kx.kick(3); st.spin.kick(-3); st.squash.kick(7 * (opts.k ?? 1)); st.expr = 'hurt'; st.hold = 1.0; }
+      if (mode === 'hurt') { anim.play('hit'); const bk = clipS.set?.clips.hit ? 0.3 : 1; /* the baked hit clip steps back on its own feet: the body kicks only nudge it */ st.kz.kick(-6 * (opts.k ?? 1) * bk); st.kx.kick(3 * bk); st.spin.kick(-3 * bk); st.squash.kick(7 * (opts.k ?? 1)); st.expr = 'hurt'; st.hold = 1.0; }
       if (mode === 'cheer') { anim.play('cheer'); st.spin.target += TAU; st.lift.kick(3); st.expr = 'delight'; st.hold = 1.5; }
       if (mode === 'die') { anim.play('death', { hold: true }); st.dead = 1; }
       return undefined;
@@ -452,6 +456,8 @@ export function createProfessor() {
     /** turn smoothly to a heading (root.rotation.y), or null to stop steering */
     face(ry) { st.faceRy = ry; },
     get walking() { return st.walkK > 0.3; },
+    /** world length of one stride (two steps) of the current gait: footstep timing */
+    get stride() { return st.strideW; },
     update(dt) {
       dt = Math.min(dt, 0.05); st.t += dt; st.modeT += dt; const t = st.t, md = st.mode, m = st.modeT;
       const dur = { think: 2.3, bonk: 2.5, ...ACT_DUR }[md] ?? 1.6;
@@ -462,6 +468,19 @@ export function createProfessor() {
       // walking: blend the cycle in / out with the ground speed; one stride (two steps) covers ~1.45 m; turn toward face(ry)
       { const want = st.walkSpd > 0.12 && !st.dead ? 1 : 0; st.walkK += (want - st.walkK) * (1 - Math.exp(-dt * (want ? 7 : 5))); st.walkPh += dt * Math.max(st.walkSpd, st.walkK * 0.9) * (TAU / 1.45);
         if (st.faceRy != null) { let d = st.faceRy - root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); root.rotation.y += d * Math.min(1, dt * 6); } }
+      // BAKED CLIPS: idle (battle stance), walk / run stride-locked to the ground speed (no skating), throw / hit / cast
+      { let cwT = 0; const CS = clipS.set;
+        if (CS) { const C = CS.clips, LY = [], idleOK = st.idleMode === 'battle' || st.idleMode === 'still' || (st.idleMode === 'lock' && (st.lock === 'ready' || st.lock === 'float'));
+          const runK = ss(2.3, 3.4, st.walkSpd), loco = st.walkK; st.strideW = ((C.walk?.stride || 1.35) * (1 - runK) + (C.run?.stride || 1.35) * runK) * sc;
+          st.locoPh = (st.locoPh + dt * Math.max(st.walkSpd, loco * 0.9) / st.strideW) % 1;
+          const an = CLIP_OF[st.mode], ac = an && C[an], aw = ac && m < ac.dur ? Math.min(1, m / 0.08) * Math.min(1, (ac.dur - m) / 0.25) : 0;
+          const baseW = st.dead ? 0 : idleOK && (st.mode === 'idle' || ac) ? 1 : loco;
+          if (C.idle && idleOK) LY.push(['idle', st.t, (1 - loco) * (1 - aw)]);
+          if (C.walk) LY.push(['walk', st.locoPh * C.walk.dur, loco * (1 - runK) * (1 - aw)]);
+          if (C.run) LY.push(['run', st.locoPh * C.run.dur, loco * runK * (1 - aw)]);
+          if (aw > 0) LY.push([an, m, aw]);
+          cwT = aw + (1 - aw) * baseW; if (cwT > 1e-3) clipS.P.eval(LY); }
+        st.cw += (cwT - st.cw) * Math.min(1, dt * 10); if (st.cw < 1e-3) st.cw = 0; anim.clipW = st.cw; }
       const want = st.mode === 'sleep' ? 'sleep' : st.mode === 'think' ? 'think' : busy ? 'float' : st.idleMode === 'menu' || st.idleMode === 'lock' ? st.idle : 'float';
       for (const k in st.w) st.w[k] += ((k === want && st.mode !== 'bonk' ? 1 : 0) - st.w[k]) * Math.min(1, dt * (st.mode === 'bonk' ? 6 : 2.2));
       // body: blended levitation height, recline and drift; knockback springs; dying drops him
@@ -469,8 +488,8 @@ export function createProfessor() {
       if (st.mode === 'bonk') { const b = bonkPose(() => {}, m); lift = b.lift; rotX = b.rotX; }
       px += st.w.ponder * Math.sin(t * 0.45) * 0.45; const bob = 0; // grounded: no levitation bob
       st.lift.target = st.dead ? 0 : lift + bob; for (const k of ['lift', 'kx', 'kz', 'spin', 'tilt', 'jolt', 'squash']) st[k].update(dt); if (st.lift.value < 0 && st.w.sleep < 0.5) { st.lift.value = 0; st.lift.vel = Math.max(0, st.lift.vel); }
-      st.tilt.target = md === 'hurt' && m < 0.6 ? -0.35 : 0;
-      const ao = st.actOut || {}; body.position.set(st.kx.value * 0.1 + px + (ao.side || 0) + st.ws.value * 0.02, st.lift.value + st.jolt.value * 0.02 + (ao.lift || 0) - (st.dropK || 0) * HIP_H, st.kz.value * 0.1 + pz);
+      st.tilt.target = md === 'hurt' && m < 0.6 ? -0.35 * (1 - st.cw) : 0;
+      const ao = st.actOut || {}; const kk = 1 - 0.85 * st.cw; body.position.set(st.kx.value * 0.1 * kk + px + (ao.side || 0) + st.ws.value * 0.02 * (1 - st.cw), st.lift.value + st.jolt.value * 0.02 + (ao.lift || 0) - (st.dropK || 0) * HIP_H, st.kz.value * 0.1 * kk + pz); // planted clip feet: knockback only nudges
       if (dt > 0) { st.vel.subVectors(body.position, st.prev).multiplyScalar(1 / dt); st.vel.clampLength(0, 6); } st.prev.copy(body.position);
       st.leanX.target = clampN(st.vel.z * 0.22 + (ao.lean || 0), -0.4, 0.4); st.leanZ.target = clampN(-st.vel.x * 0.28 + (ao.roll || 0), -0.45, 0.45); st.leanX.update(dt); st.leanZ.update(dt); // tilt into motion
       body.rotation.set(st.tilt.value + rotX + st.leanX.value, st.spin.value + st.w.ponder * Math.cos(t * 0.45) * 0.6, Math.sin(t * 0.9) * 0.03 * (1 - st.w.sleep) + st.leanZ.value);

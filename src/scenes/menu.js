@@ -152,7 +152,7 @@ const GLINT_FS = `uniform float uT, uK; varying vec2 vUv; void main(){ float s =
 export class LoadingScene extends UIScreen {
   async enter({ preload = null } = {}) {
     const sc = (this.scene = new THREE.Scene()); this.own = []; const own = (x) => (this.own.push(x), x); const r = (this.rnd = mulberry32(1642));
-    sc.add(T.animeSky('garden', SUN)); sc.fog = new THREE.Fog(0xd2e4f0, 9, 34); sc.userData.grassPushers = [];
+    sc.add(T.animeSky('garden', SUN)); sc.fog = new THREE.Fog(0xd2e4f0, 14, 48); sc.userData.grassPushers = [];
     // LIGHT (no warm light): a clean neutral-white sun from high left, a cool blue sky fill and a soft olive bounce from the
     // ground, a faint cool kick from the right so the shadow side stays coloured; the canopy's leaves dapple the ground
     const sun = (this.sun = new THREE.DirectionalLight(0xfffcf6, 3.0)); sun.position.copy(SUN).multiplyScalar(9); sun.target.position.set(0, 0.1, 0); sun.castShadow = true;
@@ -175,13 +175,13 @@ export class LoadingScene extends UIScreen {
       const cm = own(new THREE.MeshBasicMaterial({ map: lt, alphaTest: 0.5, colorWrite: false, depthWrite: false, side: THREE.DoubleSide })); const can = new THREE.Mesh(own(new THREE.RingGeometry(0.55, 5, 48, 2)), cm); can.rotation.x = -Math.PI / 2; can.position.set(SUN.x * k, y, SUN.z * k); can.castShadow = true; can.userData.noInk = true; can.userData.noAO = true; sc.add(can); this.canopy = can; }
     // light shafts through the gap (soft cool-white planes turned to the camera round their own axis) and dust turning in them
     this.shafts = []; for (const [ox, oz, w, k] of [[0, 0, 0.95, 0.8], [-0.9, -1.4, 0.45, 0.4], [1.2, -2.3, 0.6, 0.36], [-2.4, -0.8, 0.36, 0.3], [0.7, 0.9, 0.28, 0.22]]) {
-      const m = own(new THREE.ShaderMaterial({ vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, uniforms: { uTime: { value: 0 }, uK: { value: k }, uSeed: { value: ox * 3.1 + oz }, uCol: { value: new THREE.Color(0xf2f6ff) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const m = own(new THREE.ShaderMaterial({ vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, uniforms: { uTime: { value: 0 }, uSeed: { value: ox * 3.1 + oz }, uCol: { value: new THREE.Color(0xf2f6ff) }, uK: { value: k * 0.4 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       const L = 4.2, mesh = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), m); mesh.scale.set(w, L, 1); mesh.userData.noInk = true; mesh.userData.noAO = true; mesh.renderOrder = 5; const foot = V(ox, 0, oz); mesh.userData.c = foot.clone().addScaledVector(SUN, L / 2); mesh.userData.foot = foot; mesh.userData.w = w; sc.add(mesh); this.shafts.push(mesh); }
     // warm grass and wildflowers (pixel-art tufts in the wind, parted by the apple and the pointer), leaving the soil bare
     { const items = []; const add = (x, z, kind, s) => items.push({ kind, x, y: 0, z, s, v: r() });
-      for (let i = 0; i < 4600; i++) { const a = r() * Math.PI * 2, d = 0.28 + Math.pow(r(), 1.7) * 8; const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.9 - 0.2; if (z > 4.2) continue; const edge = vn(Math.cos(a) * 2.2 + 3, Math.sin(a) * 2.2 + 3, 1); if (d < 0.3 + (edge - 0.5) * 0.2) continue;
-        const k = r(); const near = d < 1.0; add(x, z, near ? (k < 0.5 ? 'short' : k < 0.72 ? 'clover' : k < 0.86 ? 'wide' : k < 0.95 ? 'dry' : 'daisy') : k < 0.34 ? 'wide' : k < 0.58 ? 'dry' : k < 0.74 ? 'short' : k < 0.86 ? 'seed' : k < 0.93 ? 'wispy' : k < 0.97 ? 'daisy' : 'buttercup', (near ? 0.75 + d * 0.2 + r() * 0.15 : 0.95 + r() * 0.4)); }
-      for (let i = 0; i < 1400; i++) { const x = (r() - 0.5) * 7, z = 0.7 + r() * 3.6; if (Math.hypot(x, z + 0.2) < 0.45) continue; const k = r(); add(x, z, k < 0.4 ? 'short' : k < 0.62 ? 'wide' : k < 0.78 ? 'dry' : k < 0.9 ? 'clover' : 'daisy', 0.85 + r() * 0.35); }
+      for (let i = 0; i < 4600; i++) { const a = r() * Math.PI * 2, d = 0.28 + Math.pow(r(), 1.7) * 8; const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.9 - 0.2; const cd = Math.hypot(x - 0.62, z - 1.3); if (z > 4.2 || cd < 0.42) continue; const nk = 0.35 + 0.65 * ease((cd - 0.42) / 0.7); const edge = vn(Math.cos(a) * 2.2 + 3, Math.sin(a) * 2.2 + 3, 1); if (d < 0.3 + (edge - 0.5) * 0.2) continue;
+        const k = r(); const near = d < 1.0; add(x, z, near ? (k < 0.5 ? 'short' : k < 0.72 ? 'clover' : k < 0.86 ? 'wide' : k < 0.95 ? 'dry' : 'daisy') : k < 0.34 ? 'wide' : k < 0.58 ? 'dry' : k < 0.74 ? 'short' : k < 0.86 ? 'seed' : k < 0.93 ? 'wispy' : k < 0.97 ? 'daisy' : 'buttercup', (near ? 0.75 + d * 0.2 + r() * 0.15 : 0.95 + r() * 0.4) * nk); }
+      for (let i = 0; i < 1400; i++) { const x = (r() - 0.5) * 7, z = 0.7 + r() * 3.6; const cd = Math.hypot(x - 0.62, z - 1.3); if (Math.hypot(x, z + 0.2) < 0.45 || cd < 0.42) continue; const k = r(); add(x, z, k < 0.4 ? 'short' : k < 0.62 ? 'wide' : k < 0.78 ? 'dry' : k < 0.9 ? 'clover' : 'daisy', (0.85 + r() * 0.35) * (0.35 + 0.65 * ease((cd - 0.42) / 0.7))); }
       sc.add(plantField(items, { wind: T.WIND, tick: T.tickWind, push: { value: F.GRASS_PUSH }, onScene: F.updatePushers, cam: V(0.45, 0.2, 1.4), tint: '#f2e2a4', texel: 0.0085, far: 10, ground: { map: gt, rep: 1.15, tint: '#ead9a0' }, hue: 0.5, rootH: 0.3 })); }
     // fallen leaves lying about (curled pixel-art cards; brushed by the apple and the pointer)
     { const tex = own(leafAtlas()); const lm = own(new THREE.MeshToonMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, gradientMap: T.gradientMap([0.5, 0.8, 1.0]) })); this.leaves = [];
@@ -189,13 +189,13 @@ export class LoadingScene extends UIScreen {
       for (let i = 0; i < 34; i++) { const a = r() * Math.PI * 2, d = 0.2 + Math.pow(r(), 0.8) * 1.5; const m = new THREE.Mesh(geos[(r() * 4) | 0], lm); m.castShadow = true; m.receiveShadow = true; m.userData.noInk = true;
         const L = { m, p: V(Math.cos(a) * d, 0.012, Math.sin(a) * d * 0.85 - 0.1), v: V(), yaw: r() * 6.28, tilt: (r() - 0.5) * 0.5, spin: 0, lift: 0, s: 1.05 + r() * 0.5 }; m.scale.setScalar(L.s); sc.add(m); this.leaves.push(L); } }
     // the apple (orchard.js time-lapse; its built-in shader worms are hidden: real ones crawl out below)
-    const A = (this.A = appleTimelapse()); A.group.scale.setScalar(AS); A.group.rotation.y = 0.5; sc.add(A.group); A.set(0); A.rim(0.08); A.gloss(0.35, SUN, V(0.9, 0.35, -1)); A.apple.traverse((o) => { if (o.isMesh && o.userData.noAO) o.visible = false; });
+    const A = (this.A = appleTimelapse()); A.group.scale.setScalar(AS); A.group.rotation.y = 0.5; sc.add(A.group); A.set(0); A.rim(0.03); A.gloss(0.3, SUN, V(0.9, 0.35, -1)); A.apple.traverse((o) => { if (o.isMesh && o.userData.noAO) o.visible = false; });
     A.group.userData.grassPushR = 0.2; sc.userData.grassPushers.push(A.group);
     const wm = own(new THREE.MeshToonMaterial({ map: own(wormTexture()), gradientMap: T.gradientMap([0.48, 0.78, 1.0]) })); this.worms = HOLES.map((d, i) => { const w = new Worm(i, wm, d.clone().multiplyScalar(0.5).add(V(0, 0.42, 0)), d); sc.add(w.mesh); return w; });
     this.ph = { p: V(), v: V(), q: new THREE.Quaternion(), tilt: V(), tiltV: V(), sq: 0, sqV: 0, lift: 0 };
     this.motes = new Motes(1200, { px: 3 }); sc.add(this.motes.points);
     this.camera = new THREE.PerspectiveCamera(30, this.engine.aspect, 0.03, 80);
-    this.engine.setWorld(sc, this.camera); this.engine.setFx({ pixel: 0, bloom: [0.32, 0.5, 0.88], tilt: false, exposure: 1.04, grade: { sat: 1.08, vib: 0.3, sel: [0.1, 0.03, 0.12], contrast: 1.05, vignette: 0.24, warmth: -0.12, lift: [0.0, 0.006, 0.024], gain: [0.99, 1.0, 1.02], rolloff: 0.28, toe: 0.01 }, ink: { strength: 0.85 }, atmo: { haze: '#cfe0f2', hazeK: 0.14 }, dof: { focus: 5, amount: 1, range: 0.06, max: 7 } });
+    this.engine.setWorld(sc, this.camera); this.engine.setFx({ pixel: 0, bloom: [0.32, 0.5, 0.88], tilt: false, exposure: 1.04, grade: { sat: 1.08, vib: 0.3, sel: [0.1, 0.03, 0.12], contrast: 1.05, vignette: 0.24, warmth: -0.12, lift: [0.0, 0.006, 0.024], gain: [0.99, 1.0, 1.02], rolloff: 0.28, toe: 0.01 }, ink: { strength: 0.85 }, atmo: { haze: '#cfe0f2', hazeK: 0.14 }, dof: { focus: 5, amount: 1, range: 0.3, max: 5 } });
     for (let i = 0; i < 60; i++) this.dust(true);
     // the percent: gilded into a small walnut plaque, in the same place and paint as the boot screen's
     const pl = (this.plaque = new Tag({ w: 3.6, h: 1.5, kind: 'walnut', depth: 0.18, seed: 5 })); pl._in = true; pl.drop.value = 0; this.root.add(pl.group);
@@ -278,9 +278,9 @@ export class LoadingScene extends UIScreen {
     // a slow dolly in with a gentle orbit and a breathing drift; a rack focus from the garden behind onto the fruit. At the
     // end it pulls back and rises (the story opens on the same orchard). Held back a little on tall screens.
     { const asp = this.engine.aspect, kk = Math.pow(Math.max(1, 1.3 / asp), 0.5), fov = 30 * Math.pow(Math.max(1, 1.3 / asp), 0.35); const lv = this.leaving ? ease((performance.now() - this.leaving) / 2600) : 0;
-      const u = ease(el / 18), th = 0.62 - 0.3 * u + Math.sin(t * 0.13) * 0.025 - lv * 0.12, dist = (1.5 - 0.3 * u + lv * 1.9) * kk, hy = 0.19 + Math.sin(t * 0.19) * 0.012 + lv * 0.55;
+      const u = ease(el / 18), th = 0.62 - 0.3 * u + Math.sin(t * 0.13) * 0.025 - lv * 0.12, dist = (1.45 - 0.25 * u + lv * 1.9) * kk, hy = 0.34 - 0.04 * u + Math.sin(t * 0.19) * 0.012 + lv * 0.55;
       const cp = V(Math.sin(th) * dist, hy, Math.cos(th) * dist); const ap = V(ph.p.x, AS * 0.42 * (1 - 0.4 * A.collapse), ph.p.z);
-      const fw = ap.clone().sub(cp).setY(0).normalize(), rt = V(-fw.z, 0, fw.x); const look = ap.clone().addScaledVector(rt, -0.2 * dist / 1.35 * (asp < 1 ? 0.3 : 1)).add(V(0, 0.07 + lv * 0.25 - (kk - 1) * 0.06, 0));
+      const fw = ap.clone().sub(cp).setY(0).normalize(), rt = V(-fw.z, 0, fw.x); const look = ap.clone().addScaledVector(rt, -0.2 * dist / 1.35 * (asp < 1 ? 0.3 : 1)).add(V(0, 0.04 + lv * 0.25 - (kk - 1) * 0.06, 0));
       if (this.camera.aspect !== asp || this.camera.fov !== fov) { this.camera.aspect = asp; this.camera.fov = fov; this.camera.updateProjectionMatrix(); } this.camera.position.copy(cp); this.camera.lookAt(look);
       const D = this.engine.dof; if (D) { const fa = cp.distanceTo(ap), rk = ease((el - 0.6) / 3.2); D.focus = 6 + (fa - 6) * rk; } }
     this.motes.update(dt, t, this.engine.renderer); this.updateUI(dt);
@@ -289,7 +289,7 @@ export class LoadingScene extends UIScreen {
   leave() { // fully rotted: the plaque sinks away and the camera pulls back and rises over the garden; a fresh boot then
     // opens the story on the same orchard (prologue.js dissolves from this frame into its first shot, no swirl)
     this.leaving = performance.now(); audio.play('whoosh_soft', { vol: 0.25, rate: 0.7 });
-    setTimeout(() => { if (this.plaque) this.plaque.group.visible = false; }, 500);
+    setTimeout(() => { if (this.root) this.root.visible = false; }, 500); // (the percent plaque leaves with the loading)
     setTimeout(() => { if (this.left) return; this.left = true; const wipe = { color: 0x0b0716, center: [0.5, 0.42], dur: 0.8, style: 'galaxy' };
       const j = this.game.journal; if (!j.seenPrologue && !j.loops && !save.loadRun() && !/[?&]noprologue\b/.test(location.search)) { this.game.playPrologue(); return; } // a FRESH boot: straight into the opening cinematic (the prologue ends in the tower menu)
       this.game.toMenu({ from: 'loading', wipe }); }, 1900);

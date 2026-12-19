@@ -226,6 +226,13 @@ export function buildOrchard({ renderer = null, menu = true } = {}) {
   for (let i = 0; i < 16; i++) { const x = -34 + i * 4.5 + rnd() * 2, z = -32 - rnd() * 6; if (nearTower(x, z)) continue; grove.add(rnd() < 0.55 ? 'cypress' : 'pine', x, hAt(x, z), z, { s: 1.0 + rnd() * 0.3, lod: 1 }); }
   for (const [k, x, z, s] of [['oak', 12.5, 1.5, 1.2], ['pine', -13, 3, 1.1], ['cypress', -10.6, -1.6, 1.0], ['olive', 10.5, -7, 1.0], ['oak', -15, -8, 1.1], ['cypress', -27.5, -16.5, 1.15], ['pine', -19.5, -17.5, 1.2]]) { if ((nearTower(x, z) && !(Math.hypot(x - TOWER.at.x, z - TOWER.at.z) > 5.5 && segD(x, z, tFront, TOWER.reveal) > 3)) || (menu && segD(x, z, TOWER.reveal, TOWER.at) < 4.2 * s)) continue; grove.add(k, x, hAt(x, z) - 0.05, z, { s }); ao.push([x, z, 2.6 * s]); }
   for (const [k, x, z, s] of [['oleander', -22.2, -9.6, 1.0], ['myrtle', -25.8, -9.0, 0.9], ['oleander', -5.2, -3.6, 1.1], ['myrtle', 3.6, -2.6, 0.9], ['broom', -3, -5.4, 1.0], ['myrtle', 6, 4.6, 1.0], ['oleander', -6.4, 4.4, 1.1], ['bush', 9.4, 2.6, 1.0]]) { if (segD(x, z, tFront, TOWER.reveal) < 2.2) continue; grove.add(k, x, hAt(x, z) - 0.04, z, { s }); ao.push([x, z, 1.2]); }
+  // (story garden) a wood closes the west and south-west, where the land used to run out bare into the haze: every low
+  // shot of the prologue now ends in trees and hedges, never on empty ground
+  if (!menu) { const rw = mulberry32(808); const K = ['apple', 'oak', 'apple', 'pine', 'cypress', 'olive', 'laurel', 'apple'], B = ['myrtle', 'oleander', 'bush', 'broom', 'laurel'];
+    const spot = (x, z, far) => { if (brook.userData.edgeD(x, z) < 1.6) return; grove.add(K[Math.floor(rw() * K.length)], x, hAt(x, z) - 0.05, z, { s: 0.85 + rw() * 0.55, lod: far ? 1 : 0 }); if (!far && rw() < 0.7) { const bx = x + (rw() - 0.5) * 3, bz = z + (rw() - 0.5) * 3; grove.add(B[Math.floor(rw() * B.length)], bx, hAt(bx, bz), bz, { s: 0.8 + rw() * 0.5 }); } };
+    for (let i = 0; i < 46; i++) { const x = -16.5 - rw() * 9, z = -12 + rw() * 36; spot(x, z, false); }
+    for (let i = 0; i < 40; i++) { const x = -26 - rw() * 14, z = -16 + rw() * 46; spot(x, z, true); }
+    for (let i = 0; i < 34; i++) { const x = -16 + rw() * 22, z = 13.5 + rw() * 12; spot(x, z, z > 19); } }
   g.add(grove.build());
   // the stream: reeds, lilies, a plank bridge; a fence along the lane; a ladder against the tree; crates and a basket
   const reedSpots = [], padSpots = []; const rr = mulberry32(9); for (let i = 0; i < 70; i++) { const a = rr() * Math.PI * 2, d = 0.86 + rr() * 0.2; const p = brook.userData.edgePoint(a, d); for (let k = 0; k < 3; k++) reedSpots.push([p.x + (rr() - 0.5) * 0.4, Math.max(level - 0.08, hAt(p.x, p.z)) - 0.04, p.z + (rr() - 0.5) * 0.4, 0.8 + rr() * 0.7]); }
@@ -361,7 +368,7 @@ export function appleTimelapse() {
     uSpot: { value: [V(0.5, 0.15, 0.85), V(-0.75, 0.4, 0.5), V(0.85, -0.2, -0.45), V(-0.25, 0.55, -0.8)].map((v) => v.normalize()) },
     uGreen: { value: C('#86b83e') }, uRed: { value: C('#c8241a') }, uHole: { value: [V(), V(), V()] }, uRim: { value: 0 }, uRimC: { value: C('#eef3ff') },
     // a crisp facet glint from the sun and a cool sky sheen on the far flank (fresh skin only)
-    uGloss: { value: 0 }, uKeyW: { value: V(0.6, 0.55, 0.58).normalize() }, uKeyC: { value: C('#fafcff') }, uCoolW: { value: V(-0.75, 0.2, -0.62).normalize() }, uCoolC: { value: C('#bcd4f4') } };
+    uGloss: { value: 0 }, uKeyW: { value: V(0.6, 0.55, 0.58).normalize() }, uKeyC: { value: C('#fafcff') }, uCoolW: { value: V(-0.75, 0.2, -0.62).normalize() }, uCoolC: { value: C('#6a7c96') } };
   const body = appleBodyGeo();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T.gradientMap([0.42, 0.72, 1.0]) });
   m.onBeforeCompile = (sh) => {
@@ -378,12 +385,12 @@ export function appleTimelapse() {
         // the skin, hand-pixelled on a 96 x 64 texel grid wrapped round the fruit (every pattern is sampled at its texel's centre)
         float ang = atan(vAP.z, vAP.x); vec2 tc = floor(vec2((ang / 6.28318 + 0.5) * 96.0, vAP.y * 64.0)); float hs = fract(sin(dot(tc, vec2(12.9898, 78.233))) * 43758.5453);
         float qa = (tc.x + 0.5) / 96.0 * 6.28318 - 3.14159; vec3 qd = normalize(vec3(cos(qa) * 0.5, (tc.y + 0.5) / 64.0 - 0.42, sin(qa) * 0.5));
-        // ground colour yellow-green; red washed and streaked over it pole to pole, deepest on the sun cheek
-        vec3 c = mix(SR(vec3(0.80, 0.77, 0.34)), SR(vec3(0.62, 0.70, 0.27)), step(0.6, aoN3(qd * 3.0 + 9.0)) * 0.7);
-        float st = aoN3(vec3(tc.x * 0.5, tc.y * 0.05, 2.0)) * 0.75 + aoN3(vec3(tc.x * 1.3, tc.y * 0.11, 6.0)) * 0.25;
-        float red = (aoN3(qd * 1.6 + 4.0) - 0.5) * 0.5 + dot(qd, normalize(vec3(0.55, 0.25, 0.8))) * 0.42 + (st - 0.5) * 1.1 + (hs - 0.5) * 0.1 + uRipe * 0.3;
-        float isR = step(0.18, red); c = mix(c, SR(vec3(0.86, 0.42, 0.18)), isR); c = mix(c, SR(vec3(0.74, 0.17, 0.10)), step(0.36, red)); c = mix(c, SR(vec3(0.55, 0.09, 0.07)), step(0.62, red));
-        c = mix(c, SR(vec3(0.42, 0.06, 0.06)), step(0.86, red) * step(0.5, st));
+        // ground colour yellow-green; a red blush over it, deepest on the sun cheek, broken by short darker and paler streaks
+        vec3 c = mix(SR(vec3(0.80, 0.77, 0.34)), SR(vec3(0.64, 0.71, 0.28)), step(0.6, aoN3(qd * 3.0 + 9.0)) * 0.7);
+        float st = aoN3(vec3(tc.x * 0.8, tc.y * 0.13, 2.0)) * 0.7 + aoN3(vec3(tc.x * 1.7, tc.y * 0.3, 6.0)) * 0.3;
+        float red = (aoN3(qd * 1.5 + 4.0) - 0.5) * 0.6 + dot(qd, normalize(vec3(0.55, 0.25, 0.8))) * 0.55 + uRipe * 0.25 + 0.12 + (st - 0.5) * 0.3 + (hs - 0.5) * 0.08;
+        float isR = step(0.0, red); c = mix(c, SR(vec3(0.84, 0.46, 0.2)), isR); c = mix(c, SR(vec3(0.76, 0.19, 0.11)), step(0.16, red));
+        c = mix(c, SR(vec3(0.56, 0.08, 0.07)), step(0.16, red) * step(0.6, st)); c = mix(c, SR(vec3(0.88, 0.36, 0.2)), step(0.16, red) * step(st, 0.3)); c = mix(c, SR(vec3(0.6, 0.1, 0.08)), step(0.62, red) * step(0.45, st));
         // the stem cavity: russet rays; the calyx end a little darker
         float cav = smoothstep(0.735, 0.8, vAP.y) * step(length(vAP.xz), 0.26); c = mix(c, SR(vec3(0.58, 0.46, 0.22)), cav * step(0.45, aoN3(vec3(qa * 3.0, tc.y * 0.2, 4.0))));
         c *= 1.0 - 0.25 * step(vAP.y, 0.06);
@@ -395,9 +402,9 @@ export function appleTimelapse() {
         vec3 rk = rotF(qd); float fresh = 1.0 - smoothstep(-0.25, 0.0, rk.x) * 0.6; c = mix(c, c * vec3(0.72, 0.6, 0.5), step(-0.18, rk.x) * step(rk.x, 0.0) * step(0.08, uDecay));
         if (rk.x > 0.0) {
           float age = clamp(rk.x * 2.4, 0.0, 1.0); float ring = fract(rk.y * 6.5 - uDecay * 1.2 + (hs - 0.5) * 0.08);
-          vec3 rc = ring < 0.5 ? SR(vec3(0.47, 0.28, 0.12)) : SR(vec3(0.58, 0.37, 0.16)); rc = mix(rc, SR(vec3(0.34, 0.19, 0.08)), step(0.42, age) * step(ring, 0.55)); rc = mix(rc, SR(vec3(0.22, 0.12, 0.05)), step(0.78, age) * step(0.4, aoN3(qd * 6.0)));
-          rc = mix(rc, SR(vec3(0.30, 0.15, 0.06)), step(rk.z - rk.y, 0.1));
-          float pu = step(0.74, hs) * step(abs(ring - 0.27), 0.11) * smoothstep(0.15, 0.45, age) * uMold; rc = mix(rc, mix(SR(vec3(0.86, 0.80, 0.62)), SR(vec3(0.74, 0.70, 0.52)), step(0.9, hs)), pu);
+          vec3 rc = ring < 0.5 ? SR(vec3(0.56, 0.36, 0.17)) : SR(vec3(0.66, 0.46, 0.22)); rc = mix(rc, SR(vec3(0.44, 0.27, 0.12)), step(0.45, age) * step(ring, 0.55)); rc = mix(rc, SR(vec3(0.32, 0.19, 0.09)), step(0.8, age) * step(0.45, aoN3(qd * 6.0)));
+          rc = mix(rc, SR(vec3(0.34, 0.18, 0.08)), step(rk.z - rk.y, 0.09));
+          float pu = step(0.55, hs) * step(abs(ring - 0.27), 0.09) * smoothstep(0.12, 0.4, age) * (0.35 + 0.65 * uMold); rc = mix(rc, mix(SR(vec3(0.88, 0.84, 0.68)), SR(vec3(0.74, 0.71, 0.56)), step(0.85, hs)), pu);
           float cr = abs(fract(rk.y * 14.0 + aoN3(qd * 5.0) * 2.0) - 0.5); float wr = uRot * smoothstep(0.15, 0.6, age); rc = mix(rc, rc * 0.5, step(cr, 0.07) * wr); rc = mix(rc, rc * 1.3, step(0.07, cr) * step(cr, 0.12) * wr);
           c = rc; aoWet = age * (0.5 + 0.5 * aoN3(qd * 9.0 + 4.0)); fresh = 0.0; }
         aoFresh = fresh * (1.0 - uRot * 0.6);

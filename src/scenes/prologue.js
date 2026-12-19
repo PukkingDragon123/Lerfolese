@@ -97,7 +97,7 @@ export class PrologueScene extends UIScreen {
     const basket = this.basket(); basket.position.set(SPOT.basket.x, hAt(SPOT.basket.x, SPOT.basket.z), SPOT.basket.z); basket.rotation.y = -0.4; sc.add(basket); this.basketObj = basket;
     this.windfall = []; for (const [x, z] of [[0.75, 4.35], [1.2, 3.6], [-0.4, 4.6], [2.3, 2.6]]) { const a = P3.apple({ kind: 'red' }); a.scale.setScalar(0.085); a.position.set(x, hAt(x, z) + 0.04, z); a.rotation.set(0.4, x * 3, 0.3); sc.add(a); this.windfall.push(a); }
     // the opening shot's windfall: the same apple as the loading shot (orchard.js appleTimelapse), fresh, and two more by it
-    this.heroApples = []; if (AT) for (const [dx, dz, age, ry, tz] of [[0, 0, 0.04, 0.6, 0], [0.17, -0.1, 0.2, 2.2, 0.5], [-0.15, -0.2, 0.08, 4.1, -0.9]]) { const A = AT(); const x = SPOT.open.x + dx, z = SPOT.open.z + dz; A.group.scale.setScalar(0.12); A.group.position.set(x, hAt(x, z) - 0.006, z); A.group.rotation.set(0, ry, tz * 0.5); A.set(age); A.gloss(0.35, sun.position.clone().normalize(), V(0.9, 0.35, -1)); A.rim(0.06); A.apple.traverse((o) => { if (o.isMesh && o.userData.noAO) o.visible = false; }); sc.add(A.group); this.heroApples.push(A); }
+    this.heroApples = []; if (AT) for (const [dx, dz, age, ry, tz] of [[0, 0, 0.04, 0.6, 0], [0.2, -0.13, 0.2, 2.2, 0.5], [-0.19, -0.24, 0.08, 4.1, -0.9]]) { const A = AT(); const x = SPOT.open.x + dx, z = SPOT.open.z + dz; A.group.scale.setScalar(0.15); A.group.position.set(x, hAt(x, z) - 0.006, z); A.group.rotation.set(0, ry, tz * 0.5); A.set(age); A.gloss(0.35, sun.position.clone().normalize(), V(0.9, 0.35, -1)); A.rim(0.06); A.apple.traverse((o) => { if (o.isMesh && o.userData.noAO) o.visible = false; }); sc.add(A.group); this.heroApples.push(A); }
     this.parts = new Particles(600, { additive: true }); this.parts.points.userData.noInk = true; sc.add(this.parts.points);
     this.dust = new Particles(300); this.dust.points.userData.noInk = true; sc.add(this.dust.points);
     this.gardenScene = sc; this.world(sc); this.gardenFx();
@@ -144,9 +144,9 @@ export class PrologueScene extends UIScreen {
     audio.playMusic('menu'); if (!this.dissolve) this.engine.flash(1, 0x000000, 2.4);
     const k = this.kid, W = SPOT.open.clone().setY(this.hAt(SPOT.open.x, SPOT.open.z)), dir = SPOT.kid.clone().sub(SPOT.kidStart).setY(0).normalize();
     this.placeAt(k, SPOT.kidStart.clone().addScaledVector(dir, -4.5), Math.atan2(dir.x, dir.z));
-    this.engine.dof = { focus: 1.6, amount: 1, range: 0.07, max: 6 }; const focusOn = () => this.cam.position.distanceTo(W);
+    this.engine.dof = { focus: 2, amount: 1, range: 0.25, max: 5 }; const focusOn = () => this.cam.position.distanceTo(W);
     this.ups.push({ t: 0, d: 1e9, real: true, res: () => {}, fn: () => { const D = this.engine.dof; if (D && this.beatI === 0) D.focus += ((this.kidRun ? this.cam.position.distanceTo(k.root.position) * 0.9 : focusOn()) - D.focus) * 0.06; } });
-    this.shot(W.clone().add(V(-0.55, 0.3, 1.45)), W.clone().add(V(-0.62, 0.17, -0.6)), 30); const pull = this.shot(V(-3.55, W.y + 0.62, 9.35), V(-2.3, W.y + 0.72, 3.0), 34, 9.5);
+    this.shot(W.clone().add(V(-0.45, 0.72, 1.85)), W.clone().add(V(-0.4, 0.12, -0.9)), 30); const pull = this.shot(V(-3.7, W.y + 1.2, 10.0), V(-2.3, W.y + 0.85, 3.0), 34, 9.5);
     await this.wait(1.6); await this.narr('Long ago, there was an old apple garden.');
     this.kidRun = k.walkTo(SPOT.kid, 3.3); audio.play('tiny_footsteps', { vol: 0.5 });
     await this.narr('And a boy who asked too many questions.'); await pull;
