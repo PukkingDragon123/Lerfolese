@@ -2267,7 +2267,10 @@ function compose(kind, sub, seed) {
     else if (bg.ground != null && sub.float) { const lift = Math.max(0, Math.min(6, bg.ground - 2 - (bb.y1 - bb.y0))); oy = bg.ground - lift - bb.y1 + (sub.dy || 0); shadow(bg, gx + (sub.sx || 0), bg.ground, (sub.sw || bb.w) * 0.55); }
     else oy = Math.round(AH / 2 - (bb.y0 + bb.y1 + 1) / 2) + (sub.dy || 0);
     oy = Math.max(oy, 1 - bb.y0);
-    backlight(bg, sub, ox, oy); sub.draw(bg, ox, oy);
+    const under = bg.copy(); backlight(bg, sub, ox, oy); sub.draw(bg, ox, oy);
+    // the living card (user: "animate them a little"): a floating subject bobs in whole pixels over its scene, so keep
+    // the scene as it is behind it (`under`) and which cells the subject and its halo cover (`subMask`)
+    if (sub.float || bg.ground == null) { const m = new Uint8Array(bg.w * bg.h); for (let i = 0; i < m.length; i++) if (bg.d[i] !== under.d[i]) m[i] = 1; bg.under = under; bg.subMask = m; }
   }
   return bg;
 }
@@ -2311,6 +2314,28 @@ function medalsOf(def, up, isMove, move) {
   const R = def.kind === 'matter' && S('m') ? ['MULT', '+' + S('m')] : S('dm') ? ['MULT', (S('dm') > 0 ? '+' : '') + S('dm')] : S('dv') ? ['CHIPS', (S('dv') > 0 ? '+' : '') + S('dv') * 2] : S('focus') ? ['MULT', 'x' + S('focus')] : S('hits') ? ['HITS', '+' + S('hits')] : S('charge') ? ['ZAP', S('charge')] : S('burn') ? ['BURN', S('burn')] : null;
   return [L, R];
 }
+// motion classes for the picture window (mask alpha = class * 16, + 128 where a bobbing subject sits): the shader
+// twinkles stars, runs glints over water, flickers flame, pulses magic, sends wind waves through grass and leaves,
+// and lets nebulae breathe; all stepped, so it stays pixel art
+const ANIM = new Map(); const animRamps = (k, ...rs) => rs.forEach((r) => r.forEach((c, i) => { if (!ANIM.has(c)) ANIM.set(c, [k, i]); }));
+animRamps(2, K.water, K.ocean, P.river, P.sea); animRamps(3, K.flame, K.elec, P.lamp); animRamps(4, VIO, K.magenta, K.cyan, K.ghost, K.violet);
+animRamps(5, P.meadow, P.dayNear, P.olive, P.cypress); animRamps(6, P.nebV, P.nebM, P.nebC, P.nebO, P.gal); animRamps(1, P.star, P.sstar);
+function animMask(m, s, ill) {
+  for (let y = AY; y < AY + AH; y++) for (let x = AX; x < AX + AW; x++) {
+    const c = s.get(x, y); const a = c && ANIM.get(c); let v = 0; if (a && !(a[0] === 1 && a[1] < 2)) v = a[0] * 16;
+    const j = (y - AY) * AW + (x - AX); const corner = Math.min(x - AX, AX + AW - 1 - x) < 4 && Math.min(y - AY, AY + AH - 1 - y) < 4;
+    if (ill?.subMask?.[j] && !corner && rampOf(c)?.[0] === rampOf(ill.d[j])?.[0]) v += 128;
+    m[(y * CW + x) * 4 + 3] = v;
+  }
+  return m;
+}
+// the scene behind a bobbing subject, windowed, shaded and aged exactly like the face (cropped to the picture window)
+function underPlate(ill, U, seed, kind, foul) {
+  const s2 = new Spr(CW, CH); ill.under.draw(s2, AX, AY); windowShade(s2); const c2 = toCanvas(s2, U);
+  if (foul) { const g2 = c2.getContext('2d'); g2.save(); g2.globalCompositeOperation = 'multiply'; g2.fillStyle = FOUL_TINT[kind]; g2.fillRect(AX * U, AY * U, AW * U, AH * U); g2.restore(); }
+  agePaper(c2, seed, kind); const c = document.createElement('canvas'); c.width = AW * U; c.height = AH * U;
+  c.getContext('2d').drawImage(c2, AX * U, AY * U, AW * U, AH * U, 0, 0, AW * U, AH * U); return c;
+}
 // gilt mask for the live card shader (R: gold leaf that glints as the card tilts; B 64: spell stars that breathe)
 function maskOf(s, form) {
   const m = new Uint8Array(CW * CH * 4); const star = ENAMEL.spell;
@@ -2334,7 +2359,7 @@ export function renderCardFace(card, move, live = null) {
   ill.draw(s, AX, AY); windowShade(s); windowCorners(s, B);
   const medal = medalsOf(def, up, isMove, move);
   for (let i = 0; i < 2; i++) { const m = medal[i]; if (m) medallion(s, MED[i][0], MED[i][1], MED_COL[m[0]] || K.paint_red, B, fs + i); else emblem(s, MED[i][0], MED[i][1], kind, B, fs + i); }
-  const mask = maskOf(s, form);
+  const mask = animMask(maskOf(s, form), s, ill);
   const c = toCanvas(s, U); const g = c.getContext('2d');
   if (foul) { g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = FOUL_TINT[kind]; g.fillRect(AX * U, AY * U, AW * U, AH * U); g.restore(); }
   agePaper(c, hashString(key.split('|')[0]), kind);
@@ -2359,7 +2384,7 @@ export function renderCardFace(card, move, live = null) {
   // ---- the numeral tab
   const num = isMove ? (move.special ? '★' : '◆') : isPower ? 'LAW' : def.mutantOf ? roman(BASICS[def.mutantOf].num) + '*' : def.num ? roman(def.num) : (FORM_NAME[form] || '').toUpperCase();
   txt(g, num, 60 * U, 158.9 * U + U * 2, U * (num.length > 4 ? 4.4 : 5.6), '#2a1608', { lift: 'rgba(255,240,196,0.6)' });
-  c.userData = { form, U, mask };
+  c.userData = { form, U, mask, under: ill.under ? underPlate(ill, U, hashString(key.split('|')[0]), kind, foul) : null, bob: (fs % 628) / 100 };
   faceCache.set(key, c); if (faceCache.size > 160) faceCache.delete(faceCache.keys().next().value); return c;
 }
 const gildTitle = (form, up) => form === 'grimoire' || form === 'spell' || up;
@@ -2411,7 +2436,7 @@ export function spellSprite(move, scale = FACE_U) {
   const ms = hashString('spell:' + (move?.key || '')); const s = new Spr(CW, CH); drawFrame(s, 'move', false, { form: 'spell', textBox: false, footer: false, seed: ms });
   if (move) { illustration('m:' + move.key, () => moveArt(move, compose)).draw(s, AX, AY); windowShade(s); }
   windowCorners(s, TRIM.gold); emblem(s, MED[0][0], MED[0][1], 'move', TRIM.gold, ms); emblem(s, MED[1][0], MED[1][1], 'move', TRIM.gold, ms + 1);
-  const c = toCanvas(s, scale); agePaper(c, 31, 'move'); c.userData = { form: 'spell', U: scale, mask: maskOf(s, 'spell') }; return c;
+  const c = toCanvas(s, scale); agePaper(c, 31, 'move'); c.userData = { form: 'spell', U: scale, mask: animMask(maskOf(s, 'spell'), s, null) }; return c;
 }
 /** the generic back used by the draw / used piles */
 export function renderCardBack() { return renderFormBack('paper'); }

@@ -24,7 +24,9 @@ const tex = (c) => { if (!texCache.has(c)) texCache.set(c, pixTex(c)); return te
 function faceTex(card, move, live = null) { return tex(renderCardFace(card, move, live)); } // (the face carries its own static pixel-art picture)
 let backTex = null; export function cardBackTex() { if (!backTex) backTex = pixTex(renderCardBack()); return backTex; }
 const formBackTex = (form) => tex(renderFormBack(form));
-const masks = new WeakMap(); // a face canvas's shader mask (gilt glint, script / rune order, stars)
+const masks = new WeakMap(); // a face canvas's shader mask (gilt glint, script / rune order, stars, motion classes)
+const unders = new WeakMap(); // the scene behind a face's bobbing subject
+function underOf(c) { const a = c?.userData?.under; if (!a) return BLANK; let t = unders.get(a); if (!t) { t = pixTex(a); unders.set(a, t); } return t; }
 function maskOf(c) { const a = c?.userData?.mask; if (!a) return NOMASK; let m = masks.get(a); if (!m) { m = new THREE.DataTexture(a, 120, 168, THREE.RGBAFormat); m.magFilter = m.minFilter = THREE.NearestFilter; m.flipY = false; m.generateMipmaps = false; m.needsUpdate = true; masks.set(a, m); } return m; }
 const rectOf = (W) => new THREE.Vector4(W.x / 120, 1 - (W.y + W.h) / 168, (W.x + W.w) / 120, 1 - W.y / 168);
 
@@ -35,11 +37,22 @@ const rectOf = (W) => new THREE.Vector4(W.x / 120, 1 - (W.y + W.h) / 168, (W.x +
 // a light sweeps the gilt on hover, and a played card burns away cell by cell into gold.
 const FACE_VS = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
   void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
-const FACE_FS = `uniform sampler2D map, pic, bmap, mask; uniform vec3 diffuse; uniform vec4 picRect, mg; uniform vec2 picCells; uniform float picK, time, flare; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+const FACE_FS = `uniform sampler2D map, pic, bmap, mask, under; uniform vec3 diffuse; uniform vec4 picRect, mg; uniform vec2 picCells; uniform float picK, time, flare, hasUnder, bobP; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
   float h21(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float bay(vec2 p){ p = mod(p, 4.0); vec2 a = mod(p, 2.0), b = floor(p / 2.0); return (mod(a.x * 2.0 + a.y * 3.0, 4.0) * 4.0 + mod(b.x * 2.0 + b.y * 3.0, 4.0) + 0.5) / 16.0 - 0.5; }
   float lum(vec3 c){ return dot(c, vec3(0.3, 0.59, 0.11)); }
   vec3 srgb(vec3 c){ return pow(max(c, 0.0), vec3(1.0 / 2.2)); }
+  vec4 face4(vec2 uv, vec2 dx, vec2 dy){ return (texture2D(map, uv + dx * 0.5 + dy * 1.5, -1.0) + texture2D(map, uv - dx * 1.5 + dy * 0.5, -1.0) + texture2D(map, uv - dx * 0.5 - dy * 1.5, -1.0) + texture2D(map, uv + dx * 1.5 - dy * 0.5, -1.0)) * 0.25; }
+  float animA(vec2 ct){ return floor(texture2D(mask, (ct + 0.5) / vec2(120.0, 168.0)).a * 255.0 + 0.5); }
+  // the living picture (mask alpha classes, gfx/cardart.js animMask): every change is stepped, so it stays pixel art
+  vec3 animate(vec3 c, float k, vec2 p){ float hp = h21(p);
+    if (k < 0.5) return c;
+    if (k < 1.5) { float tw = 0.5 + 0.5 * sin(time * (1.1 + hp * 2.3) + hp * 40.0); tw = floor(tw * 4.0) / 4.0; return c * (0.4 + 0.95 * tw) + vec3(0.9, 0.93, 1.0) * step(0.99, tw) * 0.35; } // stars twinkle
+    if (k < 2.5) { float w = sin(p.x * 0.42 - time * 1.8 + sin(p.y * 1.3 + time * 0.7) * 1.6); float sp = step(0.988, h21(p + floor(time * 3.0) * 7.13)); return c * (w > 0.8 ? 1.3 : w > 0.35 ? 1.1 : 0.94) + vec3(0.8, 0.92, 1.0) * sp * 0.5; } // glints run over water
+    if (k < 3.5) { float b = 0.5 + 0.5 * sin(p.y * 0.9 + time * 11.0 + p.x * 0.7) * 0.7 + 0.15 * h21(vec2(p.x, floor(time * 9.0))); return c * (floor((0.74 + 0.5 * b) * 4.0) / 4.0); } // flame flickers and licks up
+    if (k < 4.5) { float m = 0.5 + 0.5 * sin(time * 2.4 - (p.x + p.y) * 0.22); m = floor(m * 4.0) / 4.0; return c * (0.8 + 0.45 * m); } // magic pulses along itself
+    if (k < 5.5) { float w = sin(p.x * 0.16 - time * 1.5 + p.y * 0.07); return c * (w > 0.78 ? 1.2 : w > 0.45 ? 1.08 : 1.0); } // wind waves through grass and leaves
+    float n = 0.5 + 0.5 * sin(time * 0.55 + p.x * 0.07 - p.y * 0.05); return c * (0.88 + 0.2 * floor(n * 3.0) / 3.0); } // nebulae breathe
   vec3 cellOf(vec2 cq){ vec2 qc = (clamp(cq, vec2(0.0), picCells - 1.0) + 0.5) / picCells; vec2 o = 0.25 / picCells; return srgb((texture2D(pic, qc - o).rgb + texture2D(pic, qc + o).rgb + texture2D(pic, qc + vec2(o.x, -o.y)).rgb + texture2D(pic, qc + vec2(-o.x, o.y)).rgb) * 0.25); }
   void main(){ vec2 cell = floor(vUv * vec2(120.0, 168.0)); float hc = h21(cell); float th = hc * 0.42 + (1.0 - vUv.y) * 0.58; // (mg.w: the play dissolve, top cells first)
     if (mg.w > 0.0 && mg.w > th + 0.14) discard;
@@ -47,7 +60,11 @@ const FACE_FS = `uniform sampler2D map, pic, bmap, mask; uniform vec3 diffuse; u
     if (!gl_FrontFacing) { if (texture2D(map, vUv).a < 0.5 && !win) discard; vec3 b = texture2D(bmap, vec2(1.0 - vUv.x, vUv.y)).rgb * diffuse; if (mg.w > 0.0) b = mix(b, vec3(1.0, 0.86, 0.5), clamp((mg.w - th) * 9.0, 0.0, 1.0)); gl_FragColor = vec4(b, 1.0);
       #include <colorspace_fragment>
       return; }
-    vec2 dx = dFdx(vUv) * 0.25, dy = dFdy(vUv) * 0.25; vec4 t = (texture2D(map, vUv + dx * 0.5 + dy * 1.5, -1.0) + texture2D(map, vUv - dx * 1.5 + dy * 0.5, -1.0) + texture2D(map, vUv - dx * 0.5 - dy * 1.5, -1.0) + texture2D(map, vUv + dx * 1.5 - dy * 0.5, -1.0)) * 0.25;
+    vec2 dx = dFdx(vUv) * 0.25, dy = dFdy(vUv) * 0.25; vec4 t = face4(vUv, dx, dy);
+    if (win && t.a > 0.5) { vec2 ct = vec2(cell.x, 167.0 - cell.y); float a0 = animA(ct), k = mod(a0, 128.0) / 16.0;
+      if (hasUnder > 0.5) { float o = clamp(floor(sin(time * 1.6 + bobP) * 1.45 + 0.5), -1.0, 1.0); float as = animA(ct - vec2(0.0, o)); // a floating subject bobs a whole pixel
+        if (as >= 128.0) { t = face4(vUv + vec2(0.0, o / 168.0), dx, dy); k = mod(as, 128.0) / 16.0; } else if (a0 >= 128.0) { t = vec4(texture2D(under, q).rgb, 1.0); k = 0.0; } }
+      t.rgb = animate(t.rgb, floor(k + 0.5), ct); }
     if (t.a < 0.5 && win) { // the living picture, as pixel art on its own cell grid
       vec2 cq = floor(q * picCells); vec3 p = cellOf(cq); float l = lum(p);
       float e = max(max(lum(cellOf(cq + vec2(1.0, 0.0))), lum(cellOf(cq - vec2(1.0, 0.0)))), max(lum(cellOf(cq + vec2(0.0, 1.0))), lum(cellOf(cq - vec2(0.0, 1.0))))) - l;
@@ -82,9 +99,9 @@ const GLOBAL_T = { value: 0 };
 /** the sprite material: face `map` (its mask is found from the canvas), reverse `back`; `win` / `cells`: the picture
  *  window (art cells) and its pixel grid (default: the card's own window at one pixel per art cell) */
 export function cardFaceMat(map, { back = null, win = PIC_WIN, cells = null } = {}) {
-  const U = { map: { value: map }, pic: { value: BLANK }, bmap: { value: back || BLANK }, mask: { value: maskOf(map?.image) }, mg: { value: new THREE.Vector4(0, 1, -1, 0) }, flare: { value: 0 }, picRect: { value: rectOf(win) }, picCells: { value: new THREE.Vector2(...(cells || [win.w * PIC_K, win.h * PIC_K])) }, picK: { value: 0 }, diffuse: { value: new THREE.Color(1, 1, 1) }, time: GLOBAL_T };
+  const im = map?.image; const U = { map: { value: map }, pic: { value: BLANK }, bmap: { value: back || BLANK }, mask: { value: maskOf(im) }, under: { value: underOf(im) }, hasUnder: { value: im?.userData?.under ? 1 : 0 }, bobP: { value: im?.userData?.bob || 0 }, mg: { value: new THREE.Vector4(0, 1, -1, 0) }, flare: { value: 0 }, picRect: { value: rectOf(win) }, picCells: { value: new THREE.Vector2(...(cells || [win.w * PIC_K, win.h * PIC_K])) }, picK: { value: 0 }, diffuse: { value: new THREE.Color(1, 1, 1) }, time: GLOBAL_T };
   const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: FACE_VS, fragmentShader: FACE_FS, toneMapped: false, side: THREE.DoubleSide }); m.name = 'cardFace';
-  Object.defineProperty(m, 'map', { get: () => U.map.value, set: (v) => { U.map.value = v; U.mask.value = maskOf(v?.image); } }); m.color = U.diffuse.value; return m;
+  Object.defineProperty(m, 'map', { get: () => U.map.value, set: (v) => { const i = v?.image; U.map.value = v; U.mask.value = maskOf(i); U.under.value = underOf(i); U.hasUnder.value = i?.userData?.under ? 1 : 0; U.bobP.value = i?.userData?.bob || 0; } }); m.color = U.diffuse.value; return m;
 }
 const PLANE = new THREE.PlaneGeometry(CARD_W, CARD_H), HIT = new THREE.BoxGeometry(CARD_W, CARD_H, 0.06), HITMAT = new THREE.MeshBasicMaterial({ visible: false });
 const kindOf = (card) => (card.type === 'power' ? 'power' : card.type === 'move' ? 'move' : BASICS[card.petrified ? 'stone' : card.id]?.kind || 'matter');
