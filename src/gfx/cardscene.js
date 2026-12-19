@@ -157,7 +157,7 @@ const SETS = {
   temple: { sky: ['#2f66b8', '#5a96d6', '#a6c8e6', '#dce8ee'], hills: ['#93a9b6', '#768c98', '#64787e'], ground: 'marble', fog: '#c8d6e0', key: [0xfffaf4, 2.05], hemi: [0xa8c8ff, 0x6e6658, 0.95], rim: 0xeef6ff, columns: true, ruins: true },
   cliff: { sky: ['#3e62b0', '#6e92cc', '#aabcdc', '#dfe4ec'], hills: ['#8a8aa0', '#6c6c88', '#585874'], ground: 'rock', fog: '#ccd2e0', key: [0xfff8f0, 3.1], hemi: [0xb4c8ff, 0x5e5448, 1.25], rim: 0xe0ecff, crags: true },
   pond: { sky: ['#4a80c4', '#7cb2de', '#b8d8ea', '#e2eeee'], hills: ['#7aa07e', '#5a8060', '#4a6e50'], ground: 'grass', fog: '#cddcd8', key: [0xfffaf0, 2.9], hemi: [0xa8d4ff, 0x5a6a3a, 1.35], rim: 0xd8f4ff, water: true, trees: ['oak'] },
-  storm: { sky: ['#1a1a2e', '#2e2c4a', '#4a4466', '#6a5a7a'], hills: ['#3a3448', '#2e2a3a', '#24202e'], ground: 'storm', fog: '#3a3648', key: [0xb8c0ff, 2.0], hemi: [0x6a6aa8, 0x2a2030, 1.2], rim: 0x9ab8ff, crags: true, dark: true },
+  storm: { sky: ['#1a1a2e', '#2e2c4a', '#4a4466', '#6a5a7a'], hills: ['#3a3448', '#2e2a3a', '#24202e'], ground: 'storm', fog: '#3a3648', key: [0xb8c0ff, 2.4], hemi: [0x7a7ab8, 0x2a2030, 1.6], rim: 0x9ab8ff, crags: true, dark: true },
   forge: { sky: ['#12141c', '#1a1c26', '#242632', '#2e2e3a'], hills: null, ground: 'floor', fog: '#22242e', key: [0xf2f4ff, 2.7], hemi: [0x8a94b0, 0x2a2622, 1.15], rim: 0xc8d8ff, wall: 'wall', anvil: true, dark: true },
   study: { sky: ['#1e2028', '#2a2a32', '#36343c', '#423e44'], hills: null, ground: 'wood', fog: '#2e2c34', key: [0xf6f8ff, 2.8], hemi: [0xb8c4dc, 0x3a2e24, 1.3], rim: 0xe0eaff, wall: 'shelf' },
   night: { sky: ['#0c1028', '#18204a', '#2a3466', '#4a4a7a'], hills: ['#26304a', '#1e263a', '#161c2c'], ground: 'night', fog: '#2a3050', key: [0xb8c8ff, 2.2], hemi: [0x6a7ad0, 0x1a2030, 1.2], rim: 0xa8c0ff, stars: true, moon: true, trees: ['cypress'], dark: true },
@@ -172,6 +172,12 @@ function skyTex(name) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 1) { const k = Math.min(1, Math.pow(y / hor, 1.25)); const f = k * (stops.length - 1); const i = Math.min(stops.length - 2, Math.floor(f)); const d = Math.round((f - i) * 10 + bay2(x, y)) / 10; g.fillStyle = hexOf(stops[i].clone().lerp(stops[i + 1], cl(d))); g.fillRect(x, y, 1, 1); }
   const horC = stops[stops.length - 1];
   if (S.stars) for (let i = 0; i < 170; i++) { const x = Math.floor(r() * W), y = Math.floor(r() * hor * 1.05); g.fillStyle = r() < 0.2 ? '#f4ecd8' : r() < 0.5 ? '#9aa0c8' : '#5a6090'; g.fillRect(x, y, 1, 1); if (r() < 0.06) { g.fillStyle = 'rgba(240,232,210,0.55)'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } }
+  if (name === 'space') { // a muted nebula: two dusky veils (violet, slate blue) in stepped, dithered tones, with dark rifts
+    const N = (sx, sy, o) => { const lat = []; for (let i = 0; i < 99; i++) lat.push(r()); const at = (i, j) => lat[((j % 9 + 9) % 9) * 11 + ((i % 11 + 11) % 11)]; return (x, y) => { const f = x / sx + o, e = y / sy, xi = Math.floor(f), yi = Math.floor(e), u = f - xi, v = e - yi, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); return (at(xi, yi) * (1 - p) + at(xi + 1, yi) * p) * (1 - q) + (at(xi, yi + 1) * (1 - p) + at(xi + 1, yi + 1) * p) * q; }; };
+    const n1 = N(70, 46, 0), n2 = N(28, 20, 3), n3 = N(40, 30, 7); const V1 = [col('#2a2244'), col('#3e3260'), col('#5a4a7a')], V2 = [col('#1e2a48'), col('#2c3e62')];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const band = Math.exp(-(((y - 70 - x * 0.22) / 46) ** 2)); const a = (n1(x, y) * 0.65 + n2(x, y) * 0.35) * band + bay2(x, y) * 0.08; const b = n3(x, y) * (1 - band * 0.6) + bay2(x, y) * 0.08;
+      if (a > 0.36) { g.fillStyle = hexOf(V1[a > 0.6 ? 2 : a > 0.47 ? 1 : 0]); g.fillRect(x, y, 1, 1); } else if (b > 0.66) { g.fillStyle = hexOf(V2[b > 0.76 ? 1 : 0]); g.fillRect(x, y, 1, 1); } }
+    for (let i = 0; i < 120; i++) { const x = Math.floor(r() * W), y = Math.floor(r() * H); g.fillStyle = r() < 0.25 ? '#f4ecd8' : '#a8b0d8'; g.fillRect(x, y, 1, 1); if (r() < 0.08) { g.fillStyle = 'rgba(244,236,216,0.55)'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } } }
   if (name === 'space') for (let b = 0; b < 3; b++) { const y0 = 30 + r() * 120; for (let x = 0; x < W; x++) { const y = y0 + Math.sin(x * 0.02 + b) * 18; for (let k = 0; k < 10; k++) if (r() < 0.25) { g.fillStyle = ['rgba(120,90,150,0.22)', 'rgba(80,110,160,0.2)', 'rgba(170,120,110,0.16)'][b]; g.fillRect(x, Math.round(y + (r() - 0.5) * 26), 1, 1); } } }
   // CUMULUS: flat shadowed bases, billowing stepped tops lit from the upper left, crisp edges, a wisp trailing off (no round puffs)
   const night = name === 'night', dim = name === 'storm';
@@ -285,6 +291,54 @@ const arcPos = (out, a, b, u, h) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - 
 function objFor(R) { const o = R.obj || 'apple'; const kinds = { apple: ['apple', {}], golden: ['apple', { kind: 'gold' }], rotten: ['apple', { kind: 'rotten' }], ghost: ['apple', { kind: 'ghost' }], hot: ['apple', { kind: 'hot' }], stone: ['stone', {}], pumice: ['stone', { kind: 'pumice' }], lodestone: ['stone', { kind: 'lodestone' }], clod: ['stone', { kind: 'clod' }], lava: ['stone', { kind: 'lava' }], weight: ['weight', {}], dark: ['weight', { dark: true }] };
   const [k, o2] = kinds[o] || [o, {}]; return prop(k, o2); }
 const BEATS = {
+  // ---- composed close-ups (cards remake round 2: every card its own picture, the subject big and near)
+  // FLING: the apple caught mid-arc in close-up, its motion smeared behind it in fading ghost copies and speed streaks
+  fling: { loop: (R) => R.flat ? 2.8 : 2.2,
+    init(S, R) { const os = R.os || 2.0; S.obj = objFor(R); S.obj.scale.setScalar(os); S.scene.add(S.obj); S.ghost = [];
+      for (let i = 0; i < 5; i++) { const g = objFor(R); g.scale.setScalar(os * (0.94 - i * 0.07)); g.traverse((m) => { if (m.isMesh) m.material = addM('flgh' + i + (R.gc || 0), R.gc ?? 0xd85a3a, 0.3 - i * 0.05); }); S.scene.add(g); S.ghost.push(g); }
+      S.streak = []; for (let i = 0; i < 7; i++) S.streak.push(mesh(box(1, 0.012, 0.012), addM('flst' + (R.gc || 0), R.sc ?? 0xfff4dc, 0.55), S.scene));
+      if (R.tree) { const t = prop('tree', { kind: 'olive', seed: 5, s: 1.7 }); t.position.set(...R.tree); S.scene.add(t); }
+      if (R.basket) { const b = prop('basket'); b.scale.setScalar(2.2); b.position.set(...R.basket); S.scene.add(b); for (let i = 0; i < 3; i++) { const a = prop('apple'); a.scale.setScalar(1.6); a.position.set(R.basket[0] + (i - 1) * 0.16, R.basket[1] + 0.62, R.basket[2] + (i % 2) * 0.1); S.scene.add(a); } } },
+    step(S, t, dt, R) { const L = S.loop, at = (k, out) => out.set(-2.4 + k * 4.8, R.flat ? (R.y ?? 1.0) + Math.sin(k * TAU) * 0.05 : (R.y ?? 0.55) + Math.sin(k * Math.PI) * (R.h ?? 1.0), R.z ?? 0.3);
+      const k = t / L; at(k, S.obj.position); S.obj.rotation.z -= dt * (R.flat ? 2 : 7); S.obj.rotation.y += dt * 2;
+      S.ghost.forEach((g, i) => { at(Math.max(0, k - (i + 1) * 0.028), g.position); g.rotation.copy(S.obj.rotation); g.visible = k - (i + 1) * 0.028 > 0; });
+      const nx = at(Math.min(1, k + 0.01), S._v2).sub(S.obj.position).normalize(); const ang = Math.atan2(nx.y, nx.x);
+      S.streak.forEach((q, i) => { const back = 0.45 + (i % 3) * 0.3 + i * 0.05, off = (i - 3) * 0.075; q.position.copy(S.obj.position).addScaledVector(nx, -back); q.position.y += off * Math.cos(ang); q.position.x -= off * Math.sin(ang); q.scale.x = 0.35 + (i % 2) * 0.45; q.rotation.z = ang; });
+      if (Math.random() < dt * 14) S.fx.spawn(S.obj.position, { color: R.mote || [0xfff0c8, 0xf0dca0], speed: 0.15, grav: 0, life: 0.5, size: 0.018 }); } },
+  // SHOCK: a force strikes the apple; a shockwave runs out across the meadow, flattening the grass and lifting dust
+  shock: { loop: () => 2.4,
+    init(S, R) { S.obj = objFor(R); S.obj.scale.setScalar(2.0); S.scene.add(S.obj); const r = rng(11); S.bl = []; const bm = toon('blade', { color: 0x9a9238, side: THREE.DoubleSide }), bm2 = toon('blade2', { color: 0x6e6c26, side: THREE.DoubleSide });
+      const bg = geoC('blade', () => { const s = new THREE.Shape(); s.moveTo(-0.05, 0); s.lineTo(-0.035, 0.2); s.lineTo(-0.012, 0.06); s.lineTo(0.004, 0.3); s.lineTo(0.02, 0.06); s.lineTo(0.045, 0.22); s.lineTo(0.05, 0); s.closePath(); return new THREE.ShapeGeometry(s); });
+      for (let i = 0; i < 70; i++) { const a = r() * TAU, d = 0.35 + Math.sqrt(r()) * 2.6; const m = mesh(bg, i % 3 ? bm : bm2, S.scene, Math.cos(a) * d, 0, Math.sin(a) * d * 0.8 - 0.2); const s = 1.1 + r() * 1.2; m.scale.set(s, s * (0.8 + r() * 0.6), s); m.userData = { d, a, yaw: r() * TAU }; S.bl.push(m); }
+      S.ring = mesh(ringGeo(), addM('shock', 0xfff2d4, 0.85), S.scene); S.ring.rotation.x = -Math.PI / 2; S.ring2 = mesh(ringGeo(), addM('shock2', 0xf6e2b0, 0.5), S.scene); S.ring2.rotation.y = Math.PI / 2;
+      S.chev = []; for (let i = 0; i < 3; i++) { const c = mesh(chevGeo(), addM('chevS', 0xfff0c8, 0.85), S.scene); S.chev.push(c); } S._q = new THREE.Quaternion(); S._q2 = new THREE.Quaternion(); S._ax = V(); },
+    step(S, t, dt, R) { const ti = 0.45, r = Math.max(0, (t - ti) * 2.6); const o = S.obj;
+      if (t < ti) { o.position.set(-0.35 + (Math.random() - 0.5) * 0.02 * t, 0.42, 0.2); o.scale.set(2.0 * (1 + t * 0.25), 2.0 * (1 - t * 0.3), 2.0); }
+      else { const u = t - ti; o.scale.setScalar(2.0); o.position.set(-0.35 + u * u * 5 + u * 2.4, 0.42 + u * 1.2 - u * u * 0.9, 0.2); o.rotation.z -= dt * 12; if (S.once('hit')) { S.punch = 1.3; S.fx.burst(V(-0.35, 0.3, 0.2), 16, { color: [0xfff4dc, 0xf0dca0], speed: 2.4, life: 0.5, size: 0.025 }); } }
+      for (const b of S.bl) { const D = b.userData; const f = Math.exp(-((D.d - r) ** 2) / 0.09) * 1.1 + (D.d < r ? 0.3 * Math.exp(-(r - D.d) * 1.5) : 0); S._ax.set(Math.sin(D.a), 0, -Math.cos(D.a)); S._q.setFromAxisAngle(S._ax, -f); S._q2.setFromAxisAngle(V(0, 1, 0), D.yaw); b.quaternion.copy(S._q).multiply(S._q2); }
+      const k = cl(r / 3.2); S.ring.visible = t > ti && k < 1; S.ring.position.set(0, 0.03, -0.2); S.ring.scale.set(r, r * 0.8, r); S.ring.material.opacity = 0.85 * (1 - k);
+      const k2 = cl((t - ti) / 0.5); S.ring2.visible = t > ti && k2 < 1; S.ring2.position.set(-0.2 + k2 * 0.6, 0.42, 0.2); S.ring2.scale.setScalar(0.2 + k2 * 0.9); S.ring2.material.opacity = 0.5 * (1 - k2);
+      S.chev.forEach((c, i) => { const q = cl((t - ti - i * 0.07) / 0.45); c.visible = q > 0 && q < 1; c.position.set(-0.1 + q * 1.6, 0.45 + (i - 1) * 0.16, 0.25); c.scale.setScalar(1.3 - i * 0.15); c.material.opacity = 0.85 * (1 - q); });
+      if (t > ti && r < 3 && Math.random() < dt * 40) { const a = Math.random() * TAU; S.fx.spawn(V(Math.cos(a) * r, 0.05, Math.sin(a) * r * 0.8 - 0.2), { color: [0xc8b48a, 0xa89a7a, 0xe8d8b0], speed: 0.4, vy: 0.9, grav: 1.5, life: 0.7, size: 0.03 }); } } },
+  // GYRO: the apple spun up like a gyroscope: an axle through it, two brass gimbal rings, speed arcs whirling round
+  gyro: { loop: () => 3,
+    init(S, R) { const g = new THREE.Group(); g.position.set(0, 1.05, 0.15); S.scene.add(g); S.g = g; S.obj = objFor(R); S.obj.scale.setScalar(2.5); g.add(S.obj);
+      const br = toon('gyro', { map: T.metal('brass') }); mesh(box(0.035, 1.5, 0.035), toon('axle', { map: T.metal('steel') }), g);
+      S.r1 = mesh(geoC('gyroR1', () => facet(new THREE.TorusGeometry(0.66, 0.028, 4, 28))), br, g); S.r2 = mesh(geoC('gyroR2', () => facet(new THREE.TorusGeometry(0.76, 0.024, 4, 32))), br, g);
+      S.arcs = []; for (let i = 0; i < 3; i++) { const a = mesh(geoC('spinarc', () => new THREE.TorusGeometry(0.5, 0.012, 3, 18, Math.PI * 0.7)), addM('spinarc', 0xfff0c8, 0.75), g); a.rotation.x = Math.PI / 2; a.position.y = -0.12 + i * 0.12; a.scale.setScalar(1 + i * 0.12); S.arcs.push(a); }
+      const st = prop('column', { h: 0.35 }); st.scale.setScalar(1.1); st.position.set(0, 0, 0.15); S.scene.add(st); },
+    step(S, t, dt) { S.obj.rotation.y = t * 16; S.g.rotation.z = Math.sin(t * TAU / 3) * 0.22; S.g.rotation.x = Math.cos(t * TAU / 3) * 0.12; S.r1.rotation.set(Math.PI / 2 + Math.sin(t * 1.3) * 0.5, t * 2.2, 0); S.r2.rotation.set(0.3, 0, t * -1.6);
+      S.arcs.forEach((a, i) => { a.rotation.z = t * (11 + i * 3) + i * 2; }); if (Math.random() < dt * 10) { const a = Math.random() * TAU; S.fx.spawn(V(Math.cos(a) * 0.7, 1.05 + Math.sin(a * 3) * 0.1, 0.15 + Math.sin(a) * 0.7), { color: [0xfff0c8, 0xf0c850], speed: 0.5, grav: 0, life: 0.35, size: 0.018 }); } } },
+  // PRESS: a heavy mass slams down and sinks into the ground: cracks race out, dust rolls, a shock ring
+  press: { loop: () => 2.8,
+    init(S, R) { const sc = (R.scale || 1) * 1.15; S.obj = objFor(R); S.obj.scale.setScalar(sc); S.scene.add(S.obj); const rad = { boulder: 0.42, weight: 0, clod: 0.22, stone: 0.22 }[R.obj] ?? 0.22; S.y1 = rad ? rad * sc * 0.72 : -0.04;
+      const cm = toon('crack', { color: 0x1c140e }); const r = rng(7); S.cr = []; for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU + r() * 0.4; const m = mesh(box(1, 0.012, 0.045), cm, S.scene); m.rotation.y = -a; m.userData = { a, l: 0.5 + r() * 0.9, r0: Math.max(0.2, rad * sc * 0.8 + 0.12) }; S.cr.push(m); }
+      S.pit = mesh(ringGeo(), toon('pit', { color: 0x2a2018, transparent: true, opacity: 0.6, depthWrite: false }), S.scene); S.pit.rotation.x = -Math.PI / 2; S.ring = mesh(ringGeo(), addM('pring', 0xf6e8c8, 0.7), S.scene); S.ring.rotation.x = -Math.PI / 2; },
+    step(S, t, dt, R) { const u = cl((t - 0.2) / 0.42); const o = S.obj; const land = u >= 1; o.position.set(0, land ? S.y1 - Math.min(0.06, (t - 0.62) * 0.3) : 3.4 - (3.4 - S.y1) * u * u, 0.1); o.rotation.y = 0.5 + (land ? 0 : t * 1.5);
+      const sq = land ? 1 - 0.12 * Math.exp(-(t - 0.62) * 9) * Math.cos((t - 0.62) * 30) : 1; o.scale.y = o.scale.x * sq;
+      if (land && S.once('hit')) { S.punch = 1.5; S.ringT = 0; S.fx.burst(V(0, 0.08, 0.1), R.big ? 34 : 22, { color: R.shards || [0xc8b48a, 0x8a7a5a, 0xe8d8b0], speed: 1.8, vy: 0.9, life: 0.9, size: 0.035 }); }
+      const ck = land ? sm((t - 0.62) / 0.22) * (1 - sm((t - S.loop + 0.25) / 0.25)) : 0; S.cr.forEach((m) => { const D = m.userData; const l = D.l * ck; m.visible = l > 0.02; m.scale.x = l; m.position.set(Math.cos(D.a) * (D.r0 + l / 2), 0.014, 0.1 + Math.sin(D.a) * (D.r0 + l / 2)); });
+      S.pit.visible = ck > 0; S.pit.position.set(0, 0.012, 0.1); S.pit.scale.setScalar(Math.max(0.01, ck * 0.75)); S.ringT = (S.ringT ?? 9) + dt; const k = cl(S.ringT / 0.55); S.ring.visible = k < 1; S.ring.position.set(0, 0.04, 0.1); S.ring.scale.setScalar(0.3 + k * 2.2); S.ring.material.opacity = 0.7 * (1 - k); } },
   // Isaac throws / hurls / spins the object at the foe; it strikes, the foe recoils, shards fly
   throw: { loop: (R) => 0.25 + (IMPACT[R.act || 'throw'] || 0.6) + 0.5 + 1.25,
     init(S, R) { S.obj = objFor(R); S.obj.scale.setScalar(R.big ? 1.2 : 1.15); S.scene.add(S.obj); S.isaac?.play(R.act || 'throw', 0.25); S.trail = []; for (let i = 0; i < 4; i++) { const q = mesh(box(0.5, 0.012, 0.012), addM('trail' + (R.fx || ''), R.fx === 'hot' ? 0xff8a30 : R.fx === 'zap' ? 0xfff0a0 : 0xf0e6d0, 0.5), S.scene); q.visible = false; S.trail.push(q); } if (R.fx === 'hot') { S.fl = prop('flame', { scale: 0.6 }); S.obj.add(S.fl); } if (R.fx === 'zap') S.arcO = new Arc(S.scene, 0xfff0a0, 6, 0.012); },
@@ -312,7 +366,8 @@ const BEATS = {
       if (R.flies && Math.random() < dt * 5) S.fx.spawn(V(o.position.x + (Math.random() - 0.5) * 0.4, o.position.y + 0.1, 0.3), { color: 0x1a140c, speed: 0.6, grav: 0, life: 0.8, size: 0.02 }); } },
   // satellites orbit a centre (a moon round Isaac, apples round a dark mass)
   orbit: { loop: () => 4,
-    init(S, R) { S.c = R.centre ? objFor({ obj: R.centre }) : null; if (S.c) { S.c.scale.setScalar(R.big ? 2.2 : 1.8); S.c.position.set(0.3, 1.0, 0); S.scene.add(S.c); } S.sat = []; for (let i = 0; i < (R.n || 3); i++) { const o = R.sat ? prop(R.sat, {}) : objFor(R); o.scale.setScalar(R.satS || 0.9); S.scene.add(o); S.sat.push(o); } },
+    init(S, R) { if (R.path) { const pts = []; for (let i = 0; i < 64; i++) { const a = (i / 64) * TAU, rr = R.rad || 0.9; pts.push(V(0.3 + Math.cos(a) * rr, 1.0 + Math.sin(a) * rr * 0.28 + Math.sin(a * 2) * 0.05, Math.sin(a) * rr * 0.7)); } S.scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xc8bce8, transparent: true, opacity: 0.45 }))); }
+      S.c = R.centre ? objFor({ obj: R.centre }) : null; if (S.c) { S.c.scale.setScalar(R.big ? 2.2 : 1.8); S.c.position.set(0.3, 1.0, 0); S.scene.add(S.c); } S.sat = []; for (let i = 0; i < (R.n || 3); i++) { const o = R.sat ? prop(R.sat, {}) : objFor(R); o.scale.setScalar(R.satS || 0.9); S.scene.add(o); S.sat.push(o); } },
     step(S, t, dt, R) { const cx = S.c ? 0.3 : -1.7, cy = S.c ? 1.0 : 1.1; if (S.c) S.c.rotation.y = t * 0.6; S.sat.forEach((o, i) => { const a = t * TAU / 4 * (R.spd || 1) + (i / S.sat.length) * TAU; const rr = R.rad || 0.9; o.position.set(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.28 + Math.sin(a * 2) * 0.05, Math.sin(a) * rr * 0.7); o.rotation.y = a * 2;
       if (Math.random() < dt * 8) S.fx.spawn(o.position, { color: R.mote || 0xd8c8ff, speed: 0.05, grav: 0, life: 0.6, size: 0.018 }); }); } },
   // rolling on and on (inertia): a ball crossing the floor, or a boulder gathering size into the foe
@@ -349,7 +404,7 @@ const BEATS = {
   splash: { loop: () => 2.2,
     init(S, R) { S.drops = []; for (let i = 0; i < 3; i++) { const d = R.quench ? prop('apple', { kind: 'hot' }) : prop('droplet'); d.scale.setScalar(R.quench ? 1.4 : 1.6); S.scene.add(d); S.drops.push(d); if (R.quench) break; } S.rings = []; for (let i = 0; i < 3; i++) { const r = mesh(ringGeo(), addM('wring', 0xd8f4ff, 0.7), S.scene); r.rotation.x = -Math.PI / 2; S.rings.push(r); } if (R.ice) { S.ice = prop('crystal', { color: 0xb8e4f4, n: 7 }); S.ice.position.set(0.6, 0.02, -0.4); S.scene.add(S.ice); } },
     step(S, t, dt, R) { S.drops.forEach((d, i) => { const ts = 0.2 + i * 0.5; const u = cl((t - ts) / 0.55); const x = 0.2 + i * 0.5, z = -0.4 + i * 0.2; d.position.set(x, 3 - u * u * 2.95, z); d.visible = u < 1 || R.quench; d.rotation.y = t; if (R.quench && u >= 1) { d.position.y = 0.06 - Math.min(0.3, (t - ts - 0.55) * 0.4); }
-      const rr = S.rings[i] || S.rings[0]; const k = cl((t - ts - 0.55) / 0.7); if (u >= 1) { rr.visible = k < 1; rr.position.set(x, 0.05, z); rr.scale.setScalar(0.1 + k * 0.9); rr.material.opacity = 0.7 * (1 - k); if (S.once('s' + i)) { S.fx.burst(V(x, 0.1, z), R.quench ? 26 : 8, { color: R.quench ? [0xffffff, 0xe8f0f4, 0xd8e4ec] : [0xbfe8ff, 0xffffff], speed: R.quench ? 1.0 : 1.4, vy: R.quench ? 1.6 : 0, grav: R.quench ? -0.8 : 6, life: R.quench ? 1.4 : 0.5, size: R.quench ? 0.05 : 0.025 }); } } else rr.visible = false; });
+      const rr = S.rings[i] || S.rings[0]; const k = cl((t - ts - 0.55) / 0.7); if (u >= 1) { rr.visible = k < 1; rr.position.set(x, 0.05, z); rr.scale.setScalar(0.1 + k * 0.9); rr.material.opacity = 0.7 * (1 - k); if (S.once('s' + i)) { if (R.crown) S.fx.burst(V(x, 0.06, z), 18, { color: [0xbfe8ff, 0xffffff, 0x8ac8e0], speed: 0.9, vy: 2.3, grav: 6, life: 0.8, size: 0.035 }); S.fx.burst(V(x, 0.1, z), R.quench ? 26 : 8, { color: R.quench ? [0xffffff, 0xe8f0f4, 0xd8e4ec] : [0xbfe8ff, 0xffffff], speed: R.quench ? 1.0 : 1.4, vy: R.quench ? 1.6 : 0, grav: R.quench ? -0.8 : 6, life: R.quench ? 1.4 : 0.5, size: R.quench ? 0.05 : 0.025 }); } } else rr.visible = false; });
       if (S.ice) { const k = sm((t % S.loop) / 1.4); S.ice.scale.setScalar(0.4 + k * 1.6); } } },
   // sunlight through a lens (or prism / mirror) focused on the target
   beam: { loop: () => 2.6,
@@ -397,21 +452,21 @@ function archProp() { const g = new THREE.Group(); const m = toon('stone:marble'
 
 // ---------------------------------------------------------------- RECIPES: every card is a short line
 const R = {
-  apple: { set: 'orchard', beat: 'throw', obj: 'apple', isaac: 1, foe: 'satyr', cam: 'mid' },
-  force: { set: 'cliff', beat: 'throw', obj: 'apple', act: 'hurl', isaac: 1, foe: 'boar', arc: 0.15, chev: 1 },
-  mass: { set: 'temple', beat: 'drop', obj: 'weight', scale: 1.6, foe: 'kobalos' },
-  motion: { set: 'orchard', beat: 'throw', obj: 'apple', isaac: 1, foe: 'satyr', arc: 0.1 },
-  stone: { set: 'cliff', beat: 'throw', obj: 'stone', act: 'hurl', isaac: 1, foe: 'kobalos', shards: [0x8a8478, 0xa8a092, 0xe8d8b0] },
-  water: { set: 'pond', beat: 'splash' }, spark: { set: 'storm', beat: 'zap', obj: 'apple' }, heat: { set: 'forge', beat: 'burn' },
-  gravity: { set: 'orchard', beat: 'drop', obj: 'apple', isaac: 1, foe: 'satyr' },
+  apple: { set: 'orchard', beat: 'fling', obj: 'apple', tree: [-1.7, 0, -1.6], basket: [1.35, 0, -0.5], view: [[-0.35, 1.1, 3.2], [0.15, 1.15, 0]] },
+  force: { set: 'orchard', beat: 'shock', obj: 'apple', noTrees: 1, view: [[-0.2, 0.75, 3.0], [0.1, 0.42, -0.2]] },
+  mass: { set: 'temple', beat: 'press', obj: 'weight', scale: 2.3, view: [[1.05, 0.95, 2.6], [0, 0.42, 0]] },
+  motion: { set: 'pond', beat: 'fling', obj: 'apple', flat: 1, y: 0.55, z: 0.5, mote: [0xd8f4ff, 0xffffff], view: [[0.4, 0.75, 3.0], [0, 0.5, 0]] },
+  stone: { set: 'cliff', beat: 'press', obj: 'boulder', scale: 1.35, shards: [0x8a8478, 0xa8a092, 0xe8d8b0], view: [[-1.0, 0.85, 2.9], [0, 0.5, 0]] },
+  water: { set: 'pond', beat: 'splash', crown: 1, view: [[0.95, 0.95, 2.4], [0.6, 0.45, -0.4]] }, spark: { set: 'storm', beat: 'zap', obj: 'apple', view: [[0.15, 1.5, 3.3], [0.1, 1.2, 0]] }, heat: { set: 'forge', beat: 'burn', extra: 'apple', view: [[0.55, 1.15, 2.5], [0.2, 1.0, 0]] },
+  gravity: { set: 'space', beat: 'orbit', centre: 'planet', obj: 'apple', n: 3, rad: 1.2, satS: 1.3, path: 1, mote: 0xe8dcc0, view: [[0.3, 1.85, 3.8], [0.3, 0.95, 0]] },
   rotation: { set: 'temple', beat: 'throw', obj: 'top', act: 'spin', isaac: 1, foe: 'satyr' },
   inertia: { set: 'temple', beat: 'roll', obj: 'ball' }, lens: { set: 'orchard', beat: 'beam', tool: 'lens', foe: 'satyr' },
   spring: { set: 'study', beat: 'bounce', obj: 'apple' }, friction: { set: 'forge', beat: 'roll', obj: 'lava', cam: 'mid' },
-  pendulum: { set: 'temple', beat: 'swing', obj: 'weight' }, lever: { set: 'orchard', beat: 'lever', obj: 'apple', foe: 'satyr' },
+  pendulum: { set: 'temple', beat: 'swing', obj: 'weight', view: [[0.6, 1.3, 4.6], [0, 1.15, 0]] }, lever: { set: 'orchard', beat: 'lever', obj: 'apple', foe: 'satyr' },
   magnet: { set: 'forge', beat: 'pull' }, buoyancy: { set: 'pond', beat: 'float', obj: 'apple', water: 1, cam: 'close' },
   pressure: { set: 'cliff', beat: 'drop', obj: 'weight', scale: 2.2, n: 1 }, sound: { set: 'temple', beat: 'wave', src: 'bell', foe: 'satyr' },
-  earth: { set: 'cliff', beat: 'drop', obj: 'clod', scale: 2.4, foe: 'kobalos' }, echo: { set: 'night', beat: 'wave', src: 'fork', echo: 1, foe: 'satyr' },
-  looking_glass: { set: 'temple', beat: 'beam', tool: 'lens', foe: 'satyr' }, resonance: { set: 'study', beat: 'swing', cradle: 1 },
+  earth: { set: 'orchard', beat: 'press', obj: 'clod', scale: 3.2, shards: [0x7a5430, 0x5a7a2c, 0xc8b48a], view: [[0.9, 0.8, 2.6], [0, 0.4, 0]] }, echo: { set: 'night', beat: 'wave', src: 'fork', echo: 1, foe: 'satyr' },
+  looking_glass: { set: 'temple', beat: 'beam', tool: 'lens', foe: 'satyr' }, resonance: { set: 'study', beat: 'swing', cradle: 1, view: [[0.5, 1.1, 3.2], [0, 0.95, 0]] },
   catalyst: { set: 'forge', beat: 'burn', extra: 'lava', cols: [0x2a8a6a, 0x4ac89a, 0xa8f0c8, 0xf0fff0] }, amplifier: { set: 'temple', beat: 'wave', src: 'horn', foe: 'boar' },
   keystone: { set: 'temple', beat: 'shield', arch: 1 }, domino: { set: 'study', beat: 'topple', cam: 'mid' },
   superposition: { set: 'night', beat: 'float', obj: 'apple', ghosts: 1, mote: [0xa8c0ff, 0xe8f0ff], cam: 'close' },
@@ -425,7 +480,7 @@ const R = {
   momentum: { set: 'cliff', beat: 'roll', obj: 'boulder', grow: 1, foe: 'kobalos' },
   plasma: { set: 'storm', beat: 'zap', obj: 'hot', col: 0xd8a8ff, col2: 0xffa0d8 },
   prism: { set: 'temple', beat: 'beam', tool: 'prism' }, slinky: { set: 'study', beat: 'bounce', obj: 'apple', rainbow: 1 },
-  spin: { set: 'pond', beat: 'throw', obj: 'apple', act: 'spin', isaac: 1, foe: 'satyr', noTrees: 1 },
+  spin: { set: 'pond', beat: 'gyro', obj: 'apple', view: [[0.4, 1.3, 2.7], [0.05, 0.95, 0]] },
   notebook: { set: 'study', beat: 'study', isaac: 1 }, hypothesis: { set: 'study', beat: 'study', isaac: 1, glyphs: ['?', 'if…', 'then', '∴', 'H₀'] },
   recycle: { set: 'study', beat: 'study', isaac: 1, paper: 1, glyphs: ['↺', '?'] }, scratchpad: { set: 'study', beat: 'study', isaac: 1, paper: 1, glyphs: ['x+y', '÷', '√2'] },
   paper_plane: { set: 'orchard', beat: 'throw', obj: 'plane', isaac: 1, foe: 'satyr', arc: 0.7 },
@@ -434,15 +489,15 @@ const R = {
   bellows: { set: 'forge', beat: 'burn', base: 'bellows' }, crucible: { set: 'forge', beat: 'burn', base: 'crucible', extra: 'golden' },
   quench: { set: 'forge', beat: 'splash', quench: 1, noAnvil: 1 },
   // the Laws of nature (powers)
-  first_law: { set: 'space', beat: 'roll', obj: 'apple', space: 1 }, third_law: { set: 'temple', beat: 'shield', reflect: 1, isaac: 1, foe: 'satyr' },
+  first_law: { set: 'space', beat: 'fling', obj: 'apple', flat: 1, y: 1.0, gc: 0x8a78d8, sc: 0xd8d0ff, mote: [0xd8c8ff, 0xb8a8ff], view: [[0.2, 1.15, 3.0], [0, 1.0, 0]] }, third_law: { set: 'temple', beat: 'shield', reflect: 1, isaac: 1, foe: 'satyr' },
   gravitation: { set: 'orchard', beat: 'drop', obj: 'apple', n: 3, isaac: 1 }, calculus: { set: 'study', beat: 'study', isaac: 1, glyphs: ['∫', 'dx', 'dy/dt', 'lim', '∞'] },
   thermo: { set: 'forge', beat: 'burn', extra: 'hot' }, orbit: { set: 'night', beat: 'orbit', isaac: 1, sat: 'planet', satS: 0.42, n: 1, rad: 1.0 },
 };
-const CAMS = { wide: [V(-0.45, 1.0, 5.7), V(-0.1, 0.88, 0)], mid: [V(-0.3, 1.18, 5.35), V(-0.06, 0.82, 0)], close: [V(0.15, 1.15, 3.4), V(0.15, 0.85, 0)] };
+const CAMS = { prop: [V(-0.25, 1.2, 3.8), V(0.05, 0.92, 0)], wide: [V(-0.45, 1.0, 4.9), V(-0.12, 0.9, 0)], mid: [V(-0.3, 1.18, 5.35), V(-0.06, 0.82, 0)], close: [V(0.15, 1.15, 3.4), V(0.15, 0.85, 0)] };
 function moveRecipe(mv) { const a = mv?.art || {}; const at = mv?.attack || {}; const ids = (mv?.comps || []).map((c) => baseOf(c.id)); const core = baseOf(a.core || 'apple');
   const act = mv?.special?.law || at.persist || ids.includes('inertia') ? 'timestop' : a.falling || at.fall ? 'gravity' : a.spin || at.hits > 1 ? 'spin' : (a.heavy || 0) >= 1 || ['stone', 'earth', 'bulwark', 'keystone', 'lodestone', 'pumice'].includes(core) ? 'hurl' : 'throw';
   const obj = core === 'stone' || core === 'earth' ? (a.hot ? 'lava' : 'stone') : core === 'mass' ? 'weight' : core === 'rotation' ? 'top' : core === 'inertia' ? 'ball' : a.core === 'golden_apple' ? 'golden' : a.core === 'rotten_apple' ? 'rotten' : a.hot ? 'hot' : 'apple';
-  const set = a.hot ? 'forge' : a.electric ? 'storm' : act === 'timestop' ? 'night' : act === 'gravity' ? 'cliff' : 'temple';
+  const set = a.hot ? 'forge' : a.electric ? 'storm' : act === 'timestop' ? 'night' : act === 'gravity' ? 'cliff' : ({ stone: 'cliff', earth: 'cliff', mass: 'temple', golden_apple: 'temple', rotation: 'pond', water: 'pond' }[core] || 'orchard');
   if (act === 'timestop') return { set, beat: 'timestop', obj, isaac: 1 }; if (act === 'gravity') return { set, beat: 'drop', obj, isaac: 1, foe: 'satyr' };
   return { set, beat: 'throw', obj, act, isaac: 1, foe: 'satyr', fx: a.hot ? 'hot' : a.electric ? 'zap' : null }; }
 export function recipeKey(card, move) { if (card?.type === 'move' || (move && card?.type !== 'basic')) return 'mv:' + (move?.key || card?.name || 'x'); if (card?.type === 'power') return card.id; const id = card?.petrified ? 'stone' : card?.id; return R[id] ? id : R[BASICS[id]?.mutantOf] ? BASICS[id].mutantOf : 'apple'; }
@@ -456,7 +511,7 @@ class Stage {
     if (rec.isaac) this.isaac = new Isaac(this, big); if (rec.foe) this.foe = new Foe(this, rec.foe); this.camK = big && rec.cam === 'close' ? 1.35 : 1;
     const B = BEATS[rec.beat] || BEATS.throw; this.B = B; this.loop = B.loop(this.rec); B.init(this, this.rec);
     if (rec.chev) { this.chev = []; for (let i = 0; i < 3; i++) { const c = mesh(chevGeo(), addM('chev', 0xf0dca0, 0.85), this.scene); c.visible = false; this.chev.push(c); } }
-    const C = CAMS[rec.cam || (rec.isaac || rec.foe ? 'wide' : 'mid')] || CAMS.wide; this.cam = new THREE.PerspectiveCamera(30, 5 / 3, 0.1, 40); this.l0 = C[1].clone(); this.c0 = C[0].clone().sub(this.l0).multiplyScalar(this.camK).add(this.l0); this.cam.position.copy(this.c0); this.cam.lookAt(this.l0);
+    const C = rec.view ? [V(...rec.view[0]), V(...rec.view[1])] : CAMS[rec.cam || (rec.isaac || rec.foe ? 'wide' : 'prop')] || CAMS.wide; this.cam = new THREE.PerspectiveCamera(30, 5 / 3, 0.1, 40); this.l0 = C[1].clone(); this.c0 = C[0].clone().sub(this.l0).multiplyScalar(this.camK).add(this.l0); this.cam.position.copy(this.c0); this.cam.lookAt(this.l0);
     this.scene.traverse((o) => { if (o.isMesh) { o.receiveShadow = this.shadows; if (!this.shadows) o.castShadow = false; } });
     this.step(0.001);
   }
