@@ -282,6 +282,10 @@ const art = (q) => { const v = new URLSearchParams(location.search).get(q); retu
 // canvas resolution: supersample on 1x screens, full device resolution (capped at 2x) on hi-dpi ones. This is the UI's
 // (and the upscale's) resolution: the 3D world itself is drawn at the art resolution (see the header), so text and the
 // 3D UI stay crisp while the world reads as pixel art. Auto quality drops shadows / AO samples, never the art rows.
+// the auto-quality governor scales resolution down, but never below one buffer pixel per CSS pixel: the UI (the hand of
+// cards, its rules text) renders into the same canvas after the post chain and must stay crisp; the governor sheds
+// shadows, AO, bloom and blur samples first
+const resOf = (q, k = 1) => Math.max(1, hiRes(q) * k);
 const hiRes = (q) => { const d = window.devicePixelRatio || 1; return q === 'low' ? Math.min(1.5, Math.max(1, d)) : q === 'medium' ? Math.min(2, Math.max(1.25, d)) : Math.min(2, Math.max(1.5, d)); };
 
 // copies the motion-blurred frame into a history target (read by the next frame's object smear) and passes it on
@@ -378,7 +382,7 @@ export class Engine {
     if (q === 'auto') { this.governor = !this.testMode; q = Engine.detectQuality(); } else if (q) this.governor = false;
     if (!['low', 'medium', 'high'].includes(q)) q = 'high';
     this.quality = q; window.__fxK = q === 'low' ? 0.5 : q === 'medium' ? 0.8 : 1; this.resScale = this.governor ? Math.min(1, this.resScale) : 1; this._bloomK = q === 'low' ? 0.5 : q === 'medium' ? 0.75 : 1;
-    this.pixelRatio = this.testMode ? this.pixelRatio : hiRes(q) * this.resScale; if (this.ink) this.ink.u.uThick.value = this.pixelOn ? 1 : Math.max(0.7, this.pixelRatio * 0.45);
+    this.pixelRatio = this.testMode ? this.pixelRatio : resOf(q, this.resScale); if (this.ink) this.ink.u.uThick.value = this.pixelOn ? 1 : Math.max(0.7, this.pixelRatio * 0.45);
     this.renderer.setPixelRatio(this.pixelRatio);
     this.setAtmo(this.fx?.atmo);
     if (!this.testMode || this.fullFx) this.renderer.shadowMap.enabled = q !== 'low'; // low quality: no shadow maps / GTAO; contact shadows and vertex AO still ground everything
@@ -543,7 +547,7 @@ export class Engine {
     if (this._lowFrames >= 4) { this._lowFrames = 0; this.setQuality(this.quality === 'high' ? 'medium' : 'low'); console.info('[engine] auto quality ->', this.quality); }
   }
 
-  _applyRes() { this.pixelRatio = hiRes(this.quality) * this.resScale; this.renderer.setPixelRatio(this.pixelRatio); if (this.ink) this.ink.u.uThick.value = this.pixelOn ? 1 : Math.max(0.7, this.pixelRatio * 0.45); this.resize(); }
+  _applyRes() { this.pixelRatio = resOf(this.quality, this.resScale); this.renderer.setPixelRatio(this.pixelRatio); if (this.ink) this.ink.u.uThick.value = this.pixelOn ? 1 : Math.max(0.7, this.pixelRatio * 0.45); this.resize(); }
   /** mobile / low-end hardware -> 'low'; mid machines -> 'medium'; else 'high' */
   static detectQuality() {
     const n = navigator; const coarse = matchMedia('(pointer: coarse)').matches; const mobile = coarse && (n.maxTouchPoints || 0) > 0 || /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent || '') || (n.userAgentData?.mobile ?? false);

@@ -26,11 +26,31 @@ const rampOf = (c) => RAMP_OF.get(c);
 function dk(c, n = 1) { const r = RAMP_OF.get(c); if (!r) return c; return r[0][Math.max(0, r[1] - n)]; }
 function lt(c, n = 1) { const r = RAMP_OF.get(c); if (!r) return c; return r[0][Math.min(r[0].length - 1, r[1] + n)]; }
 
-// ---------- shape tests (pixel centres) ----------
-const ell = (cx, cy, rx, ry = rx) => (x, y) => { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; return dx * dx + dy * dy <= 1; };
-const box = (x0, y0, w, h) => (x, y) => x >= x0 && y >= y0 && x < x0 + w && y < y0 + h;
+// ---------- the illustrator's hand: seeded value noise and the pen's WOBBLE ----------
+// While an illustration is drawn (see illustration()), WARP holds a slow seeded wobble: every shape test below reads
+// its pixel through it, so circles go lumpy, straight edges bow a hair and no two cards come out of one mould.
+const hh = (x, y, s) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function vn(x, y, s) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi; const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); const a = hh(xi, yi, s), b = hh(xi + 1, yi, s), c = hh(xi, yi + 1, s), d = hh(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+let WARP = null; // { s: seed, X / Y: offset tables over [-WO, WN - WO) cells, a: amplitude }
+const WO = 40, WN = 200;
+function makeWarp(seed, a = 1.0, f = 1 / 9) {
+  const X = new Float32Array(WN * WN), Y = new Float32Array(WN * WN);
+  for (let j = 0; j < WN; j++) for (let i = 0; i < WN; i++) { const x = i - WO, y = j - WO; X[j * WN + i] = (vn(x * f, y * f, seed) - 0.5) * 2 * a + (vn(x * f * 2.3, y * f * 2.3, seed + 7) - 0.5) * a * 0.5; Y[j * WN + i] = (vn(x * f + 31.7, y * f + 17.3, seed + 1) - 0.5) * 2 * a + (vn(x * f * 2.3 + 9, y * f * 2.3 + 4, seed + 8) - 0.5) * a * 0.5; }
+  return { s: seed, X, Y, a };
+}
+const wIdx = (x, y) => { const i = Math.round(x) + WO, j = Math.round(y) + WO; return i >= 0 && j >= 0 && i < WN && j < WN ? j * WN + i : -1; };
+const wx = (x, y) => { if (!WARP) return x; const k = wIdx(x, y); return k < 0 ? x : x + WARP.X[k]; };
+const wy = (x, y) => { if (!WARP) return y; const k = wIdx(x, y); return k < 0 ? y : y + WARP.Y[k]; };
+
+// ---------- shape tests (pixel centres, read through the pen's wobble) ----------
+const ell = (cx, cy, rx, ry = rx) => (x, y) => { if (WARP) { const k = wIdx(x, y); if (k >= 0) { const X = x + WARP.X[k]; y += WARP.Y[k]; x = X; } } const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; return dx * dx + dy * dy <= 1; };
+const box = (x0, y0, w, h) => (x, y) => { if (WARP) { const k = wIdx(x, y); if (k >= 0) { const X = Math.round(x + WARP.X[k] * 0.6); y = Math.round(y + WARP.Y[k] * 0.6); x = X; } } return x >= x0 && y >= y0 && x < x0 + w && y < y0 + h; };
 function poly(pts) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b] of pts) { if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; }
+  x0 -= 3; y0 -= 3; x1 += 2; y1 += 2; // the pen never wobbles further than this: everything outside is out at once
   return (x, y) => {
+    if (x < x0 || y < y0 || x > x1 || y > y1) return false;
+    if (WARP) { const k = wIdx(x, y); if (k >= 0) { const X = x + WARP.X[k]; y += WARP.Y[k]; x = X; } }
     const px = x + 0.5, py = y + 0.5; let ins = false;
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
       const [xi, yi] = pts[i], [xj, yj] = pts[j];
@@ -45,6 +65,7 @@ const not = (f) => (x, y) => !f(x, y);
 const half = (nx, ny, c) => (x, y) => (x + 0.5) * nx + (y + 0.5) * ny < c; // half-plane
 // thick segment
 const seg = (x0, y0, x1, y1, r) => (x, y) => {
+  if (WARP) { const k = wIdx(x, y); if (k >= 0) { const X = x + WARP.X[k] * 0.8; y += WARP.Y[k] * 0.8; x = X; } }
   const px = x + 0.5, py = y + 0.5, dx = x1 - x0, dy = y1 - y0; const L = dx * dx + dy * dy || 1;
   const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / L)); const ex = x0 + dx * t - px, ey = y0 + dy * t - py;
   return ex * ex + ey * ey <= r * r;
@@ -126,6 +147,9 @@ class Spr {
 
 // ---------- light ----------
 const LV = (() => { const v = [-0.62, -0.72, 0.62]; const l = Math.hypot(...v); return v.map((a) => a / l); })();
+// the hand's terminator: while drawing an illustration, light bands break into hand-placed clusters (a seeded blotchy
+// offset on the light term, about two pixels across), never the clean concentric rings of a computed sphere
+const jit = (x, y) => (WARP ? (vn(x * 0.42, y * 0.42, WARP.s + 5) - 0.5) * 0.26 + (hh(x >> 1, y >> 1, WARP.s + 6) - 0.5) * 0.08 : 0);
 // tone from a lambert term using thresholds (ascending), returns 0..thr.length
 const band = (l, thr) => { let i = 0; while (i < thr.length && l >= thr[i]) i++; return i; };
 
@@ -135,7 +159,7 @@ function orb(s, test, cx, cy, rx, ry, r, { lo = 1, hi = 5, thr = null, rim = tru
   const n = hi - lo; const T = thr || [[], [0], [-0.05, 0.6], [-0.1, 0.35, 0.75], [-0.2, 0.2, 0.55, 0.82], [-0.3, 0.05, 0.38, 0.66, 0.87]][n] || [-0.2, 0.2, 0.55, 0.82];
   s.fill((x, y) => test(x, y), (x, y) => {
     const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; const d2 = Math.min(1, dx * dx + dy * dy); const nz = Math.sqrt(1 - d2) * squash;
-    const L = Math.hypot(dx, dy, nz) || 1; const l = (dx * light[0] + dy * light[1] + nz * light[2]) / L;
+    const L = Math.hypot(dx, dy, nz) || 1; const l = (dx * light[0] + dy * light[1] + nz * light[2]) / L + jit(x, y);
     let t = lo + band(l, T);
     if (rim && d2 > 0.8 && dx * light[0] + dy * light[1] < -0.55 && t <= lo + 1) t = lo + 1;
     return r[Math.min(hi, t)];
@@ -160,7 +184,7 @@ function vol(s, test, r, { lo = 1, hi = 5, round = 6, thr = null, smooth = 2, ri
   const H0 = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? h[y * W + x] : 0);
   s.fill((x, y) => inside[y * W + x], (x, y) => {
     const gx = (H0(x + 1, y) - H0(x - 1, y)) / 2, gy = (H0(x, y + 1) - H0(x, y - 1)) / 2; const nx = -gx, ny = -gy, nz = 1; const L = Math.hypot(nx, ny, nz);
-    const l = (nx * light[0] + ny * light[1] + nz * light[2]) / L + bias;
+    const l = (nx * light[0] + ny * light[1] + nz * light[2]) / L + bias + jit(x, y);
     let t = lo + band(l, T);
     if (rim && (nx * light[0] + ny * light[1]) / L < -0.45 && h[y * W + x] < 1.2 && t <= lo + 1) t = lo + 1;
     return r[Math.min(hi, t)];
@@ -335,6 +359,95 @@ const TRIM = { // tarnished brass and old gilt
 const PARCH = ramp('#3a2818', '#6e5236', '#a08460', '#c4aa82', '#d8c29a', '#e6d4b0', '#efe2c4'); // aged paper
 const INKC = '#241810'; // iron-gall ink, not black
 
+// ======================================================================== hand
+// THE ILLUSTRATOR'S HAND (user 2026-12-19: "make the 2d cards look better, more handdrawn"). Every picture is drawn as
+// if inked and coloured by hand for an old natural-philosophy book, on top of the kit's designed shapes:
+//  * WARP / jit (kit): the pen wobbles (lumpy, never compass-perfect silhouettes) and light bands break into clusters.
+//  * handShade: shadows are ENGRAVED: hatched (/) in shade, cross-hatched in deep shade, the strokes wandering a pixel
+//    and lifting now and then like pen lines; lights stay clean colour; magic light and flame are never hatched.
+//  * handInk: the outline re-inked with a pen's weight: doubled and dark on the shadow side, thin and broken where the
+//    light falls on it, and a few overshooting flicks where the nib left the paper.
+//  * handPaint: backdrops laid in with short dabs of a loaded brush inside each colour family (no smooth bands), engraved
+//    hatching in the near shadows.
+let LIGHT_R = null, SKY_R = null;
+const SKIES = () => SKY_R || (SKY_R = new Set([BGR.daySky, BGR.duskSky, BGR.valSky, BGR.nightSky, BGR.void, BGR.nebV, BGR.nebM, BGR.nebC, BGR.nebO, BGR.cloud, BGR.sea]));
+const isLight = (R) => { if (!LIGHT_R) LIGHT_R = new Set([ARC, AUR, VIO, BRIGHT_GOLD, EMB, K.flame, K.elec, K.ghost, K.ice, BGR.sun, BGR.glow, BGR.star, BGR.sstar, BGR.lamp, BGR.gal, WIND]); return LIGHT_R.has(R); };
+// HATCHING drawn as real pen strokes: parallel lines `sp` apart at angle `ang` (radians, screen y down), each one a run
+// of strokes 3-8 px long with 1-3 px lifts between, wandering half a pixel and bending a little along its length.
+// pick(x, y, c, k) -> the new colour (or null) for a pixel under the pen (k: 0 at a stroke's first pixel).
+function hatch(s, seed, ang, sp, pick, { curve = 0.01, minLen = 3, maxLen = 8 } = {}) {
+  const W = s.w, H = s.h, r = rng(seed); const D = Math.hypot(W, H) / 2 + 2, cx = W / 2, cy = H / 2;
+  for (let o = -D + r() * sp; o < D; o += sp + (r() < 0.25 ? 1 : 0) - (r() < 0.12 ? 1 : 0)) {
+    const wob = r() * 6.28, wf = 0.12 + r() * 0.16, cu = (r() - 0.5) * 2 * curve; let t = -D + r() * 3;
+    while (t < D) {
+      const len = minLen + Math.floor(r() * (maxLen - minLen + 1)); let last = -1;
+      for (let k = 0; k < len; k++, t++) {
+        const a = ang + t * cu, dx = Math.cos(a), dy = Math.sin(a); const off = o + Math.sin(t * wf + wob) * 0.5;
+        const x = Math.round(cx + dx * t - dy * off), y = Math.round(cy + dy * t + dx * off); if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const i = y * W + x; if (i === last) continue; last = i; const c = s.d[i]; if (!c) continue; const v = pick(x, y, c, k); if (v) s.d[i] = v;
+      }
+      t += 1 + Math.floor(r() * 3);
+    }
+  }
+  return s;
+}
+/** engrave a subject's shadows (in place): shade hatched one step darker, deep shade cross-hatched toward the ramp's
+ *  ink, a few strokes running on into the half-tone; the contour and anything that gives light are left alone */
+function handShade(s, seed, { deep = true } = {}) {
+  const W = s.w, H = s.h, src = s.d.slice(); const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !!src[y * W + x];
+  const T = new Int8Array(W * H).fill(-1), RR = new Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = src[y * W + x]; if (!c) continue; const r = RAMP_OF.get(c); if (!r || r[0].length < 6 || isLight(r[0])) continue;
+    if (!op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1) || !op(x, y + 1)) continue; T[y * W + x] = r[1]; RR[y * W + x] = r[0]; }
+  const q = rng(seed * 13 + 1); const a0 = -1.02 + (q() - 0.5) * 0.3; // a right-handed engraver: steep '/' strokes
+  // the half-tone next to the shade (two pixels into it) takes the strokes too, so the hatching tapers off into the light
+  const near = (i) => { for (const d of [1, -1, W, -W, 2, -2, 2 * W, -2 * W, W + 1, W - 1, -W + 1, -W - 1]) { const t = T[i + d]; if (t >= 0 && t <= 2) return true; } return false; };
+  hatch(s, seed + 1, a0, 3, (x, y, c, k) => { const i = y * W + x, t = T[i]; if (t < 0) return null; if (t === 2) return RR[i][1]; if (t === 1) return RR[i][0]; if (t === 3 && k > 0 && near(i)) return RR[i][2]; return null; });
+  if (deep) hatch(s, seed + 2, a0 + 1.35 + (q() - 0.5) * 0.2, 4, (x, y, c, k) => { const i = y * W + x; return T[i] === 1 ? RR[i][0] : T[i] === 2 && k > 0 && k < 4 ? RR[i][1] : null; }, { maxLen: 6 });
+  return s;
+}
+/** re-ink a subject's contour (in place) with a pen's weight; `flicks` overshooting strokes */
+function handInk(s, seed, { flicks = 2, ink = null } = {}) {
+  const W = s.w, H = s.h, src = s.d.slice(); const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !!src[y * W + x];
+  const darkOf = (c) => { const r = RAMP_OF.get(c); return r ? r[0][0] : c; };
+  const shadowSide = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = src[y * W + x]; if (!c) continue; let nx = 0, ny = 0, open = false;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && !op(x + i, y + j)) { nx += i; ny += j; if (!i || !j) open = true; }
+    if (!open) continue; const r = RAMP_OF.get(c); if (r && (isLight(r[0]) || r[1] > 2)) continue; // light has no ink line; fills touching the edge stay
+    const n = Math.hypot(nx, ny); if (n < 0.5) continue; const L = (nx * 0.62 + ny * 0.72) / n;
+    const sx = Math.abs(nx) >= Math.abs(ny) ? Math.sign(nx) : 0, sy = sx ? 0 : Math.sign(ny);
+    if (L > 0.2) { // the shadow side: the pen pressed harder, the line doubled in runs
+      if (vn(x * 0.2, y * 0.2, seed + 11) > 0.4) { const qx = x + sx, qy = y + sy; if (qx >= 0 && qy >= 0 && qx < W && qy < H && !src[qy * W + qx]) { s.d[qy * W + qx] = ink || darkOf(c); s.d[y * W + x] = ink || darkOf(c); } }
+      if (n >= 1.9) shadowSide.push([x, y, nx / n, ny / n]);
+    } else if (L < -0.3 && vn(x * 0.28, y * 0.28, seed + 13) > 0.64) { // the lit side: the line lost in the light
+      const ix = x - sx, iy = y - sy; const inner = op(ix, iy) ? src[iy * W + ix] : null; const ri = inner && RAMP_OF.get(inner);
+      if (ri && ri[1] > 2) s.d[y * W + x] = ri[0][Math.min(ri[0].length - 2, ri[1] + 1)];
+    }
+  }
+  // flicks: where the nib left the paper, the line runs on past the form for two or three pixels
+  const q = rng(seed * 17 + 5); const used = [];
+  for (let k = 0; k < shadowSide.length * 2 && used.length < flicks; k++) {
+    const [x, y, nx, ny] = shadowSide[Math.floor(q() * shadowSide.length)]; if (used.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < 12)) continue;
+    for (const sg of [1, -1]) { const tx = -ny * sg, ty = nx * sg; const pts = []; for (let i = 1; i <= 3; i++) { const X = Math.round(x + tx * i + nx * 0.45 * i), Y = Math.round(y + ty * i + ny * 0.45 * i); if (X < 0 || Y < 0 || X >= W || Y >= H || src[Y * W + X]) break; pts.push([X, Y]); }
+      if (pts.length >= 2) { for (const [X, Y] of pts) s.d[Y * W + X] = ink || darkOf(src[y * W + x]); used.push([x, y]); break; } }
+  }
+  return s;
+}
+/** a subject drawn by hand: engraved shadows, then the contour re-inked */
+function handDrawn(s, seed, o = {}) { if (!s || s.handDone) return s; handShade(s, seed, o); handInk(s, seed, o); s.handDone = true; return s; }
+/** lay a backdrop in with a loaded brush: short dabs that drag each colour a few pixels into its neighbours of the same
+ *  family (so bands and fills break into brushwork), then engraved hatching in the near shadows */
+function handPaint(s, seed, { hatchFrom = 0 } = {}) {
+  const W = s.w, H = s.h; const r = rng(seed * 31 + 7);
+  for (let i = 0, N = Math.round((W * H) / 14); i < N; i++) {
+    const x0 = Math.floor(r() * W), y0 = Math.floor(r() * H); const c = s.get(x0, y0); const rc = c && RAMP_OF.get(c); if (!rc) continue;
+    const a = (r() - 0.5) * 0.45 + (r() < 0.15 ? (r() - 0.5) * 1.6 : 0), L = 2 + Math.floor(r() * 4), dir = r() < 0.5 ? 1 : -1;
+    for (let k = 1; k <= L; k++) { const x = Math.round(x0 + Math.cos(a) * k * dir), y = Math.round(y0 + Math.sin(a) * k * dir); const o = s.get(x, y); const ro = o && RAMP_OF.get(o); if (!ro || ro[0] !== rc[0] || Math.abs(ro[1] - rc[1]) > 1) break; s.px(x, y, c); }
+  }
+  const src = s.d.slice(); hatch(s, seed + 21, -1.0 + (r() - 0.5) * 0.25, 3, (x, y) => { if (y < hatchFrom) return null; const rc = RAMP_OF.get(src[y * W + x]); if (!rc || rc[0].length < 4 || isLight(rc[0]) || SKIES().has(rc[0])) return null; const n = rc[0].length; return rc[1] >= 1 && rc[1] <= Math.max(1, Math.floor(n / 3)) ? rc[0][rc[1] - 1] : null; });
+  return s;
+}
+
 // ======================================================================== magic
 // Arcane force effects for the law/power cards: rune circles, vortices, shock rings, light trails and motes.
 // Light is built from stepped bands around designed curves (white core -> cyan -> blue -> violet halo),
@@ -353,12 +466,15 @@ class Glow {
   // stroke a polyline with stepped bands: widths for tones 6,5,4,3(,2)
   path(pts, R, wd = [0.7, 1.5, 2.3, 3.1], tones = [6, 5, 4, 3, 2]) {
     const W = this.w, H = this.h; const m = wd[wd.length - 1];
-    const dist = new Map();
+    if (WARP) pts = pts.map(([x, y]) => [x + (wx(x, y) - x) * 1.3, y + (wy(x, y) - y) * 1.3]); // a pen-drawn stroke, never a compass line
+    const dist = new Map(); const N = pts.length - 1; const ws = WARP ? WARP.s + 81 : 0;
     for (let i = 0; i + 1 < pts.length; i++) {
+      // the pen's pressure: the line swells and thins along its length and tapers where the nib lands and lifts
+      const pr = WARP ? (0.78 + 0.42 * vn(i * 0.07, 3.3, ws)) * Math.min(1, 0.55 + 0.45 * Math.min(i, N - 1 - i) / Math.max(1, N * 0.1)) : 1;
       const [ax, ay] = pts[i], [bx, by] = pts[i + 1]; const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1;
       const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - m)), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx) + m)), y0 = Math.max(0, Math.floor(Math.min(ay, by) - m)), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by) + m));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const px = x + 0.5, py = y + 0.5; const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)); const e = Math.hypot(ax + dx * t - px, ay + dy * t - py);
+        const px = x + 0.5, py = y + 0.5; const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)); const e = Math.hypot(ax + dx * t - px, ay + dy * t - py) / pr;
         if (e < m) { const k = y * W + x; const o = dist.get(k); if (o === undefined || e < o) dist.set(k, e); }
       }
     }
@@ -368,7 +484,7 @@ class Glow {
   // a filled glowing disc / ellipse
   orb(cx, cy, r, R, bands = [0.45, 0.7, 0.88, 1], tones = [6, 5, 4, 3], ry = r) {
     for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) for (let x = Math.floor(cx - r - 1); x <= Math.ceil(cx + r + 1); x++) {
-      const d = Math.hypot((x + 0.5 - cx) / r, (y + 0.5 - cy) / ry); for (let k = 0; k < bands.length; k++) if (d <= bands[k]) { this.put(x, y, R, tones[k]); break; }
+      const d = Math.hypot((wx(x, y) + 0.5 - cx) / r, (wy(x, y) + 0.5 - cy) / ry) + (WARP ? (hh(x, y, WARP.s + 3) - 0.5) * 0.18 : 0); for (let k = 0; k < bands.length; k++) if (d <= bands[k]) { this.put(x, y, R, tones[k]); break; }
     }
     return this;
   }
@@ -377,8 +493,11 @@ class Glow {
 }
 
 // ---------- curve builders ----------
-const arc = (cx, cy, rx, ry, a0, a1, n = 0) => { const N = n || Math.max(8, Math.ceil(Math.abs(a1 - a0) * Math.max(rx, ry) * 1.2)); const out = []; for (let i = 0; i <= N; i++) { const a = a0 + ((a1 - a0) * i) / N; out.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return out; };
-const spiral = (cx, cy, r0, r1, a0, turns, sq = 1, n = 120) => { const out = []; for (let i = 0; i <= n; i++) { const t = i / n; const a = a0 + t * turns * Math.PI * 2; const r = r0 + (r1 - r0) * t; out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * sq]); } return out; };
+// drawn freehand inside an illustration (WARP set): the radius breathes a little along the curve and a full loop does not
+// quite meet itself, as a pen's would
+const handR = (a, cx, cy) => (WARP ? 1 + (vn(a * 1.1 + cx * 0.31, cy * 0.29, WARP.s + 73) - 0.5) * 0.11 : 1);
+const arc = (cx, cy, rx, ry, a0, a1, n = 0) => { const N = n || Math.max(8, Math.ceil(Math.abs(a1 - a0) * Math.max(rx, ry) * 1.2)); const out = []; for (let i = 0; i <= N; i++) { const a = a0 + ((a1 - a0) * i) / N; const k = handR(a0 + ((a1 - a0) * i) / N * 0.999 + i * 0.0005, cx, cy); out.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); } return out; };
+const spiral = (cx, cy, r0, r1, a0, turns, sq = 1, n = 120) => { const out = []; for (let i = 0; i <= n; i++) { const t = i / n; const a = a0 + t * turns * Math.PI * 2; const r = (r0 + (r1 - r0) * t) * handR(t * turns * 3.1, cx, cy); out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * sq]); } return out; };
 
 // ---------- runes ----------
 const RUNES = [
@@ -1241,9 +1360,17 @@ const BGR = P;
 
 // ---------- helpers ----------
 const nz = (seed) => makeNoise(seed);
-// horizontal colour bands with stepped, hand-like boundaries
-function sky(s, cols, stops, n, y1 = BH) {
-  s.fill((x, y) => y < y1, (x, y) => { let k = 0; while (k + 1 < stops.length && y >= stops[k + 1] + (n(x * 0.05 + k * 7, k * 3.1) > 0.56 ? 1 : 0)) k++; return cols[Math.min(cols.length - 1, k)]; });
+// a sky laid in with a broad brush: colour bands whose edges wander a few pixels (never ruled straight), then the
+// engraver's sky over the zenith: fine horizontal lines, closer near the top, broken and wavering like a burin's
+function sky(s, cols, stops, n, y1 = BH, { lines = true } = {}) {
+  const sd = Math.floor(n(3.3, 7.1) * 9973) + 1;
+  s.fill((x, y) => y < y1, (x, y) => { let k = 0; while (k + 1 < stops.length && y >= stops[k + 1] + Math.round((vn(x * 0.06 + k * 5.1, k * 2.3, sd) - 0.5) * 5 + (vn(x * 0.31, k * 1.7, sd + 1) - 0.5) * 1.6)) k++; return cols[Math.min(cols.length - 1, k)]; });
+  if (!lines) return;
+  const top = Math.min(y1 - 2, stops[Math.min(3, stops.length - 1)]); const r = rng(sd);
+  for (let y = 1 + Math.floor(r() * 2); y < top; y += y < top * 0.4 ? 3 : 4) {
+    let x = Math.floor(r() * 4) - 2, yy = y;
+    while (x < BW) { const len = 3 + Math.floor(r() * 11); for (let i = 0; i < len && x < BW; i++, x++) { const c = s.get(x, yy); if (c && cols.includes(c)) s.px(x, yy, dk(c)); } x += 1 + Math.floor(r() * (y < top * 0.4 ? 3 : 6)); if (r() < 0.18) yy = y + (r() < 0.5 ? 1 : 0); }
+  }
 }
 // a ridge line y = h(x)
 const ridge = (n, base, amp, f, off = 0, oct = 4) => (x) => base - amp * n.fbm(x * f + off, off * 0.37, oct);
@@ -1265,14 +1392,20 @@ function range(s, h, lit, shade, { rim = null, snow = null, snowLine = -1, until
 function hill(s, h, cols, until = BH) {
   for (let x = 0; x < BW; x++) { const top = Math.round(h(x)); for (let y = Math.max(0, top); y < until; y++) { const k = y - top; const slope = h(x + 2) - h(x - 2); s.px(x, y, k === 0 ? cols[slope > 0.4 ? 2 : 3] : k < 3 && slope < -0.3 ? cols[2] : cols[1]); } }
 }
-// cumulus built from noise: rounded billows, lit tops, cool shaded bellies
-function cumulus(s, n, cx, cy, w, h, C) {
-  const inside = (x, y) => { const dx = (x + 0.5 - cx) / (w / 2), dy = (y + 0.5 - cy) / (h / 2); const e = dx * dx + dy * dy * (dy > 0 ? 3 : 1); return e < 1 && n.fbm(x * 0.22, y * 0.3, 3) + (1 - e) * 0.55 > 0.68; };
-  s.fill(inside, (x, y) => { const dy = (y + 0.5 - cy) / (h / 2); if (!inside(x, y - 1)) return C[5]; if (!inside(x, y - 2) || !inside(x - 1, y - 1)) return C[4]; return dy > 0.35 ? C[2] : C[3]; });
-  s.fill((x, y) => inside(x, y) && !inside(x, y + 1), C[1]);
+// a cumulus laid in by hand (never a round blob): a flat base, billowing heads of uneven size, a lit crown on each head,
+// a cool belly inked along its underside (the line broken), and a wisp dragged off one end. C: 6 tones, dark -> light
+function cloud(s, x0, yb, w, h, C, r) {
+  const heads = []; for (let x = x0 + 1; x < x0 + w - 1;) { const rw = 1.6 + r() * Math.min(4.5, w * 0.2); const k = 1 - Math.abs((x + rw - x0) / w - 0.5) * 1.1; heads.push([x + rw, rw, Math.max(1.5, h * (0.5 + r() * 0.5) * k)]); x += rw * (1.2 + r() * 0.6); }
+  const top = (px) => { let t = 1e9; for (const [cx, rw, hb] of heads) { const d = (px + 0.5 - cx) / (rw + 0.6); if (Math.abs(d) < 1) t = Math.min(t, yb - hb * Math.sqrt(1 - d * d)); } return t; };
+  const ins = (px, py) => px >= x0 && px < x0 + w && py <= yb && py + 0.5 >= top(px);
+  s.fill(ins, (px, py) => { if (!ins(px, py - 1)) return C[5]; if (!ins(px, py - 2) && !ins(px + 1, py - 1)) return C[5]; if (!ins(px, py - 2)) return C[4]; if (py >= yb) return C[2]; return py > yb - h * 0.4 ? C[3] : C[4]; });
+  for (let px = x0; px < x0 + w; px++) if (ins(px, yb) && r() > 0.3) s.px(px, yb + 1, C[1]);
+  const wl = 3 + Math.floor(r() * 6), dir = r() < 0.5 ? -1 : 1, sx = dir < 0 ? x0 - 1 : x0 + w; for (let i = 0; i < wl; i++) s.px(sx + dir * i, yb - (i > wl * 0.6 ? 1 : 0), i < wl - 2 ? C[3] : C[2]);
 }
-// stratus streak: a thin cloud line with a lit top
-function streak(s, x0, y, len, top, body) { for (let x = x0; x < x0 + len; x++) { s.px(x, y, body); if (x > x0 + 1 && x < x0 + len - 2) s.px(x, y - 1, top); } }
+// stratus: a thin wisp of cloud, now a small flat-based cumulus dabbed by hand
+function streak(s, x0, y, len, top, body, C = null) { const r = rng(x0 * 31 + y * 7 + len); cloud(s, x0, y, len, Math.max(2, Math.round(len / 5)), C || BGR.cloud, r); void top; void body; }
+// a little v of a bird, two strokes of the pen
+function bird(s, x, y, c, big = false) { if (big) s.grid(['a...a', '.a.a.', '..a..'], { a: c }, x, y); else s.grid(['a.a', '.a.'], { a: c }, x, y); }
 
 const OLIVE = ['...aab...', '.aabbbcb.', 'abbbcbccd', '.bccdccd.', '..dd.cdd.', '....e....', '...ef....', '..eeff...'];
 const OLIVE_S = ['.ab..', 'abbc.', '.ccd.', '..e..'];
@@ -1292,7 +1425,8 @@ function meadow(s, r, G = P.meadow, S = P.soil, flowers = true) {
 // ---------- NATURE scenes ----------
 function meadowScene(s, r, n) {
   sky(s, P.daySky, [0, 7, 14, 20, 25, 30, 34, 38], n);
-  streak(s, 8, 9, 14, P.cloud[5], P.cloud[3]); streak(s, 66, 5, 22, P.cloud[5], P.cloud[3]); streak(s, 74, 13, 10, P.cloud[4], P.cloud[2]);
+  streak(s, 8, 11, 16, P.cloud[5], P.cloud[3]); streak(s, 64, 8, 22, P.cloud[5], P.cloud[3]); streak(s, 80, 15, 10, P.cloud[4], P.cloud[2]);
+  bird(s, 34 + Math.floor(r() * 14), 7, P.daySky[0], true); bird(s, 44 + Math.floor(r() * 12), 4, P.daySky[1]);
   range(s, ridge(n, 38, 16, 0.045, 3.1), P.dayFar[3], P.dayFar[1], { rim: P.dayFar[3] });
   hill(s, ridge(n, 44, 7, 0.03, 7.7, 3), P.dayMid);
   for (let x = 3; x < BW; x += 6 + Math.floor(r() * 5)) { const h = ridge(n, 44, 7, 0.03, 7.7, 3)(x); if (r() < 0.7) oliveFar(s, x, Math.round(h) - 2); }
@@ -1307,7 +1441,8 @@ function seaScene(s, r, n) {
   // setting sun sitting on the horizon, a band of glow either side
   const sx = 24 + Math.floor(r() * 50);
   s.fill(ell(sx, hz, 6.5, 6.5), (x, y) => (y < hz ? (ell(sx - 1, hz - 1, 4.5, 4.5)(x, y) ? P.sun[3] : P.sun[2]) : null)); s.fill((x, y) => y === hz - 1 && Math.abs(x - sx) < 9 && !(Math.abs(x - sx) < 6), P.sun[1]);
-  streak(s, sx - 16, 18, 12, P.duskSky[7], P.duskSky[6]); streak(s, sx + 6, 13, 18, P.duskSky[6], P.duskSky[5]); streak(s, 4, 26, 10, P.duskSky[8], P.duskSky[7]);
+  { const DC = P.duskSky.slice(3); streak(s, sx - 16, 18, 12, 0, 0, DC); streak(s, sx + 6, 13, 18, 0, 0, DC); streak(s, 4, 26, 10, 0, 0, DC); }
+  bird(s, (sx + 30) % 90 + 6, 8, P.duskSky[0], true); bird(s, (sx + 40) % 90 + 6, 12, P.duskSky[1]);
   // sea: darkening toward the viewer, the sun's road in broken strokes, wave glints
   s.fill((x, y) => y >= hz, (x, y) => P.sea[Math.max(0, 5 - Math.floor((y - hz) / 3))]);
   for (let y = hz; y < GY; y += 1 + ((y - hz) > 6 ? 1 : 0)) { const w = 3 + (y - hz) * 0.6; const c = P.glow[y - hz < 2 ? 4 : y - hz < 6 ? 3 : 2]; let x = Math.round(sx - w + r() * 2); while (x < sx + w) { const len = 2 + Math.floor(r() * 4); for (let i = 0; i < len && x + i <= sx + w; i++) s.px(x + i, y, c); x += len + 1 + Math.floor(r() * 3); } }
@@ -1331,7 +1466,8 @@ function seaScene(s, r, n) {
 }
 function valleyScene(s, r, n) {
   sky(s, P.valSky, [0, 8, 15, 21, 26, 30, 34], n);
-  cumulus(s, n, 22 + r() * 10, 9, 26, 11, P.cloud); cumulus(s, n, 80 + r() * 10, 6, 20, 8, P.cloud);
+  cloud(s, Math.round(10 + r() * 10), 12, 26, 9, P.cloud, r); cloud(s, Math.round(70 + r() * 10), 8, 20, 6, P.cloud, r);
+  bird(s, 46 + Math.floor(r() * 10), 6, P.valSky[0], true); bird(s, 58 + Math.floor(r() * 8), 10, P.valSky[1]);
   range(s, ridge(n, 37, 18, 0.05, 5.3), P.valFar[2], P.valFar[0], { snow: [P.valFar[2], P.valFar[3]], snowLine: 27, rim: P.valFar[3] });
   // valley sides sloping down to the river
   const L = (x) => 40 + Math.max(0, x - 30) * 0.35 + 2 * n.fbm(x * 0.1, 2, 2), R = (x) => 40 + Math.max(0, 76 - x) * 0.35 + 2 * n.fbm(x * 0.1, 5, 2);
@@ -1368,19 +1504,28 @@ function starfield(s, r, n, dens = 1) {
   for (let i = 0; i < 40 * dens; i++) s.px(Math.floor(r() * BW), Math.floor(r() * BH), P.sstar[r() < 0.5 ? 1 : 2]);
   for (let i = 0; i < 7 * dens; i++) { const x = 2 + Math.floor(r() * (BW - 4)), y = 2 + Math.floor(r() * (BH - 4)); const tint = ['#ffffff', '#cfe4ff', '#fff0c8', '#ffd0d0'][i % 4]; s.px(x, y, tint); if (i % 3 === 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) s.px(x + a, y + b, P.sstar[2]); }
 }
-// emission nebula: noise thresholded into clean tone bands inside a soft envelope, with dark dust lanes
+// emission nebula, laid in with a dry brush: long filaments combed along a wandering spine (never a round cloud), its
+// edge torn into wisps, dark dust lanes dragged through it in the same direction, a few brighter knots
 function nebula(s, n, R, cx, cy, rx, ry, f = 0.07, warp = 0) {
+  const a = -0.3 + (n.fbm(warp * 0.7 + 3.1, 1.7, 2) - 0.5) * 1.2, ca = Math.cos(a), sa = Math.sin(a); const bend = (n.fbm(warp + 9, 2.2, 2) - 0.5) * 0.04;
   s.fill(() => true, (x, y, o) => {
-    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; const env = 1 - Math.sqrt(dx * dx + dy * dy); if (env <= -0.2) return o;
-    const v = n.fbm(x * f + warp, y * f * 1.2 + warp * 0.5, 3) + env * 0.55; const t = v < 0.64 ? -1 : v < 0.72 ? 1 : v < 0.8 ? 2 : v < 0.87 ? 3 : v < 0.93 ? 4 : v < 0.99 ? 5 : 6;
-    if (t < 0) return o; const lane = n.fbm(x * 0.05 + 40, y * 0.09 + 40, 2); return R[Math.max(1, t - (lane > 0.6 ? 2 : lane > 0.55 ? 1 : 0))];
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy; let u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+    v -= bend * u * u + (n.fbm(u * 0.05 + warp, 7.3, 2) - 0.5) * ry * 0.9; // the spine wanders
+    const wv = ry * (0.55 + 0.7 * n.fbm(u * 0.04 + warp * 2, 3.9, 2)); // and swells and pinches along its length
+    const env = 1 - Math.pow(Math.abs(u) / rx, 1.6) - Math.abs(v) / wv; if (env <= -0.25) return o;
+    const comb = Math.sin(v * 1.9 + n.fbm(u * 0.07 + warp, 5.5, 2) * 9) > 0.55 ? 0.045 : 0; // the dry brush's bristles
+    const vv = n.fbm(u * f * 0.42 + warp, v * f * 2.3 + warp * 0.5, 3) + env * 0.42 + 0.05 + comb; // combed: stretched along the spine
+    const t = vv < 0.64 ? -1 : vv < 0.71 ? 1 : vv < 0.79 ? 2 : vv < 0.86 ? 3 : vv < 0.92 ? 4 : vv < 0.98 ? 5 : 6;
+    if (t < 0) return o; const lane = n.fbm(u * 0.03 + 40, v * 0.2 + 40, 2); return R[Math.max(1, t - (lane > 0.6 ? 2 : lane > 0.55 ? 1 : 0))];
   });
 }
 function galaxy(s, r, cx, cy, size, tilt = 0.42, rot = 0.4) {
   const G = P.gal; const pts = [];
   for (let arm = 0; arm < 2; arm++) for (let i = 0; i < 160; i++) { const t = i / 160; const a = rot + arm * Math.PI + t * 4.2; const rr = 2 + t * size; const jx = (r() - 0.5) * 3 * t, jy = (r() - 0.5) * 3 * t; pts.push([cx + Math.cos(a) * rr + jx, cy + Math.sin(a) * rr * tilt + jy, t]); }
-  s.fill(ell(cx, cy, size * 1.05, size * 1.05 * tilt + 1), (x, y, o) => (P.void.includes(o) || P.sstar.includes(o) ? G[0] : o));
-  s.fill(ell(cx, cy, size * 0.7, size * 0.7 * tilt + 1), (x, y, o) => (o === G[0] ? G[1] : o));
+  // the halo brushed in: its edge frayed by the brush and dragged along the disc, never a clean oval
+  const halo = (k, f) => (x, y) => { const dx = (x + 0.5 - cx) / (size * k), dy = (y + 0.5 - cy) / (size * k * tilt + 1); const a = Math.atan2(dy, dx); return Math.hypot(dx, dy) < 1 + (vn(a * 2.2 + f, Math.hypot(dx, dy) * 3, 17 + f) - 0.5) * 0.5 + (hh(x >> 1, y, 19 + f) - 0.5) * 0.12; };
+  s.fill(halo(1.08, 0), (x, y, o) => (P.void.includes(o) || P.sstar.includes(o) ? G[0] : o));
+  s.fill(halo(0.7, 5), (x, y, o) => (o === G[0] ? G[1] : o));
   for (const [x, y, t] of pts) { const c = t < 0.25 ? G[5] : t < 0.5 ? G[4] : t < 0.75 ? G[3] : G[2]; s.px(x, y, c); }
   s.fill(ell(cx, cy, size * 0.35, size * 0.35 * tilt + 0.5), (x, y, o) => (o === G[5] || o === G[4] ? o : G[4]));
   s.fill(ell(cx, cy, size * 0.2, size * 0.2 * tilt + 0.5), G[6]); s.fill(ell(cx, cy, 1.6, 1.1), G[7]);
@@ -1460,6 +1605,7 @@ function backdrop(kind, seed = 1) {
   if (kind === 'matter' || kind === 'tool' || kind === 'move') { pick(NATURE)(s, r, n); s.ground = GY; }
   else if (kind === 'energy' || kind === 'law') { pick(SPACE)(s, r, n, true); s.ground = GY - 1; }
   else { pick(SPACE)(s, r, n, false); s.ground = null; }
+  handPaint(s, seed);
   return s;
 }
 
@@ -1504,31 +1650,32 @@ function rr(x0, y0, w, h, r) {
 // which side of a box a pixel is nearest to: lit (top/left) or shadow (bottom/right)
 const litSide = (x, y, x0, y0, w, h) => { const t = y - y0, l = x - x0, b = y0 + h - 1 - y, r = x0 + w - 1 - x; return Math.min(t, l) <= Math.min(b, r); };
 
-// ---- small hand-pixelled pieces ----
-// a brass boss with a cabochon set stone, used on the corners
-function boss(s, cx, cy, B, G) {
-  s.fill(ell(cx, cy, 5.2, 5.2), INKC);
-  orb(s, ell(cx, cy, 4.3, 4.3), cx, cy, 4.3, 4.3, B, { lo: 2, hi: 5, thr: [-0.2, 0.3, 0.7] });
-  s.fill(ell(cx, cy, 2.6, 2.6), B[1]);
-  orb(s, ell(cx, cy, 2.1, 2.1), cx, cy, 2.1, 2.1, G, { lo: 2, hi: 4, thr: [0.1, 0.6], rim: false });
+// ---- small hand-chased pieces (user 2026-12-19: hand-drawn; no circles: every boss and medallion is a cut octagon)
+// a hand-cut octagon: vertices a hair off true (seeded), flat sides at distance R from the centre
+function octPts(cx, cy, R, jit = 0, r = null) { const out = []; const k = R / Math.cos(Math.PI / 8); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; const f = r ? 1 + (r() - 0.5) * jit : 1; out.push([cx + Math.cos(a) * k * f, cy + Math.sin(a) * k * f]); } return out; }
+// a brass boss with a faceted set stone, used on the corners
+function boss(s, cx, cy, B, G, r = null) {
+  s.fill(poly(octPts(cx, cy, 5.1, 0.06, r)), INKC);
+  bevel(s, octPts(cx, cy, 4.3, 0.05, r), B, { width: 1.6, face: 4, litT: 6, sideT: 5, sideD: 3, darkT: 2 });
+  s.fill(poly(octPts(cx, cy, 2.6, 0, null)), B[1]);
+  bevel(s, octPts(cx, cy, 2.1, 0, null), G, { width: 1, face: 3, litT: 5, sideT: 4, sideD: 2, darkT: 2 });
   s.px(cx - 1, cy - 1, G[6]);
 }
-// the corner bracket: an L of carved brass ending in curls, with a boss over the corner
-function cornerPiece(s, x, y, fx, fy, B, G) {
-  const P = (dx, dy, c) => s.px(x + dx * fx, y + dy * fy, c);
-  // arms along the two edges (2px thick, bevelled), ending in a curl
-  for (let i = 4; i < 15; i++) { P(i, 1, i === 14 ? B[3] : B[5]); P(i, 2, i === 14 ? B[2] : B[3]); P(i, 3, INKC); P(1, i, i === 14 ? B[3] : B[5]); P(2, i, i === 14 ? B[2] : B[3]); P(3, i, INKC); }
+// the corner bracket: an L of chased brass ending in curls, with a boss over the corner
+function cornerPiece(s, x, y, fx, fy, B, G, r = null) {
+  const P = (dx, dy, c) => s.px(x + dx * fx, y + dy * fy, c); const worn = (i) => r && r() < 0.14; // a few rubbed spots on the arms
+  for (let i = 4; i < 15; i++) { P(i, 1, i === 14 ? B[3] : worn(i) ? B[4] : B[5]); P(i, 2, i === 14 ? B[2] : B[3]); P(i, 3, INKC); P(1, i, i === 14 ? B[3] : worn(i) ? B[4] : B[5]); P(2, i, i === 14 ? B[2] : B[3]); P(3, i, INKC); }
   for (const [a, b, c] of [[15, 1, INKC], [15, 2, INKC], [14, 3, B[4]], [13, 4, B[3]], [12, 4, INKC], [14, 4, INKC], [15, 3, INKC], [1, 15, INKC], [2, 15, INKC], [3, 14, B[4]], [4, 13, B[3]], [4, 12, INKC], [4, 14, INKC], [3, 15, INKC]]) P(a, b, c);
-  boss(s, x + 4 * fx + (fx < 0 ? 1 : 0), y + 4 * fy + (fy < 0 ? 1 : 0), B, G);
+  boss(s, x + 4 * fx + (fx < 0 ? 1 : 0), y + 4 * fy + (fy < 0 ? 1 : 0), B, G, r);
 }
 
-// Greek key (meander) band, carved into enamel
+// Greek key (meander) band, carved into enamel; the chisel slips a little and the gilt is rubbed here and there
 const MEANDER = ['XXXXXXX.', 'X.....X.', 'X.XXX.X.', 'X.X.X.X.', 'X.X...X.', 'X.XXXXX.', 'X.......', 'XXXXXXXX'];
-function meander(s, x0, y0, w, E) {
+function meander(s, x0, y0, w, E, sd = 1) {
   for (let y = 0; y < MEANDER.length; y++) for (let x = 0; x < w; x++) {
-    const on = MEANDER[y][x % 8] === 'X'; if (!on) continue;
-    s.px(x0 + x, y0 + y, E[1]);
-    const below = y + 1 < MEANDER.length ? MEANDER[y + 1][x % 8] === 'X' : false; if (!below) s.px(x0 + x, y0 + y + 1, E[4]);
+    const on = MEANDER[y][x % 8] === 'X'; if (!on) continue; if (hh(x0 + x, y0 + y, sd) < 0.05) continue; // a chipped cut
+    s.px(x0 + x, y0 + y, vn((x0 + x) * 0.25, y * 0.3, sd + 1) > 0.7 ? E[0] : E[1]);
+    const below = y + 1 < MEANDER.length ? MEANDER[y + 1][x % 8] === 'X' : false; if (!below && hh(x0 + x, y0 + y, sd + 2) > 0.2) s.px(x0 + x, y0 + y + 1, E[4]);
   }
 }
 
@@ -1541,117 +1688,140 @@ const EMBLEM = {
   power: ['...X...', '..XXX..', 'XXXXXXX', '.XXXXX.', '..XXX..', '.XX.XX.', '.X...X.'],
 };
 // an unused medallion slot: the kind's emblem inlaid in brass on enamel
-function emblem(s, mx, my, kind, B) {
-  const E = ENAMEL[kind] || ENAMEL.power; medallion(s, mx, my, E, B);
+function emblem(s, mx, my, kind, B, seed = 1) {
+  const E = ENAMEL[kind] || ENAMEL.power; medallion(s, mx, my, E, B, seed);
   const g = EMBLEM[kind] || EMBLEM.power;
   for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) if (g[j][i] === 'X') { const x = mx - 3 + i, y = my - 3 + j; if (g[j + 1]?.[i] !== 'X') s.px(x, y + 1, E[1]); }
-  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) if (g[j][i] === 'X') s.px(mx - 3 + i, my - 3 + j, g[j - 1]?.[i] !== 'X' ? B[6] : B[4]);
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) if (g[j][i] === 'X') s.px(mx - 3 + i, my - 3 + j, g[j - 1]?.[i] !== 'X' ? B[6] : hh(i, j, seed) < 0.15 ? B[3] : B[4]);
 }
-
-function medallion(s, mx, my, R, B) {
-  s.fill(ell(mx + 0.5, my + 0.5, 10.3, 10.3), INKC);
-  orb(s, ell(mx + 0.5, my + 0.5, 9.4, 9.4), mx + 0.5, my + 0.5, 9.4, 9.4, B, { lo: 2, hi: 5, thr: [-0.25, 0.25, 0.7] });
-  // knurled bezel: 12 notches
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const x = Math.round(mx + 0.5 + Math.cos(a) * 8.4 - 0.5), y = Math.round(my + 0.5 + Math.sin(a) * 8.4 - 0.5); const c = s.get(x, y); const t = rampOf(c)?.[1] ?? 3; s.px(x, y, B[Math.max(1, t - 2)]); }
-  s.fill(ell(mx + 0.5, my + 0.5, 6.9, 6.9), B[1]);
-  s.fill(ell(mx + 0.5, my + 0.5, 6.4, 6.4), R[0]);
-  orb(s, ell(mx + 0.5, my + 0.5, 5.9, 5.9), mx + 0.5, my + 0.5, 5.9, 5.9, R, { lo: 2, hi: 5, thr: [-0.3, 0.2, 0.75] });
-  // lit lower rim of the recess + glint on the bezel
-  s.px(mx + 4, my + 5, R[4]); s.px(mx + 5, my + 4, R[4]);
+// a medallion: a cut octagonal brass bezel (each face its own tone, a hand-knurled rim) round a sunk enamel field
+// whose far walls catch the light; a scratch and a rubbed glint, placed by the seed
+function medallion(s, mx, my, R, B, seed = 1) {
+  const r = rng(seed * 5 + 3); const cx = mx + 0.5, cy = my + 0.5;
+  s.fill(poly(octPts(cx, cy, 10.3, 0.05, r)), INKC);
+  bevel(s, octPts(cx, cy, 9.4, 0.04, r), B, { width: 2.4, face: 4, litT: 6, sideT: 5, sideD: 3, darkT: 2 });
+  for (let i = 0; i < 16; i++) { if (r() < 0.25) continue; const a = (i / 16) * Math.PI * 2 + 0.2; const x = Math.round(cx + Math.cos(a) * 8.2 - 0.5), y = Math.round(cy + Math.sin(a) * 8.2 - 0.5); const c = s.get(x, y); if (c) s.px(x, y, dk(c, 2)); } // knurling, cut by hand
+  s.fill(poly(octPts(cx, cy, 6.9, 0.03, r)), B[1]);
+  bevel(s, octPts(cx, cy, 6.3, 0.03, r), R, { width: 1.5, face: 3, litT: 5, sideT: 4, sideD: 2, darkT: 1, light: [0.62, 0.72] });
+  hatch(s, seed + 9, -1.0, 3, (x, y, c) => (Math.abs(x + 0.5 - cx) + Math.abs(y + 0.5 - cy) < 7 && c === R[3] && x + y > mx + my + 2 ? R[2] : null), { maxLen: 4 }); // its shade, hatched
   s.px(mx - 5, my - 6, B[6]); s.px(mx - 6, my - 5, B[6]); s.px(mx - 4, my - 7, B[5]);
+  if (r() < 0.7) { const a = r() * 6.28, x0 = Math.round(cx + Math.cos(a) * 8.6), y0 = Math.round(cy + Math.sin(a) * 8.6); for (let k = 0; k < 3; k++) { const c = s.get(x0 + k, y0 + (k >> 1)); if (c && rampOf(c)?.[0] === B) s.px(x0 + k, y0 + (k >> 1), lt(c)); } } // a scratch on the bezel
 }
 
 // form (rarity): a LEAF (paper) wears plain brass studs; a FOLIO (book) a stitched, grained leather field and
-// sapphires; a GRIMOIRE old gilt, rubies, a darker field with gilt studs and clasps; a SPELL gilt on starry indigo
-function drawFrame(s, kind, up, { ribbon = true, plaque = true, textBox = true, footer = true, form = 'paper' } = {}) {
+// sapphires; a GRIMOIRE old gilt, rubies, a darker field with gilt studs and clasps; a SPELL gilt on starry indigo.
+// Everything is chased and laid by hand, seeded per card: the beads drift, tarnish gathers, the enamel is mottled, the
+// text leaf is hand-ruled (heavier at its foot, lost where the light falls, the rules overshooting at the corners) on
+// grained, foxed and tide-stained paper, and the outer edge is worn and chipped.
+function drawFrame(s, kind, up, { ribbon = true, plaque = true, textBox = true, footer = true, form = 'paper', seed = 1 } = {}) {
   const gilt = form === 'grimoire' || form === 'spell'; const B = gilt || up ? TRIM.gold : TRIM.brass; const E = ENAMEL[form === 'spell' ? 'spell' : kind] || ENAMEL.matter;
   const G = up ? K.cyan : form === 'grimoire' ? K.paint_red : form === 'spell' ? K.violet : form === 'book' ? K.paint_blue : B;
+  const sd = (seed % 100003) + 3, r = rng(sd * 7 + 1);
   // body
   s.fill(rr(0, 0, CW, CH, 6), INKC);
-  // brass lip: beaded moulding, lit on top/left
-  s.fill(and(rr(1, 1, CW - 2, CH - 2, 5), not(rr(3, 3, CW - 6, CH - 6, 3))), (x, y) => {
+  // brass lip: beaded moulding chased by hand (the beads drift, a few are worn flat, tarnish and rubbed gilt in patches)
+  const lip = and(rr(1, 1, CW - 2, CH - 2, 5), not(rr(3, 3, CW - 6, CH - 6, 3)));
+  s.fill(lip, (x, y) => {
     const lit = litSide(x, y, 1, 1, CW - 2, CH - 2); const outer = !rr(2, 2, CW - 4, CH - 4, 4)(x, y);
-    const along = (x === 1 || x === 2 || x === CW - 2 || x === CW - 3) ? y : x; const bead = (along + 1) % 5;
-    if (bead === 0) return lit ? B[2] : B[1];
-    if (outer) return lit ? (bead === 1 ? B[6] : B[5]) : (bead === 1 ? B[4] : B[3]);
-    return lit ? (bead === 4 ? B[3] : B[4]) : (bead === 4 ? B[2] : B[3]);
+    const vert = x === 1 || x === 2 || x === CW - 2 || x === CW - 3; const along = vert ? y : x; const sideK = vert ? (x < 9 ? 1 : 2) : (y < 9 ? 3 : 4);
+    const ph = along + 1 + Math.floor(vn(along * 0.06, sideK * 3.1, sd) * 3.2); const bead = ph % 5; const flat = hh(Math.floor(ph / 5), sideK, sd) < 0.1;
+    let t;
+    if (bead === 0) t = lit ? 2 : 1;
+    else if (outer) t = lit ? (bead === 1 && !flat ? 6 : 5) : (bead === 1 && !flat ? 4 : 3);
+    else t = lit ? (bead === 4 ? 3 : 4) : (bead === 4 ? 2 : 3);
+    const m = vn(x * 0.16, y * 0.16, sd + 4); if (m > 0.72 && t > 1) t--; else if ((gilt || up) && m < 0.22 && t < 6) t++;
+    return B[t];
   });
   s.fill(and(rr(3, 3, CW - 6, CH - 6, 3), not(rr(4, 4, CW - 8, CH - 8, 2))), B[1]);
-  // enamel field: recessed, so shadowed under the lit lip and bright along the far edges
+  // enamel field, laid by hand: mottled in clusters, shadowed under the lit lip (and hatched there), bright along the far edges
   s.fill(rr(4, 4, CW - 8, CH - 8, 2), (x, y) => {
     if (x === 4 || y === 4) return E[2]; if (x === CW - 5 || y === CH - 5) return E[4];
-    return (x + y * 3) % 7 === 0 && (y % 2 === 0) ? E[2] : E[3];
+    if ((x === 5 || y === 5) && hh(x, y, sd + 5) < 0.55) return E[2];
+    const m = vn(x * 0.28, y * 0.28, sd + 9) + (hh(x >> 1, y >> 1, sd + 10) - 0.5) * 0.22; return m > 0.68 ? E[2] : m < 0.22 ? E[4] : E[3];
   });
   // header: a darker band behind the ribbon
-  s.fill((x, y) => x >= 5 && x <= CW - 6 && y >= 5 && y <= 18, (x, y, o) => (o === E[3] ? E[2] : o));
-  if (form === 'book') { // grained leather and a running stitch inside the lip
+  s.fill((x, y) => x >= 5 && x <= CW - 6 && y >= 5 && y <= 18, (x, y, o) => (o === E[3] || o === E[4] ? dk(o) : o));
+  if (form === 'book') { // grained leather and a running stitch inside the lip (stitches of uneven length, one or two missed)
     s.fill(rr(5, 5, CW - 10, CH - 10, 2), (x, y, o) => { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; return h % 13 === 0 ? E[2] : h % 17 === 0 ? E[4] : o; });
-    for (let i = 7; i < CW - 7; i++) if (i % 3) { s.px(i, 6, E[5]); s.px(i, CH - 7, E[5]); } for (let j = 7; j < CH - 7; j++) if (j % 3) { s.px(5, j, E[5]); s.px(CW - 6, j, E[5]); } }
-  if (form === 'grimoire') s.fill(rr(4, 4, CW - 8, CH - 8, 2), (x, y, o) => (o === E[3] ? E[2] : o === E[2] ? E[1] : o));
-  if (form === 'spell') { s.fill(rr(4, 4, CW - 8, CH - 8, 2), (x, y, o) => { const h = ((x * 2654435761) ^ (y * 40503)) >>> 0; return h % 41 === 0 ? E[6] : h % 23 === 0 ? E[5] : o; }); }
-  // art window
+    const st = (i, k) => (i + Math.floor(vn(i * 0.1, k, sd + 6) * 2)) % 3 !== 0 && hh(i, k, sd + 7) > 0.06;
+    for (let i = 7; i < CW - 7; i++) { if (st(i, 1)) s.px(i, 6, E[5]); if (st(i, 2)) s.px(i, CH - 7, E[5]); } for (let j = 7; j < CH - 7; j++) { if (st(j, 3)) s.px(5, j, E[5]); if (st(j, 4)) s.px(CW - 6, j, E[5]); } }
+  if (form === 'grimoire') s.fill(rr(4, 4, CW - 8, CH - 8, 2), (x, y, o) => (o === E[3] ? E[2] : o === E[2] ? E[1] : o === E[4] ? E[3] : o));
+  if (form === 'spell') { s.fill(rr(4, 4, CW - 8, CH - 8, 2), (x, y, o) => { const h = ((x * 2654435761) ^ (y * 40503) ^ sd) >>> 0; return h % 41 === 0 ? E[6] : h % 23 === 0 ? E[5] : o; }); }
+  // art window: inked by hand (the line heavier along its foot and far side), a shadow under the top, a lit sill
   s.fill((x, y) => (x === AX - 1 || x === AX + AW || y === AY - 1 || y === AY + AH) && x >= AX - 1 && x <= AX + AW && y >= AY - 1 && y <= AY + AH, INKC);
-  for (let i = AX - 2; i <= AX + AW + 1; i++) { s.px(i, AY - 2, E[2]); s.px(i, AY + AH + 1, E[5]); }
-  for (let j = AY - 2; j <= AY + AH + 1; j++) { s.px(AX - 2, j, E[2]); s.px(AX + AW + 1, j, E[5]); }
+  for (let i = AX - 2; i <= AX + AW + 1; i++) { s.px(i, AY - 2, E[2]); s.px(i, AY + AH + 1, vn(i * 0.16, 1, sd + 20) > 0.58 ? INKC : E[5]); }
+  for (let j = AY - 2; j <= AY + AH + 1; j++) { s.px(AX - 2, j, E[2]); s.px(AX + AW + 1, j, vn(j * 0.16, 2, sd + 20) > 0.6 ? INKC : E[5]); }
   if (textBox) {
-    const { x, y, w, h } = TEXT_BOX;
-    s.fill(rr(x, y, w, h, 2), INKC);
-    s.fill(rr(x + 1, y + 1, w - 2, h - 2, 1), (px, py) => {
-      if (py === y + 1) return PARCH[3]; if (py === y + 2 || px === x + 1) return PARCH[4]; if (py === y + h - 2 || px === x + w - 2) return PARCH[6];
-      return PARCH[5];
+    const { x, y, w, h } = TEXT_BOX; const box0 = rr(x, y, w, h, 2), inner = rr(x + 1, y + 1, w - 2, h - 2, 1);
+    s.fill(box0, INKC);
+    const calm = (px, py) => px > x + 5 && px < x + w - 6 && py > y + 5 && py < y + h - 6; // where the words sit: the grain stays quiet
+    s.fill(inner, (px, py) => {
+      if (py === y + 1) return vn(px * 0.2, 1, sd + 30) > 0.22 ? PARCH[3] : PARCH[4];
+      if (py === y + 2 || px === x + 1) return vn(px * 0.2, py * 0.2, sd + 31) > 0.3 ? PARCH[4] : PARCH[5];
+      if (py === y + h - 2 || px === x + w - 2) return PARCH[6];
+      const q = calm(px, py); const m = vn(px * 0.2, py * 0.26, sd + 32) + (hh(px, py, sd + 33) - 0.5) * (q ? 0.1 : 0.24);
+      return m > (q ? 0.7 : 0.64) ? PARCH[6] : !q && m < 0.18 ? PARCH[4] : PARCH[5];
     });
-    // a few fibres and a faint stain, placed by hand away from the text lines
-    for (const [fx, fy, n] of [[12, 101, 3], [96, 102, 4], [20, 149, 4], [84, 148, 3], [104, 125, 2], [10, 128, 2]]) for (let i = 0; i < n; i++) s.px(fx + i, fy, PARCH[4]);
-    for (const [fx, fy] of [[101, 140], [102, 141], [103, 141], [102, 142], [101, 141]]) s.px(fx, fy, PARCH[4]);
-    // brass photo-corners
+    // fibres, a tide-line stain in one corner, foxing toward the edges (all quiet under the words)
+    for (let i = 0; i < 12; i++) { let fx = x + 3 + r() * (w - 6), fy = y + 3 + r() * (h - 6); const a = (r() - 0.5) * 0.9 + (r() < 0.3 ? 1.5 : 0), L = 2 + Math.floor(r() * 3); for (let k = 0; k < L; k++) { const X = Math.round(fx), Y = Math.round(fy); if (inner(X, Y) && s.get(X, Y) !== PARCH[3]) s.px(X, Y, calm(X, Y) ? PARCH[6] : PARCH[4]); fx += Math.cos(a); fy += Math.sin(a); } }
+    { const cxS = r() < 0.5 ? x + 9 + r() * 6 : x + w - 9 - r() * 6, cyS = r() < 0.5 ? y + 9 + r() * 4 : y + h - 9 - r() * 4, R0 = 5 + r() * 4;
+      for (let py = y + 3; py < y + h - 2; py++) for (let px = x + 2; px < x + w - 2; px++) { const d = Math.hypot(px + 0.5 - cxS, (py + 0.5 - cyS) * 1.2) / R0 + (vn(px * 0.3, py * 0.3, sd + 34) - 0.5) * 0.5; if (Math.abs(d - 1) < 0.07 && hh(px, py, sd + 35) > 0.3) s.px(px, py, PARCH[4]); } }
+    for (let i = 0; i < 6; i++) { const edge = r() < 0.5; const fx = edge ? (r() < 0.5 ? x + 3 + r() * 6 : x + w - 4 - r() * 6) : x + 4 + r() * (w - 8), fy = edge ? y + 4 + r() * (h - 8) : (r() < 0.5 ? y + 3 + r() * 3 : y + h - 4 - r() * 3); for (let k = 0; k < 4; k++) { const X = Math.round(fx + (r() - 0.5) * 3), Y = Math.round(fy + (r() - 0.5) * 2.4); if (inner(X, Y) && !calm(X, Y)) s.px(X, Y, k === 0 ? PARCH[2] : PARCH[3]); } }
+    // the hand-ruled rule: pressed harder along the foot and far side, lost here and there in the light, overshooting
+    for (let px = x + 2; px < x + w - 2; px++) { if (vn(px * 0.14, 3, sd + 36) > 0.52) s.px(px, y + h, INKC); if (vn(px * 0.2, 4, sd + 37) > 0.74) s.px(px, y, PARCH[3]); }
+    for (let py = y + 2; py < y + h - 2; py++) { if (vn(py * 0.14, 5, sd + 36) > 0.55) s.px(x + w, py, INKC); if (vn(py * 0.2, 6, sd + 37) > 0.76) s.px(x, py, PARCH[3]); }
+    for (const [cx0, cy0, dx, dy] of [[x, y, -1, -1], [x + w - 1, y, 1, -1], [x, y + h - 1, -1, 1], [x + w - 1, y + h - 1, 1, 1]]) { if (r() < 0.4) continue; const L = 1 + Math.floor(r() * 3); for (let k = 0; k <= L; k++) { s.px(cx0 + dx * k, cy0, INKC); } const L2 = 1 + Math.floor(r() * 2); for (let k = 0; k <= L2; k++) s.px(cx0, cy0 + dy * k, INKC); } // the rules cross at the corner
+    // brass photo-corners (one a little bent)
     for (const [cx, cy, fx, fy] of [[x + 1, y + 1, 1, 1], [x + w - 2, y + 1, -1, 1], [x + 1, y + h - 2, 1, -1], [x + w - 2, y + h - 2, -1, -1]]) {
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4 - i; j++) s.px(cx + i * fx, cy + j * fy, i + j === 3 ? INKC : i === 0 || j === 0 ? B[5] : B[3]);
+      const n = r() < 0.2 ? 3 : 4; for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) s.px(cx + i * fx, cy + j * fy, i + j === n - 1 ? INKC : i === 0 || j === 0 ? (hh(i, j, sd + cx) < 0.2 ? B[4] : B[5]) : B[3]);
     }
   }
   if (footer) {
-    meander(s, 8, 155, 36, E); meander(s, 76, 155, 36, E);
-    // numeral tab
-    const tx = 46, ty = 153, tw = 28, th = 12;
+    meander(s, 8, 155, 36, E, sd); meander(s, 76, 155, 36, E, sd + 1);
+    const tx = 46, ty = 153, tw = 28, th = 12; // numeral tab
     s.fill(rr(tx, ty, tw, th, 2), INKC);
-    s.fill(rr(tx + 1, ty + 1, tw - 2, th - 2, 1), (x, y) => (y === ty + 1 ? B[6] : y === ty + th - 2 ? B[2] : x === tx + 1 ? B[5] : x === tx + tw - 2 ? B[3] : B[4]));
+    s.fill(rr(tx + 1, ty + 1, tw - 2, th - 2, 1), (x, y) => { let t = y === ty + 1 ? 6 : y === ty + th - 2 ? 2 : x === tx + 1 ? 5 : x === tx + tw - 2 ? 3 : 4; if (vn(x * 0.3, y * 0.3, sd + 40) > 0.72 && t > 2) t--; return B[t]; });
     s.px(tx + 3, ty + 3, B[3]); s.px(tx + tw - 4, ty + 3, B[3]); s.px(tx + 3, ty + th - 4, B[3]); s.px(tx + tw - 4, ty + th - 4, B[3]);
   }
   if (plaque) {
     const px0 = 14, py0 = 85, pw = 92, ph = 11;
     s.fill(rr(px0, py0, pw, ph, 2), INKC);
-    s.fill(rr(px0 + 1, py0 + 1, pw - 2, ph - 2, 1), (x, y) => (y === py0 + 1 ? B[6] : y === py0 + ph - 2 ? B[3] : x === px0 + 1 ? B[5] : x === px0 + pw - 2 ? B[3] : B[5]));
+    s.fill(rr(px0 + 1, py0 + 1, pw - 2, ph - 2, 1), (x, y) => { let t = y === py0 + 1 ? 6 : y === py0 + ph - 2 ? 3 : x === px0 + 1 ? 5 : x === px0 + pw - 2 ? 3 : 5; if (t === 6 && vn(x * 0.25, 1, sd + 41) > 0.7) t = 5; else if (t === 5 && vn(x * 0.18, y * 0.4, sd + 42) > 0.74) t = 4; return B[t]; });
     for (const rx of [px0 + 3, px0 + pw - 5]) { s.px(rx, py0 + 4, B[6]); s.px(rx + 1, py0 + 4, B[3]); s.px(rx, py0 + 5, B[3]); s.px(rx + 1, py0 + 5, B[2]); }
+    // pen flourishes either side of the plaque, inked onto the enamel
+    const FL = ['..kk...', '.k..k..', 'k..k.kk', '.kk....'];
+    s.grid(FL, { k: INKC }, 6, py0 + 3); s.grid(FL, { k: INKC }, CW - 13, py0 + 3, true);
   }
   // corner bosses (top ones are hidden by medallions on most cards)
-  cornerPiece(s, 0, 0, 1, 1, B, G); cornerPiece(s, CW - 1, 0, -1, 1, B, G); cornerPiece(s, 0, CH - 1, 1, -1, B, G); cornerPiece(s, CW - 1, CH - 1, -1, -1, B, G);
+  cornerPiece(s, 0, 0, 1, 1, B, G, r); cornerPiece(s, CW - 1, 0, -1, 1, B, G, r); cornerPiece(s, 0, CH - 1, 1, -1, B, G, r); cornerPiece(s, CW - 1, CH - 1, -1, -1, B, G, r);
   if (form === 'grimoire') { // gilt studs either side of the plaque, a pair of clasps over the text leaf
-    for (const x of [8, 111]) { s.fill(ell(x + 0.5, 90.5, 2.6, 2.6), INKC); orb(s, ell(x + 0.5, 90.5, 2, 2), x + 0.5, 90.5, 2, 2, G, { lo: 2, hi: 5, rim: false }); s.px(x, 90, G[6]); }
-    for (const [x0, fx] of [[0, 1], [CW - 1, -1]]) { for (let i = 0; i < 10; i++) for (let j = 0; j < 9; j++) { const X = x0 + i * fx, Y = 120 + j; s.px(X, Y, j === 0 || j === 8 || i === 9 ? INKC : j === 1 ? B[6] : j === 7 ? B[2] : i % 4 === 3 ? B[3] : B[5]); } s.fill(ell(x0 + 6 * fx + 0.5, 124.5, 2.2, 2.2), G[3]); s.px(x0 + 6 * fx - (fx > 0 ? 1 : 0), 123, G[6]); }
+    for (const x of [8, 111]) { s.fill(poly(octPts(x + 0.5, 90.5, 2.6)), INKC); bevel(s, octPts(x + 0.5, 90.5, 2.0), G, { width: 1, face: 3, litT: 5, sideT: 4, sideD: 2, darkT: 2 }); s.px(x, 90, G[6]); }
+    for (const [x0, fx] of [[0, 1], [CW - 1, -1]]) { for (let i = 0; i < 10; i++) for (let j = 0; j < 9; j++) { const X = x0 + i * fx, Y = 120 + j; s.px(X, Y, j === 0 || j === 8 || i === 9 ? INKC : j === 1 ? B[6] : j === 7 ? B[2] : i % 4 === 3 ? B[3] : B[5]); } s.fill(poly(octPts(x0 + 6 * fx + 0.5, 124.5, 2.2)), G[3]); s.px(x0 + 6 * fx - (fx > 0 ? 1 : 0), 123, G[6]); }
   }
-  if (ribbon) drawRibbon(s, E);
+  if (ribbon) drawRibbon(s, E, sd);
+  // the worn edge: the card's rim chipped and rubbed in a few places (the ink of the edge follows the chip inward)
+  const ring = (x, y) => rr(0, 0, CW, CH, 6)(x, y) && !rr(1, 1, CW - 2, CH - 2, 5)(x, y);
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { if (!ring(x, y)) continue; const p = y === 0 || y === CH - 1 ? x * 1.0 + (y ? 400 : 0) : y + (x ? 800 : 1200); if (vn(p * 0.13, 0.5, sd + 50) > 0.79 && x > 8 && x < CW - 9 || vn(p * 0.13, 0.5, sd + 50) > 0.79 && y > 8 && y < CH - 9) { s.del(x, y); const ix = x === 0 ? 1 : x === CW - 1 ? CW - 2 : x, iy = y === 0 ? 1 : y === CH - 1 ? CH - 2 : y; s.px(ix, iy, INKC); } }
 }
 
-// swallowtail ribbon across the header
-function drawRibbon(s, E) {
+// swallowtail ribbon across the header (the stitching sewn by hand: uneven, a stitch missed)
+function drawRibbon(s, E, sd = 1) {
   const y0 = 5, y1 = 17, x0 = 18, x1 = CW - 19;
   const t = new Spr(CW, CH);
   for (const side of [-1, 1]) {
     const X = (v) => (side < 0 ? v : CW - 1 - v);
-    // tail: swallowtail notch at the outer end, back face of the cloth (darker)
     t.fill(poly([[X(5), 9], [X(x0 + 1), 9], [X(x0 + 1), 21], [X(5), 21], [X(9.5), 15]].map(([a, b]) => [side < 0 ? a : a + 1, b])), (x, y) => (y === 9 ? E[3] : y >= 20 ? E[1] : E[2]));
   }
   t.outline({ col: INKC }); t.draw(s, 0, 0);
-  // fold shadows where the tails tuck under the body
   for (let k = 0; k < 3; k++) for (let j = 0; j <= 2 - k; j++) { s.px(x0 + j, y1 + 1 + k, INKC); s.px(x1 - j, y1 + 1 + k, INKC); }
   s.fill((x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1, (x, y) => {
-    if (y === y0) return E[6]; if (y === y0 + 1) return E[5]; if (y === y1) return E[1]; if (y === y1 - 1) return E[2];
+    if (y === y0) return vn(x * 0.2, 0, sd + 60) > 0.75 ? E[5] : E[6]; if (y === y0 + 1) return E[5]; if (y === y1) return E[1]; if (y === y1 - 1) return E[2];
     const end = Math.min(x - x0, x1 - x);
     if (end < 1) return E[2]; if (end < 3) return E[3];
-    return E[4];
+    const m = vn(x * 0.12, y * 0.4, sd + 61); return m > 0.74 ? E[5] : m < 0.2 ? E[3] : E[4]; // the cloth's weave catching the light unevenly
   });
-  // stitching just inside both edges
-  for (let x = x0 + 3; x <= x1 - 3; x++) if (x % 3 !== 0) { s.px(x, y0 + 2, E[5]); s.px(x, y1 - 2, E[3]); }
-  for (let x = x0 - 1; x <= x1 + 1; x++) { s.px(x, y0 - 1, INKC); s.px(x, y1 + 1, INKC); }
+  for (let x = x0 + 3; x <= x1 - 3; x++) { const ph = x + Math.floor(vn(x * 0.1, 1, sd + 62) * 2); if (ph % 3 !== 0 && hh(x, 1, sd + 63) > 0.05) s.px(x, y0 + 2, E[5]); if ((ph + 1) % 3 !== 0 && hh(x, 2, sd + 63) > 0.05) s.px(x, y1 - 2, E[3]); }
+  for (let x = x0 - 1; x <= x1 + 1; x++) { s.px(x, y0 - 1, INKC); s.px(x, y1 + 1, INKC); if (vn(x * 0.18, 7, sd + 64) > 0.62) s.px(x, y1 + 2, INKC); } // the pen heavier under the ribbon
   for (let y = y0; y <= y1; y++) { s.px(x0 - 1, y, INKC); s.px(x1 + 1, y, INKC); }
 }
 
@@ -1732,7 +1902,7 @@ function moveArt(move, compose) {
   const art = move.art; const special = !!move.special;
   if (special && SPECIAL_ART[move.special.name]) return compose('special', SPECIAL_ART[move.special.name](), hashString(move.key));
   const bg = backdrop(special ? 'special' : 'move', hashString(move.key));
-  const sub = coreSubject(art.core, art);
+  const sub = handDrawn(coreSubject(art.core, art), hashString(move.key));
   const bb = sub.bounds(); const gy = bg.ground; const r = rng(move.key.length * 13 + 5);
   const lift = (art.falling ? 6 : 0) + (art.bouncy ? 13 : 0);
   // place the core
@@ -1776,7 +1946,7 @@ function moveArt(move, compose) {
 function backArt() {
   const bg = backdrop('special', 77);
   runeCircle(bg, 53, 31, 28, 28, AUR, { glyphs: 10, seed: 5, inner: 0.84, bright: 5 });
-  const a = goldenApple(); const bb = a.bounds();
+  const a = handDrawn(goldenApple(), 77); const bb = a.bounds();
   a.draw(bg, Math.round(53 - (bb.x0 + bb.x1) / 2), Math.round(32 - (bb.y0 + bb.y1) / 2));
   return bg;
 }
@@ -1923,11 +2093,13 @@ function dominoes() { // DOMINO: a row of bone tiles going over, each knocking t
   return anchor(s, 38, 38);
 }
 function spinTop() { // SPIN: a painted wooden top whirling on its steel point, the air wound round it
-  const s = new Spr(50, 50); const cx = 25; const back = arc(cx, 22, 23, 6, Math.PI + 0.2, Math.PI * 2 - 0.2), front = arc(cx, 22, 23, 6, 0.2, Math.PI - 0.2);
+  const s = new Spr(50, 50); const cx = 25; const back = arc(cx, 22, 23, 6, Math.PI + 0.35, Math.PI * 2 - 0.5);
+  const front = [arc(cx, 22.5, 23, 6.4, 0.15, 0.95), arc(cx, 22, 22, 6, 1.15, 2.15), arc(cx, 21.5, 23.5, 6.2, 2.3, Math.PI - 0.3)]; // the air drawn in three sweeps of the pen
   trail(s, back, WIND, [0.55], [3]);
-  layer(s, (t) => { bevel(t, [[cx - 17, 21], [cx, 13], [cx + 17, 21], [cx + 1, 45], [cx - 1, 45]], K.wood, { width: 2, face: 4, litT: 5, sideT: 4, sideD: 3, darkT: 2 }); rod(t, cx, 4, cx, 14, 1.5, K.oak); t.px(cx, 46, K.steel[5]); t.px(cx, 47, K.steel[3]); });
+  layer(s, (t) => { bevel(t, [[cx - 17, 22], [cx - 1, 13], [cx + 16, 20], [cx + 2, 45], [cx, 45]], K.wood, { width: 2, face: 4, litT: 5, sideT: 4, sideD: 3, darkT: 2 }); rod(t, cx - 1, 4, cx - 1, 14, 1.5, K.oak); t.px(cx + 1, 46, K.steel[5]); t.px(cx + 1, 47, K.steel[3]);
+    for (let i = 0; i < 4; i++) { const y0 = 15 + i * 2; for (let x = cx - 12 + i * 2; x < cx + 12 - i; x++) if (t.get(x, y0 + Math.round(Math.sin(x * 0.5 + i) * 0.5)) && hh(x, i, 5) < 0.7) t.px(x, y0 + Math.round(Math.sin(x * 0.5 + i) * 0.5), K.wood[x > cx + 3 ? 2 : 3]); } }); // turned grain
   s.fill((x, y) => s.get(x, y) && rampOf(s.get(x, y))?.[0] === K.wood && rampOf(s.get(x, y))[1] > 0 && ((y >= 22 && y <= 25) || (y >= 32 && y <= 33)), (x, y, o) => (y < 30 ? K.paint_red : K.cream)[Math.max(1, Math.min(5, tone(o)))]);
-  trail(s, front, WIND, [0.55, 1.1], [5, 3]); for (const a of [0.6, 1.9]) mote(s, cx + Math.cos(a) * 23, 22 + Math.sin(a) * 6, WIND);
+  for (const f of front) trail(s, f, WIND, [0.55, 1.1], [5, 3]); for (const a of [0.6, 1.9]) mote(s, cx + Math.cos(a) * 23, 22 + Math.sin(a) * 6, WIND);
   return anchor(s, 25, 47);
 }
 function notebook() { // NOTEBOOK: Newton's open notebook, cramped lines and a sketch of the apple's fall, a quill
@@ -2088,7 +2260,7 @@ const artCache = new Map();
 // place a subject sprite on a backdrop: feet on the ground line (with a contact shadow) or centred when floating
 function compose(kind, sub, seed) {
   const bg = backdrop(kind, seed); const gx = Math.round(AW / 2);
-  if (sub) {
+  if (sub) { handDrawn(sub, seed);
     const bb = sub.bounds(); const ax = sub.ax ?? Math.round((bb.x0 + bb.x1) / 2), ay = sub.ay ?? bb.y1;
     const ox = gx - ax + (sub.dx || 0); let oy;
     if (bg.ground != null && !sub.float) { oy = bg.ground + 1 - ay + (sub.dy || 0); shadow(bg, gx + (sub.sx || 0), bg.ground, sub.sw || bb.w * 0.8); }
@@ -2104,7 +2276,7 @@ function subjectFor(id) {
   const f = SUBJECTS[id] || MAGIC[id] || SUBJECTS[base] || MAGIC[base] || SUBJECTS[alias] || MAGIC[alias] || SUBJECTS.apple; return f();
 }
 function illustration(key, make) {
-  if (!artCache.has(key)) { let s; try { s = make(); } catch (e) { console.warn('card art failed', key, e); s = backdrop('power', 1); } artCache.set(key, s); }
+  if (!artCache.has(key)) { let s; WARP = makeWarp(hashString(key) % 100003 + 11); try { s = make(); } catch (e) { console.warn('card art failed', key, e); s = backdrop('power', 1); } finally { WARP = null; } artCache.set(key, s); }
   return artCache.get(key);
 }
 // the window is set INTO the frame: the lip throws a two-step shadow over the top and left of the picture, the far
@@ -2156,12 +2328,12 @@ export function renderCardFace(card, move, live = null) {
   const isPower = card.type === 'power', isMove = card.type === 'move'; const id = card.petrified ? 'stone' : card.id; const def = isPower ? POWERS[id] : isMove ? null : BASICS[id];
   const kind = isPower ? 'power' : isMove ? 'move' : def?.kind || 'matter'; const form = cardRarity(isMove ? { type: 'move' } : card.petrified ? { id: 'stone' } : card); const up = card.up > 0;
   const U = FACE_U; const B = form === 'grimoire' || form === 'spell' || up ? TRIM.gold : TRIM.brass; const foul = kind === 'status' || kind === 'curse';
-  const s = new Spr(CW, CH); drawFrame(s, kind, up, { form });
+  const fs = hashString(faceKey(card, move)); const s = new Spr(CW, CH); drawFrame(s, kind, up, { form, seed: fs });
   const ill = isMove ? illustration('m:' + move.key, () => moveArt(move, compose)) : isPower ? illustration('p:' + id, () => compose('power', (POWER_SUBJECTS[id] || POWER_SUBJECTS.first_law)(), hashString(id)))
     : illustration('c:' + id, () => compose(SCENE_OF[kind] || kind, subjectFor(id), hashString(id)));
   ill.draw(s, AX, AY); windowShade(s); windowCorners(s, B);
   const medal = medalsOf(def, up, isMove, move);
-  for (let i = 0; i < 2; i++) { const m = medal[i]; if (m) medallion(s, MED[i][0], MED[i][1], MED_COL[m[0]] || K.paint_red, B); else emblem(s, MED[i][0], MED[i][1], kind, B); }
+  for (let i = 0; i < 2; i++) { const m = medal[i]; if (m) medallion(s, MED[i][0], MED[i][1], MED_COL[m[0]] || K.paint_red, B, fs + i); else emblem(s, MED[i][0], MED[i][1], kind, B, fs + i); }
   const mask = maskOf(s, form);
   const c = toCanvas(s, U); const g = c.getContext('2d');
   if (foul) { g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = FOUL_TINT[kind]; g.fillRect(AX * U, AY * U, AW * U, AH * U); g.restore(); }
@@ -2196,27 +2368,28 @@ const INKS_FACE = { base: '#1e1209', key: '#8a1a10', num: '#1a2a6a', up: '#13600
 // ---------- THE OLD BOOK: aged paper, faded (not bleached) inks, an etched print, worn edges
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function agePaper(c, seed = 1, kind = 'matter') {
-  const g = c.getContext('2d'); const W = c.width, H = c.height; const img = g.getImageData(0, 0, W, H); const d = img.data; const r = mulberry(seed * 9 + 1);
+  // every factor is taken per art CELL (not per screen pixel), so the ageing stays pixel art: no sub-cell streaks
+  const g = c.getContext('2d'); const W = c.width, H = c.height; const U = Math.max(1, Math.round(W / CW)); const img = g.getImageData(0, 0, W, H); const d = img.data; const r = mulberry(seed * 9 + 1);
   const GX = 16, GY = 22; const grid = new Float32Array((GX + 1) * (GY + 1)); for (let i = 0; i < grid.length; i++) grid[i] = 0.93 + r() * 0.1; // mottling
-  const ax0 = (AX / CW) * W, ax1 = ((AX + AW) / CW) * W, ay0 = (AY / CH) * H, ay1 = ((AY + AH) / CH) * H; const hatch = Math.max(2, Math.round(W / 240));
   const tint = { matter: [1.0, 0.98, 0.94], law: [0.98, 0.99, 1.0], energy: [1.0, 0.97, 0.92], tool: [0.97, 1.0, 0.97], move: [0.98, 1.0, 0.95], power: [0.99, 0.97, 1.0], status: [0.97, 0.97, 0.99], curse: [1.0, 0.95, 0.95] }[kind] || [1, 1, 1];
-  for (let y = 0; y < H; y++) { const gy = (y / H) * GY, j = Math.floor(gy), fy = gy - j; const art = y > ay0 && y < ay1;
-    for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] === 0) continue;
-      let R = d[i], G = d[i + 1], B = d[i + 2]; const L = R * 0.3 + G * 0.59 + B * 0.11; const inArt = art && x > ax0 && x < ax1;
+  const M = new Float32Array(CW * CH); // per-cell light factor: mottling, handled edges, a few foxed cells
+  for (let cy = 0; cy < CH; cy++) for (let cx = 0; cx < CW; cx++) {
+    const gx = ((cx + 0.5) / CW) * GX, gy = ((cy + 0.5) / CH) * GY, k = Math.floor(gx), j = Math.floor(gy), fx = gx - k, fy = gy - j;
+    const m0 = grid[j * (GX + 1) + k] * (1 - fx) + grid[j * (GX + 1) + k + 1] * fx, m1 = grid[(j + 1) * (GX + 1) + k] * (1 - fx) + grid[(j + 1) * (GX + 1) + k + 1] * fx; let m = m0 * (1 - fy) + m1 * fy;
+    const de = Math.min(cx, cy, CW - 1 - cx, CH - 1 - cy); m *= 0.8 + 0.2 * Math.min(1, de / 5) + (hh(cx, cy, seed) - 0.5) * 0.03; // handled, darkened edges (worn unevenly)
+    M[cy * CW + cx] = m;
+  }
+  const inText = (cx, cy) => cx > TEXT_BOX.x + 3 && cx < TEXT_BOX.x + TEXT_BOX.w - 4 && cy > TEXT_BOX.y + 3 && cy < TEXT_BOX.y + TEXT_BOX.h - 4;
+  for (let f = 0; f < 3 + Math.floor(r() * 3); f++) { const fx0 = 4 + r() * (CW - 8), fy0 = 4 + r() * (CH - 8); for (let n = 0; n < 5 + Math.floor(r() * 6); n++) { const cx = Math.round(fx0 + (r() - 0.5) * 5), cy = Math.round(fy0 + (r() - 0.5) * 4); if (cx < 0 || cy < 0 || cx >= CW || cy >= CH || inText(cx, cy)) continue; M[cy * CW + cx] *= 0.9 + r() * 0.05; } } // foxing
+  for (let y = 0; y < H; y++) { const cy = Math.min(CH - 1, (y / U) | 0);
+    for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] === 0) continue; const cx = Math.min(CW - 1, (x / U) | 0);
+      let R = d[i], G = d[i + 1], B = d[i + 2]; const L = R * 0.3 + G * 0.59 + B * 0.11; const inArt = cx >= AX && cx < AX + AW && cy >= AY && cy < AY + AH;
       const sp = inArt ? 0.36 : 0.3; R += (L * 1.08 + 10 - R) * sp; G += (L * 0.97 + 4 - G) * sp; B += (L * 0.8 - 2 - B) * sp; // faded toward sepia (still colour)
       const dk2 = Math.max(0, 1 - L / 80); R += 16 * dk2; G += 10 * dk2; B += 6 * dk2; // warm ink, never black
-      const gx = (x / W) * GX, k = Math.floor(gx), fx = gx - k; const m0 = grid[j * (GX + 1) + k] * (1 - fx) + grid[j * (GX + 1) + k + 1] * fx, m1 = grid[(j + 1) * (GX + 1) + k] * (1 - fx) + grid[(j + 1) * (GX + 1) + k + 1] * fx; let m = m0 * (1 - fy) + m1 * fy;
-      if (inArt && y % hatch === 0) m *= 0.965; // the etched print
-      const de = Math.min(x, y, W - 1 - x, H - 1 - y) / W; m *= 0.78 + 0.22 * Math.min(1, de / 0.05); // handled, darkened edges
+      const m = M[cy * CW + cx];
       d[i] = Math.min(255, R * m * tint[0]); d[i + 1] = Math.min(255, G * m * tint[1]); d[i + 2] = Math.min(255, B * m * tint[2]);
     } }
   g.putImageData(img, 0, 0);
-  const u = W / 120; g.save();
-  for (let n = 0; n < 110; n++) { const x = r() * W, y = r() * H, a = r() * Math.PI, l = (2 + r() * 5) * u; g.strokeStyle = `rgba(${r() < 0.5 ? '96,64,34' : '250,236,206'},${0.04 + r() * 0.06})`; g.lineWidth = Math.max(1, u * 0.22); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (r() - 0.5) * u, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } // fibres
-  for (let f = 0; f < 3 + Math.floor(r() * 3); f++) { const cx = r() * W, cy = r() * H, sx = (2 + r() * 4) * u, sy = (1.5 + r() * 3) * u; for (let n = 0; n < 60; n++) { const q = r() * r(); const x = cx + (r() - 0.5) * 2 * sx * (0.3 + q), y = cy + (r() - 0.5) * 2 * sy * (0.3 + q); g.fillStyle = `rgba(132,84,38,${0.04 + r() * 0.1})`; g.fillRect(x, y, Math.max(1, u * (0.25 + r() * 0.5)), Math.max(1, u * (0.25 + r() * 0.4))); } } // foxing
-  g.globalCompositeOperation = 'source-atop'; for (let n = 0; n < 30; n++) { const side = Math.floor(r() * 4), t = r(), len = (2 + r() * 8) * u, th = (0.3 + r() * 0.7) * u; g.fillStyle = `rgba(236,214,168,${0.1 + r() * 0.14})`; // rubbed gilt / worn corners
-    if (side === 0) g.fillRect(t * W, u * 1.2, len, th); else if (side === 1) g.fillRect(t * W, H - u * 1.2 - th, len, th); else if (side === 2) g.fillRect(u * 1.2, t * H, th, len); else g.fillRect(W - u * 1.2 - th, t * H, th, len); }
-  g.restore();
 }
 
 // ---------- the BACK: the old card's reverse (the golden apple in its rune ring, a stitched night panel, the motto),
@@ -2224,9 +2397,9 @@ function agePaper(c, seed = 1, kind = 'matter') {
 const backCache = new Map();
 export function renderFormBack(form = 'paper') {
   if (backCache.has(form)) return backCache.get(form); const U = FACE_U;
-  const s = new Spr(CW, CH); drawFrame(s, 'power', false, { plaque: false, textBox: false, form }); backPanel(s);
+  const s = new Spr(CW, CH); drawFrame(s, 'power', false, { plaque: false, textBox: false, form, seed: 77 }); backPanel(s);
   illustration('back', () => backArt()).draw(s, AX, AY); const B = form === 'grimoire' || form === 'spell' ? TRIM.gold : TRIM.brass;
-  emblem(s, MED[0][0], MED[0][1], 'power', B); emblem(s, MED[1][0], MED[1][1], 'power', B);
+  emblem(s, MED[0][0], MED[0][1], 'power', B, 78); emblem(s, MED[1][0], MED[1][1], 'power', B, 79);
   s.grid(['..a..', '.aba.', 'abbba', '.aba.', '..a..'], { a: B[2], b: B[6] }, CW / 2 - 3, 156); windowCorners(s, B);
   const c = toCanvas(s, U); agePaper(c, 77, 'power'); const g = c.getContext('2d');
   ['Every action has an', 'equal and opposite', 'god.'].forEach((l, i) => txt(g, l, 60 * U, (113 + i * 12) * U, U * 7.4, '#e6dcc4', { stroke: 'rgba(12,8,6,0.9)', sw: U * 0.7 }));
@@ -2235,9 +2408,9 @@ export function renderFormBack(form = 'paper') {
 /** the hanging SPELL card's sprite (scenes/spellcard.js): the old gilt-on-indigo spell frame with no parchment leaf
  *  (its lettering is light on the starry field) and the Move's own static illustration, at `scale` canvas px a cell */
 export function spellSprite(move, scale = FACE_U) {
-  const s = new Spr(CW, CH); drawFrame(s, 'move', false, { form: 'spell', textBox: false, footer: false });
+  const ms = hashString('spell:' + (move?.key || '')); const s = new Spr(CW, CH); drawFrame(s, 'move', false, { form: 'spell', textBox: false, footer: false, seed: ms });
   if (move) { illustration('m:' + move.key, () => moveArt(move, compose)).draw(s, AX, AY); windowShade(s); }
-  windowCorners(s, TRIM.gold); emblem(s, MED[0][0], MED[0][1], 'move', TRIM.gold); emblem(s, MED[1][0], MED[1][1], 'move', TRIM.gold);
+  windowCorners(s, TRIM.gold); emblem(s, MED[0][0], MED[0][1], 'move', TRIM.gold, ms); emblem(s, MED[1][0], MED[1][1], 'move', TRIM.gold, ms + 1);
   const c = toCanvas(s, scale); agePaper(c, 31, 'move'); c.userData = { form: 'spell', U: scale, mask: maskOf(s, 'spell') }; return c;
 }
 /** the generic back used by the draw / used piles */
