@@ -122,3 +122,4 @@
 - CARDS: detailed, beautiful 2D pixel art (the earlier good card art, made better); text crisp and easy to read. Quality bar = a polished Steam release, no slop.
 - ANIMATION: ALL cinematics and animations are authored in BLENDER, physics-based and professional (baked clips played in game on the existing rigs). Order: cinematics, then Isaac, then every enemy.
 - CARDS (user, 2026-12-19, NEWEST): the 3D "living picture" card art is REJECTED. Use the OLD hand-built 2D pixel-art cards (src/gfx/cards/* at commit 5e405c9: frame, backdrops, subjects, magic, overlays) as the base and IMPROVE them. Keep current rules data and readable text.
+- CARDS (user, 2026-12-19, newest): the restored 2D cards must look MORE HAND-DRAWN: hand-inked pixel art (varying line weight, engraving hatching, irregular hand-placed shapes, painterly backdrops), no geometric/gradient-filled shapes; still crisp and readable.
