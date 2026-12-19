@@ -3,3 +3,4 @@ node_modules/
 *.log
 /tools/shots/
 /dist/
+__pycache__/
