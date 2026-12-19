@@ -342,6 +342,9 @@ export class PrologueScene extends UIScreen {
     const sc = new THREE.Scene(); let sky = null; try { const { animeSky } = await import('../models/toon.js'); sky = animeSky('garden', V(0.2, 0.06, -1)); sc.add(sky); } catch (e) { sc.background = new THREE.Color(0x9cc0ea); }
     sc.add(new THREE.HemisphereLight(0xe4eeff, 0x8a9ab8, 1.2)); const sun = new THREE.DirectionalLight(0xfbfcff, 1.8); sun.position.set(2, 4, -8); sc.add(sun); // above the clouds in clear daylight
     const clouds = this.cloudBank(sc); this.clouds = clouds;
+    // the far world below him: the ranges of the gods' country rising out of a sea of cloud to the horizon (no empty sky)
+    try { const { ridges } = await import('../models/realworld.js'); const R = ridges(V(0.2, 0.06, -1).normalize(), '#d4e6f2', ['#a8c2da', '#88a6c4', '#6c8cae']); R.position.set(6, -14, -12); R.scale.set(1.15, 3.0, 1.15); sc.add(R); } catch (e) { /* the sky alone */ }
+    this.cloudBank(sc, { n: 30, y: [-22, -16], z: [-80, -190], x: 300, s: [3.5, 6] }); // the cloud sea along the horizon, wrapping the mountains' feet
     this.world(sc); this.engine.setFx({ bloom: [0.45, 0.6, 0.82], exposure: 1.0, grade: { warmth: -0.15, vignette: 0.18, sat: 1.06, lift: [0.0, 0.006, 0.024], gain: [0.99, 1.0, 1.02], rolloff: 0.28 }, rays: { pos: V(40, 12, -200), strength: 0.4, tint: 0xf4f8ff, thresh: 0.8 } });
     audio.playMusic('menu'); audio.setAmbSet(['wind']);
     this.shot(V(0, -2, 6), V(0, 9, -30), 50, 0); this.shot(V(0, 1.2, -6), V(0, 2.5, -60), 44, 9);
@@ -371,15 +374,15 @@ export class PrologueScene extends UIScreen {
   }
   fieldOn(obj) { this.tff?.ff.dispose(); const ff = new ForceField({ scale: 0.95, well: false, vectors: 5 }); ff.setMode('apple'); this.gardenScene.add(ff.group); this.tff = { ff, obj }; }
   dropConstruct() { const C = this.con; if (!C) return; C.ff.show(false); this.tween(0.6, (u) => { C.g.scale.setScalar(Math.max(0.001, 1 - ease(u))); C.ff.update(1 / 60); }).then(() => { C.ff.dispose(); this.gardenScene.remove(C.g); }); this.con = null; }
-  cloudBank(sc) { // sculpted cumulus banks below the camera's path: flat bases, billowing faceted tops in tiers, warm sunlit crowns, violet shade
-    const top = new THREE.MeshStandardMaterial({ color: 0xfff0e2, emissive: 0x7a5048, emissiveIntensity: 0.32, roughness: 1, flatShading: true, fog: false }); const list = [];
+  cloudBank(sc, { n: count = 22, y: Y = [-22, -10], z: Z = [-20, -170], x: XW = 150, s: S = [2.2, 4.8] } = {}) { // sculpted cumulus banks below the camera's path: flat bases, billowing faceted tops in tiers, warm sunlit crowns, violet shade
+    const top = (this._cloudM ||= new THREE.MeshStandardMaterial({ color: 0xfff0e2, emissive: 0x7a5048, emissiveIntensity: 0.32, roughness: 1, flatShading: true, fog: false })); const list = [];
     const lump = (g, x, y, z, sx, sy, sz) => { const geo = new THREE.IcosahedronGeometry(1, 1); const p = geo.attributes.position; for (let v = 0; v < p.count; v++) { const yy = p.getY(v); if (yy < -0.15) p.setY(v, -0.15 - (yy + 0.15) * 0.1); p.setX(v, p.getX(v) * (1 + Math.sin(v * 1.7) * 0.06)); } geo.computeVertexNormals(); const m = new THREE.Mesh(geo, top); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = Math.random() * 3; g.add(m); };
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < count; i++) {
       const g = new THREE.Group(); const n = 3 + Math.floor(Math.random() * 3); const W = n * 1.9;
       for (let k = 0; k < n; k++) lump(g, k * 1.9 - W / 2 + 0.9, 0, (Math.random() - 0.5) * 1.2, 1.5 + Math.random() * 0.6, 0.9 + Math.random() * 0.4, 1.3); // the flat-based body
       for (let k = 0; k < n - 1; k++) lump(g, k * 1.9 - W / 2 + 1.8, 0.9 + Math.random() * 0.4, (Math.random() - 0.5) * 0.8, 1.1 + Math.random() * 0.4, 0.9 + Math.random() * 0.5, 1.0); // billows
       lump(g, (Math.random() - 0.5) * W * 0.3, 1.7 + Math.random() * 0.4, 0, 0.9, 0.8 + Math.random() * 0.4, 0.8); // the crown
-      const s = 2.2 + Math.random() * 2.6; g.scale.setScalar(s); g.position.set((Math.random() - 0.5) * 150, -10 - Math.random() * 12, -20 - Math.random() * 150); g.traverse((o) => { o.userData.noInk = true; }); sc.add(g); list.push(g);
+      const s = S[0] + Math.random() * (S[1] - S[0]); g.scale.setScalar(s); g.position.set((Math.random() - 0.5) * XW, Y[0] + Math.random() * (Y[1] - Y[0]), Z[0] + Math.random() * (Z[1] - Z[0])); g.traverse((o) => { o.userData.noInk = true; }); sc.add(g); list.push(g);
     }
     return list;
   }

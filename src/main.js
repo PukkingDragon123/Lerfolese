@@ -7,7 +7,6 @@ import { audio } from './core/audio.js';
 import { save } from './core/save.js';
 import { tweens } from './core/tween.js';
 import { setForgeRenderer } from './gfx/cardart.js';
-import { initCardPictures } from './gfx/cardscene.js';
 import { newRun, restoreRun, serializeRun, encounterFor, battleRewards, attachRun, nextAct, floorOf, AREAS } from './game/run.js';
 import { BattleScene } from './scenes/battlescene.js';
 
@@ -24,7 +23,7 @@ class Game {
     if (!this.engine.testMode) this.engine.setQuality(this.settings.quality || 'auto');
     if (this.settings.motionBlur === false) this.engine.motionBlur = 0; // Settings > Picture > Motion blur // MOBILE: phones / low-end hardware start on the low preset; 'auto' then governs resolution by frame rate
     mobileShell(this);
-    setForgeRenderer(this.engine.renderer); initCardPictures(this.engine); // the cards' living 3D pictures (one shared renderer, pooled targets)
+    setForgeRenderer(this.engine.renderer); // (cards are 2D pixel art: no living 3D pictures)
     this.engine.start(() => {});
     window.__game = this;
   }

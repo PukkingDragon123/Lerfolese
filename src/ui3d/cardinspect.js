@@ -5,8 +5,7 @@
 // scraps. Click, Esc or Back closes it (the same springs run home). Sounds: card_whoosh, whoosh_soft, page_turn (shipped).
 import * as THREE from 'three';
 import { Card3D, CARD_H, kindOf } from './cards3d.js';
-import { BigPicture, warmCardPictures } from '../gfx/cardscene.js';
-import { cardRules, PIC_WIN } from '../gfx/cardart.js';
+import { cardRules } from '../gfx/cardart.js';
 import { BASICS, POWERS, KEYWORDS, cardRarity } from '../game/data/cards.js';
 import { computeMove, flatten, describeAttack } from '../game/combos.js';
 import { audio } from '../core/audio.js';
@@ -26,13 +25,12 @@ export class CardInspect {
   /** card: the card; move: its Move (merged); from: { group } the Card3D it rises from (hidden meanwhile); live: StS live numbers */
   show(card, { move = null, from = null, live = null, freeze = null } = {}) {
     if (this.open) return; this.open = true; this.closing = false; this.t = 0; this.ct = 0; this.freeze = freeze; this.card = card; this.move = move || (card.type === 'move' ? computeMove(flatten([card])) : null); this.src = from; this.live = live;
-    const E = this.E; uiRig(E); warmCardPictures(); const W = E.uiW, H = E.uiH; this.W = W; this.H = H;
+    const E = this.E; uiRig(E); const W = E.uiW, H = E.uiH; this.W = W; this.H = H;
     const root = (this.root = new THREE.Group()); root.position.set(E.uiOX || 0, E.uiOY || 0, Z); root.scale.setScalar(K); E.ui.scene.add(root);
     this.dim = new THREE.Mesh(new THREE.PlaneGeometry(W * 3, H * 3), new THREE.MeshBasicMaterial({ color: 0x0a0608, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.dim.position.z = -2; this.dim.renderOrder = 50; root.add(this.dim); // the room darkens
     const v = (this.view = new Card3D(card, { live: true })); if (this.move && card.type === 'move') v.setFace(card, this.move); else if (live) v.refresh(null, live); v.hot = true; root.add(v.group); v.group.traverse((o) => { o.renderOrder = 55; });
     this.form = v.form; const heavy = this.form === 'grimoire' ? 6.5 : this.form === 'book' ? 7.5 : 10; v.pos = new Spring3(0, 0, 0, heavy, 0.5);
-    // the picture at full frame rate with the live rig; the shader still draws it on the card's pixel grid (4 texels a cell)
-    try { const lo = this.E.quality === 'low'; this.big = new BigPicture(card, this.move, PIC_WIN.w * (lo ? 2 : 4), PIC_WIN.h * (lo ? 2 : 4)); v.picOverride = this.big.rt.texture; } catch (e) { console.warn('inspect scene', e); this.big = null; }
+    this.big = null; // (the picture is the card's own hand-pixelled illustration: held up close it reads cell by cell)
     const fromM = from?.group; if (fromM) { fromM.updateMatrixWorld(true); const p = fromM.getWorldPosition(new THREE.Vector3()); root.updateMatrixWorld(true); root.worldToLocal(p); this.p0 = { x: p.x, y: p.y, z: 0, s: (fromM.scale.x || 1) / K, rz: fromM.rotation.z }; fromM.visible = false; } else this.p0 = { x: 0, y: -H - 4, z: 0, s: 0.8, rz: 0.3 };
     const s = Math.min(3.4, (H * 2 - 1.6) / CARD_H); this.p1 = { x: -W * 0.3, y: 0, z: 3.0, s, rz: -0.03 }; // held up close: the pixel art reads cell by cell
     v.pos.snap(this.p0.x, this.p0.y, this.p0.z); v.sc.set(this.p0.s); v.rz.set(this.p0.rz || 0); v.target = { ...this.p0 }; v.flip.set(1);
@@ -81,7 +79,7 @@ export function inspectCard(game, card, opts = {}) { if (CURRENT?.open) return C
 
 // ---------------------------------------------------------------- debug: ?scene=cards (the forms side by side; &inspect=id [&freeze=s] opens one)
 export function cardShowcase(game) {
-  const E = game.engine; const q = new URLSearchParams(location.search); uiRig(E); warmCardPictures();
+  const E = game.engine; const q = new URLSearchParams(location.search); uiRig(E);
   E.world.scene.background = new THREE.Color(0x3a2a24); E.world.scene.fog = null;
   const ids = (q.get('ids') || 'apple,stone,sound,catalyst,golden_apple,first_law').split(','); const cards = ids.map((id, i) => ({ uid: 'show' + i, id, type: POWERS[id] ? 'power' : 'basic', up: 0 }));
   if (q.get('spell') !== '0') cards.push({ uid: 'showS', type: 'move', up: 0, comps: [{ id: 'apple', up: 0 }, { id: 'force', up: 0 }, { id: 'spin', up: 0 }], name: '' });

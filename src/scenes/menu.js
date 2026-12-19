@@ -16,6 +16,7 @@ import * as F from '../models/flora.js';
 import { plantField } from '../gfx/plants.js';
 import { groundTex, barkTex, leafTex } from '../gfx/pixeltex.js';
 import { Motes } from '../gfx/motes.js';
+import { bakeImpostors, impostorForest } from '../gfx/impostor.js';
 import { Tag } from '../ui3d/worldkit.js';
 import { uiPos } from '../ui3d/craft.js';
 import { audio } from '../core/audio.js';
@@ -160,8 +161,8 @@ export class LoadingScene extends UIScreen {
     const fill = new THREE.DirectionalLight(0xc6d6ff, 0.55); fill.position.set(2.2, 1.2, 2.6);
     sc.add(sun, sun.target, fill, new THREE.HemisphereLight(0xbcd2ff, 0x8a8a52, 0.8));
     // the ground: warm golden-olive turf, the bare soil patch under the apple, its juice stain
-    const gt = own(groundTex('meadow').clone()); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(40 * 1.15, 40 * 1.15); gt.needsUpdate = true;
-    const gm = own(new THREE.MeshToonMaterial({ map: gt, color: '#ead9a0', gradientMap: T.gradientMap([0.55, 0.8, 1.0]) })); const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(40, 40)), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.noInk = true; sc.add(ground); this.ground = ground;
+    const gt = own(groundTex('meadow').clone()); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(110 * 1.15, 110 * 1.15); gt.needsUpdate = true;
+    const gm = own(new THREE.MeshToonMaterial({ map: gt, color: '#ead9a0', gradientMap: T.gradientMap([0.55, 0.8, 1.0]) })); const ground = new THREE.Mesh(own(new THREE.PlaneGeometry(110, 110)), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.noInk = true; sc.add(ground); this.ground = ground;
     const soilM = own(new THREE.MeshToonMaterial({ map: own(soilTexture()), alphaTest: 0.5, gradientMap: T.gradientMap([0.55, 0.8, 1.0]), polygonOffset: true, polygonOffsetFactor: -2 })); const soil = new THREE.Mesh(own(new THREE.PlaneGeometry(1.0, 1.0)), soilM); soil.rotation.x = -Math.PI / 2; soil.position.y = 0.002; soil.receiveShadow = true; soil.userData.noInk = true; sc.add(soil);
     this.stainM = own(new THREE.MeshToonMaterial({ map: own(stainTexture()), alphaTest: 0.99, gradientMap: T.gradientMap([0.55, 0.8, 1.0]), polygonOffset: true, polygonOffsetFactor: -4 })); this.stain = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), this.stainM); this.stain.rotation.x = -Math.PI / 2; this.stain.position.y = 0.004; this.stain.receiveShadow = true; this.stain.userData.noInk = true; sc.add(this.stain);
     // the old tree behind, its roots snaking over the ground towards the fruit; more of the garden beyond
@@ -170,6 +171,12 @@ export class LoadingScene extends UIScreen {
       const bm = own(new THREE.MeshToonMaterial({ map: barkTex('oak'), color: '#c8b8a0', gradientMap: T.gradientMap([0.45, 0.75, 1.0]) }));
       for (const [pts, r0, r1] of [[[[-1.55, 0.05, -2.35], [-1.15, 0.03, -1.7], [-0.95, 0.01, -1.15], [-0.62, -0.01, -0.78], [-0.42, -0.02, -0.66]], 0.12, 0.025], [[[-1.35, 0.05, -2.45], [-0.6, 0.02, -2.2], [0.25, 0.01, -1.5], [0.7, -0.01, -1.05], [0.95, -0.02, -0.9]], 0.1, 0.02], [[[-1.9, 0.05, -2.3], [-2.2, 0.02, -1.5], [-1.85, 0.0, -0.6], [-1.3, -0.01, -0.15], [-1.0, -0.02, 0.15]], 0.11, 0.022], [[[-0.95, -0.01, -1.15], [-0.4, 0.0, -1.3], [-0.05, -0.02, -1.0]], 0.035, 0.012]]) {
         const m = new THREE.Mesh(own(rootGeo(pts.map((p) => V(...p)), r0, r1)), bm); m.castShadow = m.receiveShadow = true; sc.add(m); } }
+    // the orchard goes on behind (no bare horizon between the trunks): rows of apple trees, olives and cypresses as baked
+    // impostors (the same flora models; one draw call), thinning into the cool daylight haze
+    try { const IM = bakeImpostors(this.engine.renderer, [['apple', 0], ['apple', 2], ['olive', 0], ['cypress', 1], ['oak', 0], ['laurel', 1]].map(([kind, v]) => ({ kind, v, lod: 1, yaw: v * 1.9 })), { cell: 192 }); const items = []; const r = mulberry32(77);
+      for (let k = 0; k < 2400 && items.length < 300; k++) { const a = -Math.PI / 2 + (r() - 0.5) * 2.9, d = 17 + Math.pow(r(), 0.8) * 34; const x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > -9) continue;
+        const row = Math.abs(((x * 0.21 + 100) % 1) - 0.5) < 0.2; const kk = r(); items.push({ x, y: 0, z, s: 0.95 + r() * 0.6, cell: d < 28 && row ? (kk < 0.5 ? 0 : 1) : kk < 0.3 ? 2 : kk < 0.5 ? 3 : kk < 0.75 ? 4 : kk < 0.88 ? 5 : 0 }); }
+      const W = impostorForest(IM, items, { soft: [30, 70], softK: 1.0 }); W.userData.noInk = true; sc.add(W); this.own.push(IM); } catch (e) { console.warn('loading far orchard skipped', e); }
     // the canopy above (never in view): leaf sprays that only cast shadows, with a gap over the apple for the light to fall through
     { const lt = own(leafTex('apple').clone()); lt.wrapS = lt.wrapT = THREE.RepeatWrapping; lt.repeat.set(10, 10); lt.needsUpdate = true; const y = 3.4, k = y / SUN.y;
       const cm = own(new THREE.MeshBasicMaterial({ map: lt, alphaTest: 0.5, colorWrite: false, depthWrite: false, side: THREE.DoubleSide })); const can = new THREE.Mesh(own(new THREE.RingGeometry(0.55, 5, 48, 2)), cm); can.rotation.x = -Math.PI / 2; can.position.set(SUN.x * k, y, SUN.z * k); can.castShadow = true; can.userData.noInk = true; can.userData.noAO = true; sc.add(can); this.canopy = can; }

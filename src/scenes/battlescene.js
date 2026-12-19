@@ -18,7 +18,6 @@ import { stageLights, ContactShadows, GRADE_BATTLE, EXPOSURE } from '../gfx/ligh
 import { FX3D } from '../gfx/fx3d.js';
 import { HandView, cardBackTex, liveStats } from '../ui3d/cards3d.js';
 import { inspectCard } from '../ui3d/cardinspect.js'; // cards remake: click a card to hold it and see its power
-import { warmCardPictures } from '../gfx/cardscene.js';
 import { Pile } from '../ui3d/kit.js';
 import { hud, BattleHUD, chapterTitle } from '../ui3d/hud.js';
 import { FloatNumbers, FloatSpeech } from '../ui3d/floatlabel.js';
@@ -178,7 +177,7 @@ export class BattleScene {
     ui.pointerPlane = (z = 4) => { const ndc = this.input.ndc; const cam = this.engine.ui.camera; const v = new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(cam).sub(cam.position).normalize(); const t = (z - cam.position.z) / v.z; return cam.position.clone().addScaledVector(v, t); };
     // shared UI light rig: key light + ambient + rim, and a shadow catcher behind the physical objects
     uiRig(this.engine);
-    this.hand = new HandView(ui); warmCardPictures();
+    this.hand = new HandView(ui);
     this.drawPile = new Pile('DRAW', cardBackTex()); this.discardPile = new Pile('USED', cardBackTex()); ui.root.add(this.drawPile.group, this.discardPile.group);
     hud.attach(this.engine, this.input); hud.clear();
     const enc = this.encounter; this.hudB = new BattleHUD({ floor: (this.runData.stats.floors || 0) + 1, kind: enc.kind, onEnd: () => this.endTurn(), plain: !!enc.tutorial });

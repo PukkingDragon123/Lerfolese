@@ -5,6 +5,7 @@
 //   const P = buildCreation(); scene = P.scene; P.update(dt, t); P.touch(k 0..1) closes the gap; P.spots = { hands, kid, god }
 import * as THREE from 'three';
 import { createKidIsaac, createGod } from '../models/npcs/story.js';
+import { tree } from '../models/flora.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const h2 = (x, y, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -13,8 +14,26 @@ function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.wid
 export function buildCreation() {
   const api0 = { kidY: 0.6 };
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd4d8dc); scene.fog = new THREE.Fog(0xd4d8dc, 24, 64);
-  // the plaster sky: warm lime-white, a band of grey-blue haze low on the left, soft cloud banks
-  const sky = canvasTex(160, 90, (x, y) => { const u = x / 160, v = y / 90; let c = [226, 218, 200]; const haze = Math.exp(-Math.pow((v - 0.42) / 0.12, 2)) * Math.max(0, 1 - u * 1.8); c = c.map((k, i) => k * (1 - haze * 0.4) + [150, 168, 186][i] * haze * 0.4); const cl = Math.sin(u * 9 + Math.sin(v * 7) * 2) * Math.cos(v * 11 - u * 3); if (cl > 0.55) c = c.map((k) => k * 1.03 + 4); c = c.map((k) => k * (0.97 + h2(x >> 1, y >> 1) * 0.05)); return c; });
+  // the fresco's world (painted on the plaster, behind the figures): a muted fresco-blue sky with lit cumulus banks, three
+  // ranges of hills fading into the lime-white haze (aerial perspective), cypress rows and a little white temple on a far
+  // hill, terraced fields below; plaster grain over all. (The figures stay the subject: the land sits low, the sky is quiet.)
+  const vn = (x, y, s) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); const a = h2(xi, yi, s), b = h2(xi + 1, yi, s), c = h2(xi, yi + 1, s), d = h2(xi + 1, yi + 1, s); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
+  const fbm = (x, y, s) => vn(x, y, s) * 0.55 + vn(x * 2.1, y * 2.1, s + 1) * 0.28 + vn(x * 4.3, y * 4.3, s + 2) * 0.17;
+  const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k); const clamp = (v) => Math.max(0, Math.min(1, v));
+  const SW = 480, SH = 270; const hill = (u, base, amp, f, s) => base - amp * (fbm(u * f, 0.5, s) - 0.35); // v of a ridge line
+  const temple = (u, v) => { const tu = 0.47, tv = hill(0.47, 0.54, 0.14, 4, 11) + 0.004; const dx = (u - tu) * SW, dy = (v - tv) * SH; // a tiny Doric temple (columns, pediment)
+    if (dy > -5 && dy < -1 && Math.abs(dx) < 7) return Math.round(dx + 7) % 2 ? [236, 230, 216] : [176, 172, 168]; if (dy >= -1 && dy < 0.5 && Math.abs(dx) < 8) return [214, 208, 194]; if (dy > -8 && dy <= -5 && Math.abs(dx) < 8 - (-5 - dy) * 2.4) return [226, 220, 204]; return null; };
+  const sky = canvasTex(SW, SH, (x, y) => { const u = x / SW, v = y / SH;
+    let c = mix([132, 156, 178], [230, 222, 204], clamp((v - 0.18) / 0.42)); // fresco blue overhead, lime-white haze at the horizon
+    const band = Math.exp(-Math.pow((v - 0.36) / 0.14, 2)); const cd = fbm(u * 7 + 3, v * 13, 5) * (0.55 + band * 0.75) - 0.52; // cumulus banks
+    if (cd > 0) { const lit = fbm(u * 7 + 3 - 0.08, v * 13 - 0.16, 5) * (0.55 + band * 0.75) - 0.52 - cd; const k = clamp(cd * 6); c = mix(c, lit < 0 ? [244, 240, 230] : [188, 190, 204], k * 0.85); }
+    const L1 = hill(u, 0.54, 0.14, 4, 11), L2 = hill(u, 0.615, 0.06, 7, 12), L3 = hill(u, 0.69, 0.05, 9, 13); // far, mid and near ranges
+    const t = temple(u, v); if (t) c = t;
+    else if (v > L3) { const k = clamp((v - L3) / 0.25); c = mix([120, 132, 92], [92, 80, 58], k); if (Math.sin(v * 120 + fbm(u * 6, v * 4, 14) * 9) > 0.6) c = c.map((q) => q * 0.9); } // terraced fields, umber below
+    else if (v > L2) { c = mix([132, 148, 124], [150, 160, 140], clamp((L3 - v) / 0.06)); }
+    else if (v > L1) { c = mix([142, 162, 184], [186, 194, 200], clamp((L2 - v) / 0.1)); if (v - L1 < 0.012 && fbm(u * 30, 1, 15) > 0.5) c = [214, 220, 226]; } // far blue ranges, a lit crest
+    for (const [L, sp, sd, h, col] of [[L2, 0.021, 21, 16, [70, 92, 70]], [L3, 0.017, 22, 22, [58, 78, 54]]]) { const cu = Math.round(u / sp) * sp; if (h2(Math.round(u / sp), sd) < 0.45) continue; const top = hill(cu, L === L2 ? 0.615 : 0.69, L === L2 ? 0.06 : 0.05, L === L2 ? 7 : 9, L === L2 ? 12 : 13) + 0.004; const dy = (top - v) * SH, dx = Math.abs(u - cu) * SW, hh = h * (0.7 + h2(Math.round(u / sp), sd + 1) * 0.5); if (dy > 0 && dy < hh && dx < 2.4 * Math.sin(Math.PI * Math.min(1, (dy + 2) / (hh + 2)))) c = dx < 0.9 ? col.map((q) => q * 1.12) : col; } // cypress rows
+    return c.map((k) => k * (0.95 + h2(x >> 1, y >> 1) * 0.07)); });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(48, 27), new THREE.MeshBasicMaterial({ map: sky, fog: false, toneMapped: false })); back.position.set(0, 2.5, -14); back.userData.noInk = true; scene.add(back);
   // light: a clear white high key from the upper left (the chapel windows), a cool soft sky fill, a soft neutral bounce from below
   const key = new THREE.DirectionalLight(0xfbfcff, 2.6); key.position.set(-6, 9, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -9, right: 9, top: 7, bottom: -5, near: 1, far: 40 }); key.shadow.bias = -0.0006; scene.add(key);
@@ -26,6 +45,14 @@ export function buildCreation() {
   eg.computeVertexNormals();
   const earth = new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ map: earthT, roughness: 0.95, flatShading: true })); earth.scale.set(5.2, 1.6, 3.2); earth.position.set(-5.4, -1.0, -0.6); earth.rotation.z = 0.32; earth.castShadow = earth.receiveShadow = true; scene.add(earth);
   const ridge = earth.clone(); ridge.scale.set(4, 1.1, 2.4); ridge.position.set(-7.6, -0.2, -2.6); ridge.rotation.z = 0.45; scene.add(ridge);
+  // the middle distance: an old olive leaning off the ridge (framing the left), weathered rocks on the slope, and banks of
+  // faceted cumulus round the god (he arrives in his clouds) and far off behind the earth
+  { scene.updateMatrixWorld(true); const ol = tree('olive', { v: 1, s: 1.05 }); const rc = new THREE.Raycaster(V(-8.6, 12, -3.4), V(0, -1, 0)); const hit = rc.intersectObjects([earth, ridge])[0]; ol.position.set(-8.6, hit ? hit.point.y - 0.1 : 0.4, -3.4); ol.rotation.set(0, 0.6, 0.12); ol.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(ol);
+    const rockM = new THREE.MeshStandardMaterial({ map: earthT, color: 0xb8ae9c, roughness: 0.95, flatShading: true });
+    for (const [x, z, s] of [[-6.4, 0.9, 0.42], [-1.6, 1.3, 0.26], [-5.2, -2.0, 0.55], [-9.8, -1.2, 0.7]]) { const rg = new THREE.DodecahedronGeometry(1, 0); const rp = rg.attributes.position; for (let i = 0; i < rp.count; i++) rp.setY(i, Math.max(-0.35, rp.getY(i) * 0.62)); rg.computeVertexNormals(); const rk = new THREE.Mesh(rg, rockM); rk.scale.setScalar(s); rk.rotation.y = x; const h = new THREE.Raycaster(V(x, 12, z), V(0, -1, 0)).intersectObjects([earth, ridge])[0]; rk.position.set(x, h ? h.point.y : -0.6, z); rk.castShadow = rk.receiveShadow = true; scene.add(rk); }
+    const cm = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, emissive: 0x6a7488, emissiveIntensity: 0.22, roughness: 1, flatShading: true });
+    const lump = (g, x, y, z, sx, sy, sz, sd) => { const geo = new THREE.IcosahedronGeometry(1, 1); const p = geo.attributes.position; for (let v = 0; v < p.count; v++) { const yy = p.getY(v); if (yy < -0.2) p.setY(v, -0.2 - (yy + 0.2) * 0.15); p.setX(v, p.getX(v) * (1 + (h2(v, sd) - 0.5) * 0.14)); } geo.computeVertexNormals(); const m = new THREE.Mesh(geo, cm); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = h2(sd, v0) * 3; m.receiveShadow = true; g.add(m); };
+    const v0 = 3; for (const [x, y, z, s, n] of [[5.6, -0.9, -3.6, 1.0, 4], [8.6, 1.9, -6.5, 1.3, 4], [3.6, -1.8, -1.6, 0.7, 3], [9.2, -1.4, -3.0, 0.9, 3], [-10.5, 4.6, -9.5, 0.9, 3], [6.8, 4.8, -9.0, 0.8, 3]]) { const g = new THREE.Group(); for (let k = 0; k < n; k++) lump(g, (k - (n - 1) / 2) * 1.5, 0, (h2(k, x) - 0.5) * 0.8, 1.2 + h2(k, y) * 0.4, 0.75 + h2(k, z) * 0.3, 1.0, k + x * 7); for (let k = 0; k < n - 1; k++) lump(g, (k - (n - 2) / 2) * 1.5, 0.75, 0, 0.9, 0.75, 0.8, k + 40 + x); g.scale.setScalar(s); g.position.set(x, y, z); scene.add(g); } }
   // ISAAC, reclining on his elbow, reaching out with a limp, hopeful hand
   const kid = createKidIsaac(); const kyaw = new THREE.Group(); const kpitch = new THREE.Group(); kyaw.add(kpitch); kpitch.add(kid.root); scene.add(kyaw);
   kyaw.position.set(-3.0, 0.62, 0.6); kyaw.scale.setScalar(1.25); { scene.updateMatrixWorld(true); const rc = new THREE.Raycaster(V(-3.0, 12, 0.6), V(0, -1, 0)); const hit = rc.intersectObjects([earth, ridge])[0]; if (hit) kyaw.position.y = hit.point.y + 0.02; } api0.kidY = kyaw.position.y; /* he lies ON the slope */ kyaw.rotation.y = Math.PI / 2 - 0.35; kpitch.rotation.x = -1.02; kid.root.position.y = -0.62; kid.st.tremble = 0;
