@@ -63,6 +63,7 @@ export function buildCreation() {
     add('chest', -0.12, 0.1); add('head', 0.1, 0.25, 0.12); add('spine', 0.05, 0.12);
   };
   kid.setExpr('think');
+  kid.holdClip('recline', () => api.gap * kid.clipDur('recline')); // the baked reach (tools/blender/anim/kid.py): limp hand -> reaching, scrubbed by the touch; kid.pose is its fallback
   // THE WHITE ONE, flying out of the swirl of his cloak, reaching back
   const god = createGod(); const gyaw = new THREE.Group(); const gpitch = new THREE.Group(); gyaw.add(gpitch); gpitch.add(god.root); scene.add(gyaw);
   gyaw.position.set(2.3, 1.55, 0.1); gyaw.scale.setScalar(1.3); gyaw.rotation.y = -Math.PI / 2 + 0.3; gpitch.rotation.x = 1.2; god.root.position.y = -1.05;

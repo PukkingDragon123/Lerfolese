@@ -582,12 +582,12 @@ export class BattleScene {
         hud.feed(`${mv.name}${kind === 'self' ? ' on Sir Isaac' : kind === 'field' ? ' takes the field' : ''}`, 'hit'); audio.play('card_whoosh'); S._throwNext = null;
         if (kind === 'attack' && S.reck) { // the cards burn into the reckoner; the count-up runs (fx.score), THEN he throws
           const k = S.reck.k; S.hand.removeViews(slot.cards.map((c) => c.uid), { x: 0, y: S.reck.yc - 2.9 * k, s: 0.3, flip: 0 }); S.prof.setExpr('think');
-          S._throwNext = async () => { const act = S.halo ? FLIGHT_ACT[FLIGHT[S._lastScore?.hand?.id] || 'arc'] || 'throw' : 'throw'; const imp = S.prof.act(act) ?? 0.6; S.prof.setExpr('smug'); await tweens.wait(Math.max(0.18, imp - 0.42)); S.prof.recoil?.(0.8); await S.throwProjectile(mv, target); };
+          S._throwNext = async () => { const act = S.halo ? FLIGHT_ACT[FLIGHT[S._lastScore?.hand?.id] || 'arc'] || 'throw' : 'throw'; const imp = S.prof.act(act) ?? 0.6; S.prof.setExpr('smug'); await tweens.wait(imp); /* the clip's release frame: the shot leaves his hand */ S.prof.recoil?.(0.8); await S.throwProjectile(mv, target); };
           await tweens.wait(0.12); return;
         }
         S.hand.removeViews(slot.cards.map((c) => c.uid), { x: to.x, y: to.y, s: 0.3, flip: 0 });
-        S.prof.act(kind === 'attack' ? 'throw' : kind === 'self' && mv.comps.some((c) => /apple/.test(c.id)) ? 'eat' : 'cast'); S.prof.setExpr(kind === 'attack' ? 'smug' : 'think');
-        await tweens.wait(0.18);
+        const imp = S.prof.act(kind === 'attack' ? 'throw' : kind === 'self' && mv.comps.some((c) => /apple/.test(c.id)) ? 'eat' : 'cast'); S.prof.setExpr(kind === 'attack' ? 'smug' : 'think');
+        await tweens.wait(kind === 'attack' ? imp ?? 0.6 : 0.18); // an attack leaves his hand on the throw clip's release frame
         if (kind === 'attack') await S.throwProjectile(mv, target);
       },
       eureka(mv) { S.eureka(mv); },

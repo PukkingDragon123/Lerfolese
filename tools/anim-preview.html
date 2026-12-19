@@ -3,38 +3,48 @@
 <style>body{margin:0;background:#1d2128;font:13px sans-serif;color:#dde}#lab div{position:absolute;left:4px;padding:2px 6px;background:#0008;border-radius:3px}</style></head>
 <body><canvas id="c"></canvas><div id="lab"></div>
 <script type="module">
-// Filmstrip of Isaac's baked Blender clips, rendered by the GAME's own rig + professor update (clips blended with the
-// live procedural layers exactly as in battle). Rows: clips, 6 frames each. window.__stats: foot-plant drift per row.
+// Filmstrip of the baked Blender clips, rendered by the GAME's own rigs and updates (clips blended with the live
+// procedural layers exactly as in game). ?who=isaac (battle acts) | kid | teacher (the prologue people, driven through
+// their story API: walkTo / act / sit / read / holdClip). Rows: clips, N frames each. window.__stats: foot-plant drift.
 import '../src/core/binfetch.js';
 import * as THREE from 'three';
 import { createProfessor } from '../src/models/professor.js';
+import { createKidIsaac, createTeacher } from '../src/models/npcs/story.js';
 import { loadClips } from '../src/models/limbo/rig.js';
 const q = new URLSearchParams(location.search); const CW = +(q.get('w') || 170), CH = +(q.get('h') || 230), N = +(q.get('n') || 6);
+const WHO = q.get('who') || 'isaac', STORY = WHO !== 'isaac';
 const ROWS = (q.get('rows') || 'idle,walk,run,throw,hit,cast').split(',');
+const GEST = { eat: 'reach' }; const SEATED = ['sitread', 'sit', 'lookup', 'scream'];
 const cv = document.getElementById('c'); const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); R.setSize(CW * N, CH * ROWS.length); R.shadowMap.enabled = true; R.setScissorTest(true);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fb4c8);
 const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(3, 8, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); scene.add(sun, sun.target, new THREE.HemisphereLight(0xcfe2ff, 0x5a4a38, 1.4));
 const gnd = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x8a8f6a })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; scene.add(gnd);
 const grid = new THREE.GridHelper(200, 800, 0x3c4030, 0x5c6248); grid.position.y = 0.002; scene.add(grid);
 const cam = new THREE.PerspectiveCamera(30, CW / CH, 0.1, 100);
-const set = await loadClips('isaac'); const C = set?.clips || {};
+const bench = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.47, 0.4), new THREE.MeshStandardMaterial({ color: 0x6a5038 })); bench.castShadow = bench.receiveShadow = true; scene.add(bench); bench.visible = false;
+const set = await loadClips(WHO); const C = set?.clips || {};
 const stats = {}; const lab = document.getElementById('lab');
 const STEP = 1 / 60; const HEEL = new THREE.Vector3(0, -0.1, -0.05), BALL = new THREE.Vector3(0, -0.1, 0.12); // contact points in the foot bone (rig units)
 for (let r = 0; r < ROWS.length; r++) {
-  const name = ROWS[r]; const P = createProfessor(); scene.add(P.root); P.setIdleMode('ready'); await new Promise((res) => setTimeout(res, 0));
-  const side = name === 'walk' || name === 'run'; const spd = name === 'walk' ? 1.2 : name === 'run' ? 3.6 : 0;
-  P.root.position.set(r * 6, 0, 0); P.root.rotation.y = side ? Math.PI / 2 : 0.55; if (side) P.face(Math.PI / 2);
-  const step = () => { if (spd) P.root.position.x += spd * STEP; P.update(STEP); };
+  const name = ROWS[r]; const P = STORY ? (WHO === 'kid' ? createKidIsaac() : createTeacher()) : createProfessor(); P.root.name = 'actor'; scene.add(P.root); if (!STORY) P.setIdleMode('ready'); await new Promise((res) => setTimeout(res, 0));
+  const side = name === 'walk' || name === 'run' || name === 'stop'; const spd = name === 'walk' ? (STORY ? 1.5 : 1.2) : name === 'run' || name === 'stop' ? (STORY ? 3.3 : 3.6) : 0;
+  P.root.position.set(r * 6, 0, 0); P.root.rotation.y = side ? Math.PI / 2 : 0.55; if (side && !STORY) P.face(Math.PI / 2);
+  const seat = STORY && SEATED.includes(name); if (seat) { P.sit(0.47); P.read(name !== 'sit'); P.caneFree = { top: new THREE.Vector3(r * 6 + 0.4, 0.95, 0.3), tip: new THREE.Vector3(r * 6 + 0.55, 0, 0.45) }; }
+  let tt = 0; if (name === 'recline') { P.holdClip('recline', () => tt); P.root.rotation.x = -1.02; P.root.position.y = 0.55; }
+  const step = () => { if (spd && !STORY) P.root.position.x += spd * STEP; P.update(STEP); };
+  if (STORY && spd) P.walkTo(new THREE.Vector3(r * 6 + (name === 'stop' ? 7.5 : 60), 0, 0), spd);
   for (let i = 0; i < 120; i++) step(); // settle into the clip blend
-  if (spd) P.locomote(spd); if (spd) for (let i = 0; i < 90; i++) step(); // reach the steady gait
-  const dur = C[name]?.dur || 1; const span = side ? P.stride / spd : name === 'idle' ? 4 : dur + 0.1;
-  if (!side && name !== 'idle') P.act(name === 'hit' ? 'hurt' : name);
+  if (spd && !STORY) P.locomote(spd); if (spd && !STORY) for (let i = 0; i < 90; i++) step(); // reach the steady gait
+  if (name === 'stop') { while (!P.st.brk && P.walking) step(); window.__brk = P.st.brk && { d: +P.st.brk.d.toFixed(3), Dw: +((C.stop?.brake?.dist || 0) * P.sc).toFixed(3), cph: +P.st.cph.toFixed(3), mir: P.st.stopMir }; } // up to the moment the skid begins
+  const dur = C[name]?.dur || 1; const stride = STORY ? (C[name]?.stride || 1) * P.sc : P.stride; const span = name === 'stop' ? dur : side ? stride / spd : name === 'idle' || name === 'sitread' || name === 'sit' ? 4 : dur + 0.1;
+  if (seat && name !== 'sitread' && name !== 'sit') { P.read(false); P.act(name); }
+  else if (!side && name !== 'idle' && name !== 'recline' && name !== 'sitread' && name !== 'sit') P.act(STORY ? GEST[name] || name : name === 'hit' ? 'hurt' : name, q.get('dir') ? { dir: +q.get('dir') } : {});
   const feet = ['footL', 'footR'].map(() => ({ min: 9, pts: [] })); let t = 0;
   for (let c = 0; c < N; c++) {
-    const at = (c / (N - 1)) * span * 0.999; while (t < at) { step(); t += STEP; ['footL', 'footR'].forEach((b, i) => { const fb = P.root.getObjectByName(b); feet[i].pts.push([HEEL, BALL].map((v) => fb.localToWorld(v.clone()))); }); }
+    const at = (c / (N - 1)) * span * 0.999; while (t < at) { step(); t += STEP; tt = t; ['footL', 'footR'].forEach((b, i) => { const fb = P.root.getObjectByName(b); feet[i].pts.push([HEEL, BALL].map((v) => fb.localToWorld(v.clone()))); }); }
     P.root.updateMatrixWorld(true); const o = P.root.position; const vx = side ? 0 : Math.sin(0.55) * 0;
     if (q.get('view') === 'right' && !side) { cam.position.set(o.x - 3.6, 1.3, 3.4); cam.lookAt(o.x, 0.95, 0.2); } else if (side || q.get('view') === 'side') { cam.position.set(o.x, 1.0, side ? 5.2 : 0); if (!side) cam.position.x = o.x + 5.2; cam.lookAt(o.x, 0.92, 0); } else { cam.position.set(o.x + 2.2, 1.25, 4.6); cam.lookAt(o.x, 0.9, 0); }
-    for (const ch of scene.children) if (ch.name === 'professor') ch.visible = ch === P.root;
+    for (const ch of scene.children) if (ch.name === 'actor') ch.visible = ch === P.root; bench.visible = seat; bench.position.set(o.x, 0.235, -0.05);
     R.setViewport(c * CW, (ROWS.length - 1 - r) * CH, CW, CH); R.setScissor(c * CW, (ROWS.length - 1 - r) * CH, CW, CH); R.render(scene, cam);
   }
   // foot-plant drift: while an ankle sits at its lowest (the flat-foot phase) it must not move over the ground

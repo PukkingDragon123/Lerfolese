@@ -42,8 +42,9 @@ def to_three(mbl):
 
 
 class Rig:
-    def __init__(self, path, tails=None, mesh=True):
+    def __init__(self, path, tails=None, mesh=True, ik=True):
         bpy.ops.wm.read_factory_settings(use_empty=True)
+        self.use_ik = ik
         self.J = json.load(open(path))
         self.sc = bpy.context.scene
         self.sc.render.fps = FPS
@@ -90,7 +91,7 @@ class Rig:
                 eb[b['name']].parent = eb[b['parent']]
         self.ctrl = []
         for s in ('L', 'R'):  # foot IK targets share the foot's rest frame (Copy Rotation is then exact); poles point up
-            if 'foot' + s not in eb:
+            if 'foot' + s not in eb or not self.use_ik:
                 continue
             c = arm.edit_bones.new('CTRL_foot' + s)
             c.head, c.tail, c.roll = eb['foot' + s].head, eb['foot' + s].tail, eb['foot' + s].roll
@@ -158,6 +159,11 @@ class Rig:
         self.body = mo
 
     # ------------------------------------------------------------------ authoring in the game's convention
+    @staticmethod
+    def C3T_of(v):
+        """a Blender-space point -> three coords"""
+        return C3T @ Vector(v)
+
     def pb(self, n):
         return self.ob.pose.bones[n]
 
@@ -319,8 +325,11 @@ class Rig:
 
 
 def write_glb(path, rig, clips, meta=None):
-    """clips: [{name, rot: {bone: [Quaternion]}, pos: {bone: [Vector]}, extras}] at 30 fps. Rotations int16-normalised,
-    constant tracks collapse to one key, near-rest constant tracks are dropped."""
+    """clips: [{name, rot: {bone: [Quaternion]}, pos: {bone: [Vector]}, extras, fps?}] sampled at the clip's fps (30, or 15
+    for slow clips). Rotations int16-normalised, constant tracks collapse to one key, near-rest constant tracks are
+    dropped; each clip's data sits in ONE bufferView in a packed layout (src/models/limbo/rig.js parseClips reads it):
+    glTF-shaped (a .glb container, nodes, accessors) but the animations carry extras.pack instead of per-bone samplers,
+    so the pack stays lean (the per-track JSON was a third of the file)."""
     J = rig.J
     names = [b['name'] for b in J['bones']]
     nodes = []
@@ -334,13 +343,25 @@ def write_glb(path, rig, clips, meta=None):
     roots = [i for i, b in enumerate(J['bones']) if not b['parent']]
     buf = bytearray()
     views, accs = [], []
+    cur = {'view': None, 'start': 0}
+
+    def begin():
+        while len(buf) % 8:
+            buf.append(0)
+        cur['start'] = len(buf)
+        views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': 0})
+        cur['view'] = len(views) - 1
+
+    def end():
+        views[cur['view']]['byteLength'] = len(buf) - cur['start']
 
     def add(data, comp, count, typ, norm=False, mn=None, mx=None):
-        while len(buf) % 4:
+        while (len(buf) - cur['start']) % 4:
             buf.append(0)
-        views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': len(data)})
+        a = {'bufferView': cur['view'], 'componentType': comp, 'count': count, 'type': typ}
+        if len(buf) - cur['start']:
+            a['byteOffset'] = len(buf) - cur['start']
         buf.extend(data)
-        a = {'bufferView': len(views) - 1, 'componentType': comp, 'count': count, 'type': typ}
         if norm:
             a['normalized'] = True
         if mn is not None:
@@ -348,30 +369,37 @@ def write_glb(path, rig, clips, meta=None):
         accs.append(a)
         return len(accs) - 1
     anims = []
-    for c in clips:
+    for c in clips:  # PACKED: per clip one int16 block [frame][bone][xyzw] for the animated bones, one quat each for the
+        fps = c.get('fps', FPS)  # held ones, float hips translation; the bone lists ride in extras.pack (no per-track JSON)
+        begin()
         n = len(next(iter(c['rot'].values())))
-        tk = add(struct.pack('<%df' % n, *[i / FPS for i in range(n)]), 5126, n, 'SCALAR', mn=[0], mx=[(n - 1) / FPS])
-        t1 = add(struct.pack('<f', 0.0), 5126, 1, 'SCALAR', mn=[0], mx=[0])
-        samplers, channels = [], []
+        anim_b, const_b, av, cv = [], [], [], []
         for bn, qs in c['rot'].items():
-            rest = Quaternion((J['bones'][names.index(bn)]['localQuat'][3], *J['bones'][names.index(bn)]['localQuat'][:3]))
+            lq = J['bones'][names.index(bn)]['localQuat']
+            rest = Quaternion((lq[3], *lq[:3]))
             const = all(abs(q.dot(qs[0])) > 0.999995 for q in qs)
             if const and abs(qs[0].dot(rest)) > 0.999995:
                 continue
-            seq = qs[:1] if const else qs
-            vals = []
-            for q in seq:
-                for v in (q.x, q.y, q.z, q.w):
-                    vals.append(max(-32767, min(32767, round(v * 32767))))
-            o = add(struct.pack('<%dh' % len(vals), *vals), 5122, len(seq), 'VEC4', norm=True)
-            samplers.append({'input': t1 if const else tk, 'output': o, 'interpolation': 'LINEAR'})
-            channels.append({'sampler': len(samplers) - 1, 'target': {'node': names.index(bn), 'path': 'rotation'}})
+            (const_b if const else anim_b).append(bn)
+        q16 = lambda q: [max(-32767, min(32767, round(v * 32767))) for v in (q.x, q.y, q.z, q.w)]
+        for i in range(n):
+            for bn in anim_b:
+                av += q16(c['rot'][bn][i])
+        for bn in const_b:
+            cv += q16(c['rot'][bn][0])
+        pk = {'n': n, 'rb': anim_b, 'cb': const_b}
+        if av:
+            pk['r'] = add(struct.pack('<%dh' % len(av), *av), 5122, len(av) // 4, 'VEC4', norm=True)
+        if cv:
+            pk['c'] = add(struct.pack('<%dh' % len(cv), *cv), 5122, len(cv) // 4, 'VEC4', norm=True)
         for bn, ps in c.get('pos', {}).items():
             vals = [v for p in ps for v in (p.x, p.y, p.z)]
-            o = add(struct.pack('<%df' % len(vals), *vals), 5126, len(ps), 'VEC3')
-            samplers.append({'input': tk, 'output': o, 'interpolation': 'LINEAR'})
-            channels.append({'sampler': len(samplers) - 1, 'target': {'node': names.index(bn), 'path': 'translation'}})
-        anims.append({'name': c['name'], 'samplers': samplers, 'channels': channels, 'extras': c.get('extras', {})})
+            pk['p'] = add(struct.pack('<%df' % len(vals), *vals), 5126, len(ps), 'VEC3')
+            pk['pb'] = bn
+        end()
+        ex = dict(c.get('extras', {}))
+        ex['pack'] = pk
+        anims.append({'name': c['name'], 'samplers': [], 'channels': [], 'extras': ex})
     while len(buf) % 4:
         buf.append(0)
     gl = {'asset': {'version': '2.0', 'generator': 'lerfolese animkit', 'extras': meta or {}}, 'scene': 0, 'scenes': [{'nodes': roots}], 'nodes': nodes,

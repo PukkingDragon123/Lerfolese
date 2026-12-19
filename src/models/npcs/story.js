@@ -15,7 +15,7 @@
 // update(dt). Gestures: present explain point pointUp nod alarm reach bow think wave cast cheer hurt throw grab scream lookup shrug.
 import * as THREE from 'three';
 import * as K from '../charkit.js';
-import { LimboBody, LimboAnim } from '../limbo/rig.js';
+import { LimboBody, LimboAnim, loadClips, ClipPlayer } from '../limbo/rig.js';
 import { ClothPanel, clothTex, legCapsules, boneRest } from '../limbo/cloth.js';
 import { limboMat } from '../beasts/look.js';
 import { createProfessor } from '../professor.js';
@@ -35,22 +35,27 @@ const h2 = (x, y, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.
 const stdMat = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.85, metalness: 0, flatShading: true, envMapIntensity: 0.3, ...o });
 
 // ---------------------------------------------------------------- a story human: Limbo body, gestures, gaze, a walk / run / shuffle, cloth
-function storyHuman({ app, outfit, height, headScale = 1, hook = null, overrides = {}, sway = 0.5, stance = null, main = 'R', step = 0.5, runStep = 1.0, material = null }) {
+function storyHuman({ app, outfit, height, headScale = 1, hook = null, overrides = {}, sway = 0.5, stance = null, main = 'R', step = 0.5, runStep = 1.0, material = null, clips = null, gclip = null, seated = null }) {
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
   const L = new LimboBody(app, outfit, { hook, overrides, lowpoly: true }); L.mesh.material = material || limboMat(L.tex);
   const sc = height / L.P.crown; L.root.scale.setScalar(sc); body.add(L.root);
   const B = L.bones; if (headScale !== 1) { B.head.scale.setScalar(headScale); B.neck.scale.setScalar(1 + (headScale - 1) * 0.25); }
   const anim = new LimboAnim(L, { sway, life: 0 }); // (story people keep their own gaze, gestures and seated poses)
+  // baked Blender clips (tools/blender/anim/<clips>.py, in assets/models/anim/pack.b64.json): idle, walk / run / the skid to a halt,
+  // seated and reading, and the gestures named in gclip; the procedural layers below stay as the fallback and the residual
+  const CS = { set: null, P: null }; if (clips) { anim.deferSkin = true; loadClips(clips).then((s) => { if (s) { CS.set = s; CS.P = new ClipPlayer(s); } }); }
   const head = new THREE.Group(); B.head.add(head); head.position.set(0, 0.11, 0.03);
   const hands = [new THREE.Group(), new THREE.Group()]; B.handL.add(hands[0]); B.handR.add(hands[1]); for (const h of hands) h.position.set(0, -0.08, 0.02);
-  const st = { gest: null, gt: 0, look: null, yaw: 0, pitch: 0, target: null, speed: 1, arrive: null, ph: 0, walk: 0, run: 0, v: 0, expr: 'smile', hold: 0, lean: 0, sit: 0, sitT: 0, seatH: 0.45, tremble: 0, read: 0, readT: 0 };
+  const st = { gest: null, gt: 0, look: null, yaw: 0, pitch: 0, target: null, speed: 1, arrive: null, ph: 0, walk: 0, run: 0, v: 0, expr: 'smile', hold: 0, lean: 0, sit: 0, sitT: 0, seatH: 0.45, tremble: 0, read: 0, readT: 0,
+    cw: 0, cph: 0, cphPrev: 0, ct: 0, stopT: null, stopMir: false, brk: null, gClip: null, holdC: null };
   const M = main, O = main === 'R' ? 'L' : 'R'; const mz = main === 'R' ? 1 : -1; // mirror y / z for a left-handed gesture
   const arm = (add, sd, part, x, y = 0, z = 0) => add(part + sd, x, sd === 'R' ? y : -y, sd === 'R' ? z : -z);
   const inv = new THREE.Matrix4(), tmp = V(), last = V(); let lastOk = false;
-  anim.extra = (add, t) => {
+  anim.extra = (add0, t) => {
+    const ck = 1 - st.cw, add = ck < 0.999 ? (j, x = 0, y = 0, z = 0) => add0(j, x * ck, y * ck, z * ck) : add0; // stance, gait and seat fade under the baked clips
     stance?.(add, t, st);
     const g = st.gest, m = st.gt, d = GDUR[g] || 1.5; const k = g ? ss(0, 0.25, m) * (1 - ss(d - 0.4, d, m)) : 0;
-    switch (g) {
+    { const add = add0; if (!st.gClip) switch (g) { // (a gesture with a baked clip plays that instead)
       case 'present': arm(add, M, 'uarm', -1.15 * k, 0, -0.12 * k); arm(add, M, 'farm', -0.45 * k); arm(add, M, 'hand', 0.25 * k); add('chest', 0.06 * k); add('head', 0.12 * k); break;
       case 'explain': arm(add, O, 'uarm', -0.7 * k, 0, -0.5 * k); arm(add, O, 'farm', -1.0 * k + Math.sin(m * 5) * 0.08 * k); arm(add, M, 'uarm', -0.55 * k, 0, -0.35 * k); arm(add, M, 'farm', -0.95 * k + Math.sin(m * 4 + 1) * 0.1 * k); arm(add, M, 'hand', -0.2 * k); add('chest', 0, 0.1 * Math.sin(m * 2) * k); break;
       case 'point': arm(add, M, 'uarm', -1.5 * k, 0, -0.18 * k); arm(add, M, 'farm', -0.12 * k); add('chest', 0, -0.12 * k * mz); add('head', -0.05 * k); break;
@@ -72,7 +77,7 @@ function storyHuman({ app, outfit, height, headScale = 1, hook = null, overrides
       case 'lookup': add('head', -0.45 * k); add('neck', -0.25 * k); add('chest', -0.12 * k); add('spine', -0.1 * k); break;
       case 'scream': { const q = ss(0, 0.2, m) * (1 - ss(d - 0.5, d, m)); const sh = Math.sin(m * 38) * 0.04 * q; arm(add, 'L', 'uarm', -1.3 * q, 0, -1.2 * q); arm(add, 'R', 'uarm', -1.3 * q, 0, -1.2 * q); add('farmL', -1.5 * q + sh); add('farmR', -1.5 * q - sh); add('head', -0.42 * q + sh, sh); add('neck', -0.2 * q); add('chest', -0.25 * q); add('spine', -0.14 * q); break; }
       default: break;
-    }
+    } }
     // locomotion: walk / shuffle / run blended by speed, phase advanced by distance covered
     const w = st.walk * (1 - st.run), r = st.run;
     if (w + r > 0.01) for (const [sd, off] of [['L', 0], ['R', Math.PI]]) {
@@ -83,9 +88,9 @@ function storyHuman({ app, outfit, height, headScale = 1, hook = null, overrides
     if (w + r > 0.01) { const s = Math.sin(st.ph); add('hips', 0, -0.06 * s * w - 0.16 * s * r, 0.03 * s * w * st.wRoll); add('chest', 0.0, 0.08 * s * w + 0.2 * s * r); add('spine', 0.03 * w + 0.22 * r); add('head', -0.04 * w - 0.16 * r, -0.05 * s * r); }
     if (st.sit > 0.01) { const q = st.sit; add('thighL', -1.5 * q); add('thighR', -1.5 * q); add('shinL', 1.5 * q); add('shinR', 1.5 * q); add('spine', -0.04 * q); }
     if (st.read > 0.01) { const q = st.read; arm(add, 'L', 'uarm', -0.5 * q, 0, -0.18 * q); arm(add, 'R', 'uarm', -0.5 * q, 0, -0.18 * q); add('farmL', -1.55 * q); add('farmR', -1.55 * q); add('handL', 0.25 * q, 0, -0.5 * q); add('handR', 0.25 * q, 0, 0.5 * q); add('head', 0.32 * q + Math.sin(t * 0.7) * 0.03 * q, Math.sin(t * 0.45) * 0.12 * q); }
-    if (st.tremble > 0) { const q = st.tremble; add('head', nz(t * 7.1, 1) * 0.014 * q, nz(t * 6.3, 2) * 0.016 * q); add('handL', nz(t * 9, 3) * 0.05 * q, 0, nz(t * 8, 4) * 0.04 * q); add('handR', nz(t * 8.7, 5) * 0.05 * q, 0, nz(t * 9.4, 6) * 0.04 * q); add('farmL', nz(t * 7.7, 7) * 0.02 * q); add('farmR', nz(t * 7.3, 8) * 0.02 * q); }
-    api.pose?.(add, t, st);
-    add('head', st.pitch, st.yaw, 0); add('neck', st.pitch * 0.3, st.yaw * 0.3, 0); add('spine', st.lean);
+    if (st.tremble > 0) { const add = add0; const q = st.tremble; add('head', nz(t * 7.1, 1) * 0.014 * q, nz(t * 6.3, 2) * 0.016 * q); add('handL', nz(t * 9, 3) * 0.05 * q, 0, nz(t * 8, 4) * 0.04 * q); add('handR', nz(t * 8.7, 5) * 0.05 * q, 0, nz(t * 9.4, 6) * 0.04 * q); add('farmL', nz(t * 7.7, 7) * 0.02 * q); add('farmR', nz(t * 7.3, 8) * 0.02 * q); }
+    api.pose?.(st.holdC ? add : add0, t, st); // (a held clip replaces a custom pose it stands in for)
+    add0('head', st.pitch, st.yaw, 0); add0('neck', st.pitch * 0.3, st.yaw * 0.3, 0); add0('spine', st.lean);
   };
   st.wAmp = 0.42; st.wKnee = 0.6; st.wArm = 1; st.wRoll = 1; st.step = step; st.runStep = runStep;
   const api = {
@@ -98,8 +103,11 @@ function storyHuman({ app, outfit, height, headScale = 1, hook = null, overrides
     lookAtWorld(v) { st.look = v ? (v.isVector3 ? v.clone() : v) : null; },
     act(mode) { if (mode === 'cast' || mode === 'cheer') anim.play(mode); else if (mode === 'hurt') anim.play('hit'); st.gest = mode; st.gt = 0; if (mode === 'alarm') L.setExpression('fear', 2); if (mode === 'scream') L.setExpression('fear', 3.2); if (mode === 'cheer') L.setExpression('happy', 1.6); if (mode === 'think') L.setExpression('think', 2.2); if (mode === 'scream') L.talk(2.6); },
     /** walk / run to a world point (y is taken from hAt); resolves on arrival */
-    walkTo(v, speed = 1.2) { st.target = v.clone(); st.speed = speed; return new Promise((res) => { st.arrive?.(); st.arrive = res; }); },
-    stop() { st.target = null; st.arrive?.(); st.arrive = null; },
+    walkTo(v, speed = 1.2) { st.target = v.clone(); st.speed = speed; st.brk = null; return new Promise((res) => { st.arrive?.(); st.arrive = res; }); },
+    stop() { st.target = null; st.brk = null; st.arrive?.(); st.arrive = null; },
+    /** hold one baked clip, scrubbed by time() (seconds), in place of everything else (the painting's reach), or null */
+    holdClip(name, time) { st.holdC = name ? { name, time } : null; },
+    clipDur(name) { return CS.set?.clips[name]?.dur || 0; },
     face(yaw) { st.faceYaw = yaw; },
     sit(h = 0.45) { st.seatH = h; st.sitT = 1; }, stand() { st.sitT = 0; },
     read(on = true) { st.readT = on ? 1 : 0; },
@@ -109,9 +117,15 @@ function storyHuman({ app, outfit, height, headScale = 1, hook = null, overrides
       let yaw = 0, pitch = 0; const lk = typeof st.look === 'function' ? st.look() : st.look;
       if (lk) { root.updateMatrixWorld(true); tmp.copy(lk).applyMatrix4(inv.copy(root.matrixWorld).invert()); const hy = height * 0.92; yaw = Math.max(-1.0, Math.min(1.0, Math.atan2(tmp.x, tmp.z))); pitch = Math.max(-0.55, Math.min(0.55, -Math.atan2(tmp.y - hy, Math.hypot(tmp.x, tmp.z)))); }
       st.yaw += (yaw - st.yaw) * Math.min(1, dt * 4); st.pitch += (pitch - st.pitch) * Math.min(1, dt * 4);
-      if (st.target) {
+      const CC = CS.set?.clips;
+      if (st.brk) { // the baked skid to a halt: the root rides the stop clip's braking curve onto the target, the feet stay planted
+        const Bk = st.brk; Bk.t += dt; const u = Math.min(1, Bk.t / Bk.T); root.position.copy(Bk.p0).addScaledVector(Bk.dir, Bk.d * (1 - (1 - u) * (1 - u)));
+        if (u >= 1) { st.brk = null; st.target = null; const a = st.arrive; st.arrive = null; a?.(); }
+      } else if (st.target) {
         const to = tmp.copy(st.target).sub(root.position); to.y = 0; const dd = to.length();
-        if (dd < 0.04) { st.target = null; const a = st.arrive; st.arrive = null; a?.(); }
+        const Dw = CC?.stop?.brake ? CC.stop.brake.dist * sc : 0, hit = st.cph < st.cphPrev ? 1 : st.cphPrev < 0.5 && st.cph >= 0.5 ? 2 : 0; // a foot just struck: 1 left, 2 right
+        if (Dw && st.speed > 1.8 && st.run > 0.6 && dd > 0.1 && dd <= Dw * 1.2 && (hit || dd <= Dw * 0.75)) { st.brk = { t: 0, T: CC.stop.brake.t, p0: root.position.clone(), dir: to.clone().normalize(), d: dd }; st.stopT = 0; st.stopMir = hit ? hit === 2 : st.cph >= 0.25 && st.cph < 0.75; }
+        else if (dd < 0.04) { st.target = null; const a = st.arrive; st.arrive = null; a?.(); }
         else { const h = Math.atan2(to.x, to.z); let dr = h - root.rotation.y; while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU; root.rotation.y += dr * Math.min(1, dt * (st.speed > 1.8 ? 7 : 5)); const sp = Math.min(st.speed, dd * 3 + 0.25) * Math.max(0.2, Math.cos(Math.min(1.4, Math.abs(dr)))); root.position.addScaledVector(to.normalize(), Math.min(dd, sp * dt)); }
       } else if (st.faceYaw != null) { let dr = st.faceYaw - root.rotation.y; while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU; root.rotation.y += dr * Math.min(1, dt * 4); if (Math.abs(dr) < 0.01) st.faceYaw = null; }
       // speed from the actual motion (so the gait matches whatever moves the root)
@@ -121,10 +135,26 @@ function storyHuman({ app, outfit, height, headScale = 1, hook = null, overrides
       st.run += (runK - st.run) * Math.min(1, dt * 6); st.walk += (walkK - st.walk) * Math.min(1, dt * 7);
       st.ph += (dt * st.v / (st.step + (st.runStep - st.step) * st.run)) * Math.PI;
       st.sit += (st.sitT - st.sit) * Math.min(1, dt * 3); st.read += (st.readT - st.read) * Math.min(1, dt * 3);
+      // BAKED CLIPS: idle / walk / run stride-locked to the real ground speed, the skid to a halt, seated and reading, the gestures
+      let cwT = 0;
+      if (CC) { const LY = [], rn = st.run, sW = ((CC.walk?.stride || 1.4) * (1 - rn) + (CC.run?.stride || 2) * rn) * sc; let pr = 1;
+        if (st.target && !st.brk && st.speed > 1.8 && CC.stop?.brake) { const Dw = CC.stop.brake.dist * sc, dd = Math.hypot(st.target.x - root.position.x, st.target.z - root.position.z), rem = (dd - Dw) / sW; if (rem > 0 && rem < 1.6) { const pD = st.cph + rem, e = pD * 2 - Math.round(pD * 2); pr = Math.min(1.22, Math.max(0.8, 1 - e / 2 / Math.max(rem, 0.08))); } } // trim the stride so a foot lands one braking distance out
+        st.cphPrev = st.cph; st.cph = (st.cph + (dt * st.v / sW) * pr) % 1; st.ct += dt;
+        if (st.stopT != null) { st.stopT += dt; if (st.stopT > CC.stop.dur) st.stopT = null; }
+        const g = st.gest, cn = g && gclip?.[g], gc = cn && CC[cn] && !!seated?.has(cn) === st.sitT > 0.5 ? cn : null, gd = GDUR[g] || 1.5; st.gClip = gc;
+        const aw = gc ? Math.min(1, st.gt / 0.1) * Math.min(1, Math.max(0, gd - st.gt) / 0.3) : 0, sw = st.stopT != null ? Math.min(1, st.stopT / 0.06) * Math.min(1, Math.max(0, CC.stop.dur - st.stopT) / 0.35) : 0;
+        const hc = st.holdC && CC[st.holdC.name] ? st.holdC : null;
+        if (hc) { LY.push([hc.name, hc.time(), 1]); cwT = 1; }
+        else { const rest = 1 - Math.max(aw, sw), stand = (1 - st.sit) * rest, mv = st.walk, sit = st.sit * rest;
+          const lay = (n, t, w, mir) => { if (CC[n] && w > 1e-3) { LY.push([n, t, w, mir]); cwT += w; } };
+          lay('idle', st.ct, stand * (1 - mv)); lay('walk', st.cph * (CC.walk?.dur || 1), stand * mv * (1 - rn)); lay('run', st.cph * (CC.run?.dur || 1), stand * mv * rn);
+          lay('sit', st.ct, sit * (1 - st.read)); lay('sitread', st.ct, sit * st.read); lay('stop', st.stopT ?? 0, sw, st.stopMir); if (aw > 0) { LY.push([gc, st.gt, aw]); cwT += aw; } }
+        if (cwT > 1e-3) CS.P.eval(LY); }
+      st.cw += (Math.min(1, cwT) - st.cw) * Math.min(1, dt * 12); if (st.cw < 1e-3) st.cw = 0; anim.clipW = st.cw;
       const s = Math.abs(Math.sin(st.ph)); const hipH = L.dims.off.hips[1] * sc;
-      body.position.y = st.run * (0.05 * s - 0.03) - st.walk * (1 - st.run) * 0.012 * s * st.wBob - (st.drop || 0) * height - st.sit * Math.max(0, hipH - st.seatH - 0.05) + (st.bodyY || 0); st.drop = 0;
+      body.position.y = (st.run * (0.05 * s - 0.03) - st.walk * (1 - st.run) * 0.012 * s * st.wBob - (st.drop || 0) * height - st.sit * Math.max(0, hipH - st.seatH - 0.05)) * (1 - st.cw) + (st.bodyY || 0); st.drop = 0; // (the clips carry their own bob, crouch and seat)
       if (st.hold > 0) { st.hold -= dt; if (st.hold <= 0) L.setExpression(st.expr === 'fear' ? 'smile' : st.expr); }
-      anim.update(dt);
+      anim.update(dt); if (st.cw > 1e-3 && CS.P) anim.applyClip(CS.P, st.cw); if (anim.deferSkin) L.update(dt); // the clip goes on before the cloth steps
       root.updateMatrixWorld(true); for (const c of api.cloth) c.step(dt);
       api.after?.(dt);
     },
@@ -197,6 +227,7 @@ function messyHair(P, seed = 7) { // a boy's mop: locks that fall from the crown
 function buckle() { const g = new THREE.Group(); const m = stdMat(null, { color: 0xb4b2a8, metalness: 0.7, roughness: 0.4 }); for (const [x, y, w, h] of [[0, 0.012, 0.03, 0.005], [0, -0.012, 0.03, 0.005], [0.013, 0, 0.005, 0.03], [-0.013, 0, 0.005, 0.03]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.006), m); b.position.set(x, y, 0); g.add(b); } return g; }
 export function createKidIsaac() {
   const api = storyHuman({ app: KID_APP, outfit: KID_OUT, height: 1.46, headScale: 1.1, hook: kidHook, overrides: { hairVolume: 0.9, blush: 0.45, eyeW: 0.92, eyeH: 0.82 }, sway: 0.75, step: 0.42, runStep: 0.95,
+    clips: 'kid', gclip: { grab: 'grab', throw: 'throw', point: 'point', pointUp: 'point', alarm: 'alarm', think: 'think', hurt: 'hurt', cheer: 'cheer', present: 'present', reach: 'eat' }, // tools/blender/anim/kid.py
     stance: (add, t, st) => { add('hips', 0, 0, Math.sin(t * 0.6) * 0.03 * (1 - st.walk)); add('thighL', -0.04 * Math.max(0, Math.sin(t * 0.6))); add('uarmL', 0, 0, 0.04); } });
   const L = api.L, P = L.P, B = L.bones; L.attach(messyHair(P), 'head');
   for (const [bone, sd] of [['footL', 1], ['footR', -1]]) { const b = buckle(); b.position.set(L.restOf(bone).x + 0.0 * sd, P.ankleY - 0.035 * P.H, L.restOf(bone).z + 0.075 * P.H); b.rotation.x = -0.9; L.attach(b, bone); }
@@ -272,6 +303,7 @@ export function book({ w = 0.16, h = 0.22, t = 0.04, color = [92, 40, 30], open 
 }
 export function createTeacher() {
   const api = storyHuman({ app: T_APP, outfit: T_OUT, height: 1.68, hook: teacherHook, overrides: { hairVolume: 1.0, eyeW: 0.85, eyeH: 0.7 }, sway: 0.3, main: 'L', step: 0.2, runStep: 0.3,
+    clips: 'teacher', gclip: { nod: 'nod', think: 'think', present: 'present', explain: 'explain', point: 'point', pointUp: 'point', alarm: 'alarm', shrug: 'shrug', lookup: 'lookup', scream: 'scream' }, seated: new Set(['lookup', 'scream']), // tools/blender/anim/teacher.py
     stance: (add, t, st) => { // stooped, rounded shoulders, soft knees; the right hand grips the cane; heavy breathing
       const k = 1 - st.sit * 0.5; add('spine', 0.2 * k); add('chest', 0.24 * k + Math.sin(t * 1.35) * 0.025); add('neck', -0.12 * k); add('head', -0.18 * k);
       add('thighL', -0.1 * (1 - st.sit)); add('thighR', -0.1 * (1 - st.sit)); add('shinL', 0.2 * (1 - st.sit)); add('shinR', 0.2 * (1 - st.sit));

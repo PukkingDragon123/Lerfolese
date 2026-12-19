@@ -220,7 +220,7 @@ export class PrologueScene extends UIScreen {
     await this.say('isaac_kid', 'An apple is for THROWING!', k);
     const ap = this.windfall[0]; const at = ap.position.clone(); at.y = this.hAt(at.x, at.z);
     this.shot(V(2.2, 0.7, 6.4), at.clone().add(V(-0.2, 0.6, -0.4)), 32, 0); await this.w(k.walkTo(at.clone().add(V(-0.3, 0, -0.25)), 1.6));
-    k.act('grab'); this.holdGrab = true; audio.play('wood_creak', { vol: 0.2, rate: 1.6 }); await this.wait(0.42); ap.parent.remove(ap); ap.scale.setScalar(0.085 / k.sc * 0 + 0.085); k.hand(1).add(ap); ap.position.set(0, -0.02, 0.03); this.fieldOn(ap); await this.wait(0.55); // the force in his hand, made visible
+    k.act('grab'); this.holdGrab = true; audio.play('wood_creak', { vol: 0.2, rate: 1.6 }); await this.wait(0.42); ap.parent.remove(ap); ap.scale.setScalar(0.085 / k.sc * 0 + 0.085); k.hand(1).add(ap); ap.position.set(0, -0.02, 0.03); this.fieldOn(ap); this.holdGrab = false; /* he straightens up with it */ await this.wait(0.55); // the force in his hand, made visible
     k.st.faceYaw = Math.atan2(SPOT.basket.x - k.root.position.x, SPOT.basket.z - k.root.position.z); await this.wait(0.5);
     { const kp = k.root.position.clone(), d = SPOT.basket.clone().sub(kp).setY(0).normalize(); const sd = V(-d.z, 0, d.x); if (sd.z < 0) sd.negate(); this.shot(kp.clone().addScaledVector(d, -2.1).addScaledVector(sd, 1.2).add(V(0, 1.3, 0)), SPOT.basket.clone().add(V(0, 0.35, 0)).lerp(kp.clone().add(V(0, 0.9, 0)), 0.35), 36, 0); }
     k.act('throw'); audio.play('whoosh_soft', { vol: 0.6, delay: THROW_RELEASE * 0.8 }); await this.wait(THROW_RELEASE);

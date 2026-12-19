@@ -153,7 +153,7 @@ export class LimboAnim {
     this.extra?.(add, t, this);
     for (const j in B) { if (SEC_BONES.includes(j)) continue; const p2 = P[j]; if (p2) B[j].rotation.set(p2[0], p2[1], p2[2]); else B[j].rotation.set(0, 0, 0); }
     const hips = B.hips; hips.position.y = this.L.dims.off.hips[1] * (1 - this.drop); hips.position.z = this.fwd; hips.position.x = this.L.dims.off.hips[0] + this.shift; if (this.fall) { hips.position.y = this.L.dims.off.hips[1] - this.dead * this.L.dims.off.hips[1] * 0.78; hips.rotation.x += -this.dead * 1.25; }
-    this.L.update(dt);
+    if (!this.deferSkin) this.L.update(dt); // (an owner that lays a baked clip on afterwards steps the skin itself)
   }
 }
 
@@ -172,28 +172,37 @@ export function loadClips(id) {
 function parseClips(buf) {
   const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x46546c67) return null;
   const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
-  const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], n = a.count * { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type], o = bin + (v.byteOffset || 0);
+  const acc = (i) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], n = a.count * { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
     if (a.componentType === 5126) return new Float32Array(buf.slice(o, o + n * 4));
     const q = new Int16Array(buf.slice(o, o + n * 2)), f = new Float32Array(n); for (let k = 0; k < n; k++) f[k] = Math.max(-1, q[k] / 32767); return f; };
   const clips = {};
-  for (const A of J.animations) { let dur = 0; const tracks = A.channels.map((c) => { const sm = A.samplers[c.sampler], t = acc(sm.input); dur = Math.max(dur, t[t.length - 1]); return { bone: J.nodes[c.target.node].name, rot: c.target.path === 'rotation', n: t.length, v: acc(sm.output) }; });
-    clips[A.name] = { name: A.name, dur, fps: A.extras?.fps || 30, loop: !!A.extras?.loop, stride: A.extras?.stride || 0, events: A.extras?.events || {}, tracks }; }
+  for (const A of J.animations) { let dur = 0; const X = A.extras || {}, pk = X.pack; let tracks;
+    if (pk) { // packed: one [frame][bone][xyzw] block for the animated bones, one quat per held bone, the hips path
+      const n = pk.n, nb = pk.rb.length, R = pk.r != null ? acc(pk.r) : null, Cq = pk.c != null ? acc(pk.c) : null; dur = (n - 1) / (X.fps || 30); tracks = [];
+      pk.rb.forEach((bone, j) => { const v = new Float32Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) v[i * 4 + k] = R[(i * nb + j) * 4 + k]; tracks.push({ bone, rot: true, n, v }); });
+      pk.cb.forEach((bone, j) => tracks.push({ bone, rot: true, n: 1, v: Cq.slice(j * 4, j * 4 + 4) }));
+      if (pk.p != null) tracks.push({ bone: pk.pb, rot: false, n, v: acc(pk.p) });
+    } else tracks = A.channels.map((c) => { const sm = A.samplers[c.sampler], t = acc(sm.input); dur = Math.max(dur, t[t.length - 1]); return { bone: J.nodes[c.target.node].name, rot: c.target.path === 'rotation', n: t.length, v: acc(sm.output) }; });
+    clips[A.name] = { name: A.name, dur, fps: X.fps || 30, loop: !!X.loop, stride: X.stride || 0, events: X.events || {}, brake: X.brake || null, hold: !!X.hold, tracks }; }
   return { clips, meta: J.asset?.extras || {} };
 }
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3();
+const mirrorBone = (n) => (n !== 'hips' && /[a-z0-9][LR]$/.test(n) ? n.slice(0, -1) + (n.endsWith('L') ? 'R' : 'L') : n);
 export class ClipPlayer {
   constructor(set) { this.set = set; this.q = {}; this.hips = new THREE.Vector3(); this.hasHips = false; this.acc = {}; }
-  /** layers: [[clipName, timeSec, weight], ...] (weights need not sum to 1); loops wrap, one-shots clamp */
+  /** layers: [[clipName, timeSec, weight, mirror?], ...] (weights need not sum to 1); loops wrap, one-shots clamp. mirror
+   *  plays the clip left <-> right (the rig's rest frames are all identity, so a mirrored rotation is (x, -y, -z, w)). */
   eval(layers) {
     const C = this.set.clips; let wsum = 0; const A = this.acc; for (const k in A) A[k].w = 0; this.hips.set(0, 0, 0); let hw = 0;
-    for (const [name, time, w] of layers) { const c = C[name]; if (!c || w <= 1e-4) continue; wsum += w;
+    for (const [name, time, w, mir] of layers) { const c = C[name]; if (!c || w <= 1e-4) continue; wsum += w;
       let x = c.loop ? ((time % c.dur) + c.dur) % c.dur : Math.min(Math.max(0, time), c.dur);
       for (const tr of c.tracks) { let i = 0, k = 0; if (tr.n > 1) { const f = x * c.fps; i = Math.min(tr.n - 2, Math.floor(f)); k = Math.min(1, f - i); }
         const v = tr.v;
         if (tr.rot) { const a = i * 4, b = a + (tr.n > 1 ? 4 : 0); _q.set(v[a], v[a + 1], v[a + 2], v[a + 3]); if (k > 0) { let x2 = v[b], y2 = v[b + 1], z2 = v[b + 2], w2 = v[b + 3]; if (_q.x * x2 + _q.y * y2 + _q.z * z2 + _q.w * w2 < 0) { x2 = -x2; y2 = -y2; z2 = -z2; w2 = -w2; } _q.set(_q.x + (x2 - _q.x) * k, _q.y + (y2 - _q.y) * k, _q.z + (z2 - _q.z) * k, _q.w + (w2 - _q.w) * k).normalize(); }
-          const e = (A[tr.bone] ||= { x: 0, y: 0, z: 0, w: 0, ref: null, q: new THREE.Quaternion() }); if (!e.w) { e.x = e.y = e.z = 0; e.qw = 0; e.ref = null; }
+          if (mir) { _q.y = -_q.y; _q.z = -_q.z; } const bn = mir ? (tr.mb ??= mirrorBone(tr.bone)) : tr.bone;
+          const e = (A[bn] ||= { x: 0, y: 0, z: 0, w: 0, ref: null, q: new THREE.Quaternion() }); if (!e.w) { e.x = e.y = e.z = 0; e.qw = 0; e.ref = null; }
           if (!e.ref) e.ref = _q.clone(); const sg = _q.dot(e.ref) < 0 ? -w : w; e.x += _q.x * sg; e.y += _q.y * sg; e.z += _q.z * sg; e.qw += _q.w * sg; e.w += w;
-        } else { const a = i * 3, b = a + (tr.n > 1 ? 3 : 0); _p.set(v[a] + (v[b] - v[a]) * k, v[a + 1] + (v[b + 1] - v[a + 1]) * k, v[a + 2] + (v[b + 2] - v[a + 2]) * k); this.hips.addScaledVector(_p, w); hw += w; } } }
+        } else { const a = i * 3, b = a + (tr.n > 1 ? 3 : 0); _p.set(v[a] + (v[b] - v[a]) * k, v[a + 1] + (v[b + 1] - v[a + 1]) * k, v[a + 2] + (v[b + 2] - v[a + 2]) * k); if (mir) _p.x = -_p.x; this.hips.addScaledVector(_p, w); hw += w; } } }
     this.q = {}; if (wsum <= 1e-4) { this.hasHips = false; return this; }
     for (const k in A) { const e = A[k]; if (!e.w) continue; const r = wsum - e.w; if (r > 1e-4) { const s = e.ref && e.ref.w < 0 ? -r : r; e.qw += s; } e.q.set(e.x, e.y, e.z, e.qw).normalize(); this.q[k] = e.q; } // a clip without a track holds that bone at rest
     this.hasHips = hw > 1e-4; if (this.hasHips) this.hips.multiplyScalar(1 / hw); return this;

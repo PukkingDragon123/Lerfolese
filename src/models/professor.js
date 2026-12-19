@@ -257,7 +257,7 @@ const ACT = {
 const ACT_DUR = { throw: 1.45, cast: 1.7, eat: 2.1, dodge: 1.0, hurl: 1.6, spin: 1.45, gravity: 1.5, timestop: 1.8, grab: 0.9 };
 const ACT_IMPACT = { throw: 0.6, hurl: 0.85, spin: 0.78, gravity: 0.72, timestop: 0.95, grab: 0.3 };
 const ATTACKS = ['throw', 'hurl', 'spin', 'gravity', 'timestop', 'grab'];
-const CLIP_OF = { throw: 'throw', hurt: 'hit', cast: 'cast' }; // acts with a baked Blender clip (assets/models/anim, tools/blender/anim/isaac.py)
+const CLIP_OF = { throw: 'throw', hurt: 'hit', cast: 'cast', hurl: 'hurl', spin: 'spin', gravity: 'gravity', timestop: 'timestop', grab: 'grab', eat: 'eat', think: 'think', cheer: 'cheer', die: 'die', dodge: 'dodge' }; // acts with a baked Blender clip (assets/models/anim, tools/blender/anim/isaac.py); each attack clip's release / impact event = ACT_IMPACT
 const SEC_SKIP = new Set(['hair', 'coat', 'pack', 'badge', 'bust']);
 const IDLES = ['float', 'chill', 'think', 'ponder', 'invent', 'write', 'heroic', 'ready'];
 export function createProfessor() {
@@ -267,7 +267,8 @@ export function createProfessor() {
   L.gg.paintAll(L.spec, L.app, {}, 'base'); // repaint without the anime median clean-up: keep the realistic texel detail
   L.mesh.material.flatShading = true; L.mesh.material.needsUpdate = true; const sc = HEIGHT / L.P.crown; L.root.scale.setScalar(sc); body.add(L.root);
   pixelCloth(L); const B = L.bones; const anim = new LimboAnim(L, { sway: 0.6, life: 0.5 }); /* half the shared idle life: he has his own weight shifts and gaze */ const HIP_H = L.dims.off.hips[1] * sc; // grounded crouch depth unit
-  const clipS = { set: null, P: null }; loadClips('isaac').then((s) => { if (s) { clipS.set = s; clipS.P = new ClipPlayer(s); } }); // baked Blender clips: battle idle, walk, run, throw, hit, cast
+  const clipS = { set: null, P: null }; loadClips('isaac').then((s) => { if (s) { clipS.set = s; clipS.P = new ClipPlayer(s); } }); // baked Blender clips: battle idle, walk, run and every act (throw hurl spin gravity timestop grab hit cast eat think cheer die dodge)
+  anim.deferSkin = true; // the skinned coat cloth steps after the clip is laid on (see update)
   L.attach(wavyLocks(L.P), B.hair ? 'hair' : 'head'); const jabot = laceJabot(L, sc);
   const head = new THREE.Group(); B.head.add(head); head.position.set(0, 0.12, 0.03); const jaw = new THREE.Group(); head.add(jaw); jaw.position.set(0, -0.06, 0.06);
   const headTop = new THREE.Group(); B.head.add(headTop); headTop.position.set(0, 0.22, 0.01);
@@ -445,8 +446,8 @@ export function createProfessor() {
       if (mode === 'think') { st.expr = 'think'; st.hold = 2.2; }
       if (mode === 'eat') { st.expr = 'delight'; st.hold = 2.4; }
       if (mode === 'hurt') { anim.play('hit'); const bk = clipS.set?.clips.hit ? 0.3 : 1; /* the baked hit clip steps back on its own feet: the body kicks only nudge it */ st.kz.kick(-6 * (opts.k ?? 1) * bk); st.kx.kick(3 * bk); st.spin.kick(-3 * bk); st.squash.kick(7 * (opts.k ?? 1)); st.expr = 'hurt'; st.hold = 1.0; }
-      if (mode === 'cheer') { anim.play('cheer'); st.spin.target += TAU; st.lift.kick(3); st.expr = 'delight'; st.hold = 1.5; }
-      if (mode === 'die') { anim.play('death', { hold: true }); st.dead = 1; }
+      if (mode === 'cheer') { if (!clipS.set?.clips.cheer) { anim.play('cheer'); st.spin.target += TAU; st.lift.kick(3); } /* the baked cheer jumps on its own feet */ st.expr = 'delight'; st.hold = 1.5; }
+      if (mode === 'die') { if (!clipS.set?.clips.die) anim.play('death', { hold: true }); /* the baked fall lands him on his back */ st.dead = 1; }
       return undefined;
     },
     /** grounded locomotion: ground speed in m/s (the scene moves root); the walk cycle blends in above ~0.12 m/s */
@@ -473,12 +474,13 @@ export function createProfessor() {
         if (CS) { const C = CS.clips, LY = [], idleOK = st.idleMode === 'battle' || st.idleMode === 'still' || (st.idleMode === 'lock' && (st.lock === 'ready' || st.lock === 'float'));
           const runK = ss(2.3, 3.4, st.walkSpd), loco = st.walkK; st.strideW = ((C.walk?.stride || 1.35) * (1 - runK) + (C.run?.stride || 1.35) * runK) * sc;
           st.locoPh = (st.locoPh + dt * Math.max(st.walkSpd, loco * 0.9) / st.strideW) % 1;
-          const an = CLIP_OF[st.mode], ac = an && C[an], aw = ac && m < ac.dur ? Math.min(1, m / 0.08) * Math.min(1, (ac.dur - m) / 0.25) : 0;
+          const an = CLIP_OF[st.mode], ac = an && C[an], aw = ac && (ac.hold || m < ac.dur) ? Math.min(1, m / 0.08) * (ac.hold ? 1 : Math.min(1, (ac.dur - m) / 0.25)) : 0; // (die holds its last frame)
+          const mir = st.mode === 'dodge' && (st.actOpts?.dir ?? 1) < 0; // the dodge clip steps to his left; mirrored for the right
           const baseW = st.dead ? 0 : idleOK && (st.mode === 'idle' || ac) ? 1 : loco;
           if (C.idle && idleOK) LY.push(['idle', st.t, (1 - loco) * (1 - aw)]);
           if (C.walk) LY.push(['walk', st.locoPh * C.walk.dur, loco * (1 - runK) * (1 - aw)]);
           if (C.run) LY.push(['run', st.locoPh * C.run.dur, loco * runK * (1 - aw)]);
-          if (aw > 0) LY.push([an, m, aw]);
+          if (aw > 0) LY.push([an, m, aw, mir]);
           cwT = aw + (1 - aw) * baseW; if (cwT > 1e-3) clipS.P.eval(LY); }
         st.cw += (cwT - st.cw) * Math.min(1, dt * 10); if (st.cw < 1e-3) st.cw = 0; anim.clipW = st.cw; }
       const want = st.mode === 'sleep' ? 'sleep' : st.mode === 'think' ? 'think' : busy ? 'float' : st.idleMode === 'menu' || st.idleMode === 'lock' ? st.idle : 'float';
@@ -495,7 +497,7 @@ export function createProfessor() {
       body.rotation.set(st.tilt.value + rotX + st.leanX.value, st.spin.value + st.w.ponder * Math.cos(t * 0.45) * 0.6, Math.sin(t * 0.9) * 0.03 * (1 - st.w.sleep) + st.leanZ.value);
       if (st.spin.value > TAU * 0.98 && st.spin.target >= TAU) { st.spin.value -= TAU; st.spin.target -= TAU; }
       if (st.mode === 'sleep') { st.twitch = Math.max(0, st.twitch - dt * 2); if (Math.random() < dt * 0.12) { st.twitch = 1; if (Math.random() < 0.5) L.talk(0.5); } }
-      anim.update(dt); motion(dt, t);
+      anim.update(dt); motion(dt, t); L.update(dt); // (deferred skin step: the coat cloth follows the final, clip-driven pose)
       orbitList.forEach((o, i) => { const a2 = st.orbit + Math.PI + (i / Math.max(1, orbitList.length)) * TAU; o.position.set(Math.cos(a2) * 0.7 + px, st.lift.value + 1.15 + Math.sin(a2 * 2) * 0.08, Math.sin(a2) * 0.6 + pz); o.rotation.y = a2; });
       // face
       if (st.talk > 0) st.talk -= dt; if (st.hold > 0) st.hold -= dt; else if (st.expr !== 'smug' && st.expr !== 'annoyed') st.expr = 'smug';
